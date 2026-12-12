@@ -20,28 +20,54 @@ Clone this repo
 git clone https://github.com/sprioleau/dobble-go.git
 ```
 
-Install via npm
+Install with [pnpm](https://pnpm.io) (Node 22 or newer)
 
 ```bash
-npm install
+pnpm install
 ```
 
-Run developemnt server
+Create `.env.local` with your database connection. A local SQLite file works for development:
 
 ```bash
-npm run dev
+DATABASE_URL=file:local.db
+DATABASE_AUTH_TOKEN=
 ```
+
+Then create the table, seed it and start the development server
+
+```bash
+pnpm db:push
+pnpm db:seed
+pnpm dev
+```
+
+## 🧪 Scripts
+
+| Command          | What it does                                          |
+| :--------------- | :---------------------------------------------------- |
+| `pnpm dev`       | Start the development server                          |
+| `pnpm build`     | Production build (includes a TypeScript 7 type check) |
+| `pnpm check`     | Lint and format check with Biome                      |
+| `pnpm check:fix` | Apply Biome lint fixes and formatting                 |
+| `pnpm typecheck` | Type check with `tsc`                                 |
+| `pnpm test`      | Unit tests with Vitest                                |
+| `pnpm test:e2e`  | End-to-end tests with Playwright (desktop and mobile) |
+
+The e2e suite builds the app and runs it against a seeded local SQLite database (`e2e.db`), so it needs no remote database. Install the browser once with `pnpm exec playwright install chromium`.
 
 ## 🛠 Built With
 
-| Technology | Used For                      |
-| :--------- | :---------------------------- |
-| TypeScript | -                             |
-| Next.js    | Full-stack development        |
-| Vercel     | Hosting                       |
-| Drizzle    | Object-relational mapping     |
-| Turso      | Hosted SQLite database        |
-| Zod        | Schema parsing and validation |
+| Technology            | Used For                      |
+| :-------------------- | :---------------------------- |
+| TypeScript 7          | -                             |
+| Next.js 16 / React 19 | Full-stack development        |
+| Vercel                | Hosting                       |
+| Drizzle               | Object-relational mapping     |
+| Turso                 | Hosted SQLite database        |
+| Zod                   | Schema parsing and validation |
+| Biome                 | Linting and formatting        |
+| Vitest                | Unit tests                    |
+| Playwright            | End-to-end tests              |
 
 ## 👨🏾‍💻 Author
 
