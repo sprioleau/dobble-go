@@ -24,6 +24,7 @@ export default function Card({ cardIndex, card, onSelectSymbol, shouldRotate = t
 		<div className={styles["card-container"]}>
 			<ul
 				className={styles.card}
+				data-testid="card"
 				data-should-rotate={shouldRotate ? "true" : "false"}
 				style={
 					{
@@ -50,6 +51,8 @@ export default function Card({ cardIndex, card, onSelectSymbol, shouldRotate = t
 							<button
 								type="button"
 								className={styles["symbol-button"]}
+								data-symbol={imageIndex}
+								aria-label={`Symbol ${imageIndex + 1}`}
 								onClick={() => onSelectSymbol({ selectedCardIndex: cardIndex, selectedImageIndex: imageIndex })}
 								style={
 									{

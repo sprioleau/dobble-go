@@ -21,6 +21,7 @@
 		--translateX: 0;
 		--translateY: -50%;
 
+		display: inline-block;
 		border: none;
 		outline: none;
 		background: none;
@@ -32,6 +33,7 @@
 			width: 100px;
 			aspect-ratio: 1 / 1;
 			position: absolute;
+			pointer-events: none;
 			top: 50%;
 			transform: translate(var(--translateX), var(--translateY));
 			transition:

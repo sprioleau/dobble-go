@@ -15,6 +15,9 @@
 		"check": "biome check",
 		"check:fix": "biome check --write",
 		"typecheck": "tsc --noEmit",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"test:e2e": "playwright test",
 		"db:push": "drizzle-kit push",
 		"db:seed": "tsx src/db/seed.ts",
 		"db:studio": "drizzle-kit studio"
@@ -33,12 +36,14 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.10",
+		"@playwright/test": "^1.66.0",
 		"@types/node": "^24.19.5",
 		"@types/react": "^19.3.3",
 		"@types/react-dom": "^19.3.0",
 		"drizzle-kit": "^0.31.11",
 		"sass": "^1.109.0",
 		"tsx": "^4.23.15",
-		"typescript": "^7.0.2"
+		"typescript": "^7.0.2",
+		"vitest": "^5.1.2"
 	}
 }

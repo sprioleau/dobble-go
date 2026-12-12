@@ -23,6 +23,7 @@ export default function GameInfoBar({
 			<div>
 				<section
 					className={styles["remaining-time"]}
+					data-testid="remaining-time"
 					data-should-pulse={isInFinalSeconds ? "true" : "false"}
 					data-is-paused={isRunning ? "false" : "true"}
 				>
@@ -36,7 +37,10 @@ export default function GameInfoBar({
 					</span>
 					<OutlinedText>{totalSeconds}</OutlinedText>
 				</section>
-				<section className={styles["remaining-cards"]}>
+				<section
+					className={styles["remaining-cards"]}
+					data-testid="remaining-cards"
+				>
 					<span>
 						<Image
 							src="/images/cards.svg"
@@ -47,7 +51,10 @@ export default function GameInfoBar({
 					</span>
 					<OutlinedText>{remainingCards}</OutlinedText>
 				</section>
-				<section className={styles.score}>
+				<section
+					className={styles.score}
+					data-testid="score"
+				>
 					<span>
 						<Image
 							src="/images/star.svg"

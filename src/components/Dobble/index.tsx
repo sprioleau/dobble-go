@@ -130,24 +130,23 @@ export default function Dobble({ dobble: { deck: initialDeck, symbolsPerCard }, 
 		setScore((s) => s + 1);
 		if (userPrefersSoundOn) playCorrectSound();
 
-		// Once match is found, get rid of the card that was clicked
-		setDeck((previousDeck) => {
-			delete previousDeck[selectedCardIndex];
+		// Once match is found, discard the card that was clicked and deal the next one in its place.
+		// Build a new deck object instead of mutating state, so React always sees the change.
+		const nextDeck = { ...deck };
+		delete nextDeck[selectedCardIndex];
 
-			// Get the index of the next available card
-			const nextAvailableCardIndex = Number(
-				Object.keys(previousDeck).filter((cardIndex) => ![card1Index, card2Index].includes(Number(cardIndex)))[0],
-			);
+		const nextAvailableCardIndex = Object.keys(nextDeck)
+			.map(Number)
+			.find((cardIndex) => cardIndex !== card1Index && cardIndex !== card2Index);
 
-			// Change out the card on which the symbol was selected
-			if (selectedCardIndex === card1Index) {
-				setCard1Index(nextAvailableCardIndex);
-			} else if (selectedCardIndex === card2Index) {
-				setCard2Index(nextAvailableCardIndex);
-			}
+		setDeck(nextDeck);
+		if (nextAvailableCardIndex === undefined) return;
 
-			return previousDeck;
-		});
+		if (selectedCardIndex === card1Index) {
+			setCard1Index(nextAvailableCardIndex);
+		} else if (selectedCardIndex === card2Index) {
+			setCard2Index(nextAvailableCardIndex);
+		}
 	}
 
 	function handleEndGame() {
@@ -157,6 +156,8 @@ export default function Dobble({ dobble: { deck: initialDeck, symbolsPerCard }, 
 	function handleRestartGame() {
 		restartTimer();
 		setDeck(generateDobble({ symbolsPerCard }).deck);
+		setCard1Index(0);
+		setCard2Index(1);
 		setGameMode("PLAYING");
 		stopGameEndedMusic();
 		if (userPrefersSoundOn) playGameMusic();
