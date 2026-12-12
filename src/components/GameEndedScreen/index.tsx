@@ -23,7 +23,7 @@ export default function GameEndedScreen({ hasWon, score, difficulty, restart }: 
 
 	return (
 		<div className={styles["game-ended-screen"]}>
-			<p>
+			<p className={styles.heading}>
 				<OutlinedText>{!hasWon ? "Time's up!" : `You win! Score: ${score}`}</OutlinedText>
 			</p>
 			{hasWon && (

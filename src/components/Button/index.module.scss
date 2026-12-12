@@ -3,6 +3,10 @@
 	border-radius: 0.5em;
 	user-select: none;
 	padding: 1em 2em;
+
+	@media (max-height: 720px) {
+		padding: 0.625em 1.5em;
+	}
 	box-shadow: var(--double-drop-shadow);
 	appearance: none;
 	position: relative;
@@ -13,10 +17,9 @@
 		outline-color: var(--color-blue);
 	}
 
-	// Override OutlinedText styles
+	// Override OutlinedText size; the outline stays proportional (0.1em), like the info bar numbers
 	> span {
 		font-size: 1.75rem;
-		-webkit-text-stroke-width: 3px;
 	}
 
 	&[data-color="blue"] {

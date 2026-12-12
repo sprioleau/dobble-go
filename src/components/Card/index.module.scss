@@ -6,8 +6,14 @@
 	outline: var(--border-width) solid var(--color-black);
 	box-shadow: var(--double-drop-shadow);
 	border-radius: 50%;
-	width: max(250px, 25vw);
-	max-width: 500px;
+	/* Also capped by the screen height so the cards and info bar fit on short screens */
+	width: clamp(200px, min(max(250px, 25vw), 100dvh - 22rem), 500px);
+
+	/* Two cards are stacked on narrow screens: size them so both fit between
+	   the logo, the action buttons and the info bar, even on short phones */
+	@media (max-width: 800px) {
+		width: clamp(120px, calc((100dvh - 19rem) / 2), min(80vw, 400px));
+	}
 	aspect-ratio: 1 / 1;
 	container-type: inline-size;
 	container-name: card-container;
@@ -40,8 +46,10 @@
 
 	transform: translate(var(--x), var(--y)) rotate(var(--image-rotation)) scale(var(--scale));
 
-	&:hover {
-		--scale: 1.15;
+	@media (hover: hover) {
+		&:hover {
+			--scale: 1.15;
+		}
 	}
 
 	&:active {

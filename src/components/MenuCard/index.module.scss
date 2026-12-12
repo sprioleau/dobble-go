@@ -34,8 +34,10 @@
 
 	transform: translate(var(--x), var(--y)) rotate(var(--image-rotation)) scale(var(--scale));
 
-	&:hover {
-		--scale: 1.15;
+	@media (hover: hover) {
+		&:hover {
+			--scale: 1.15;
+		}
 	}
 
 	&:active {
