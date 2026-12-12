@@ -90,3 +90,21 @@ test("restart after a win deals a new game", async ({ page }) => {
 	await expect(page.getByTestId("remaining-cards")).toHaveText("11");
 	await expect(page.getByTestId("score")).toHaveText("0");
 });
+
+test("the server rejects a score that isn't possible", async ({ page }) => {
+	await startGame(page, "difficulty=beginner");
+	await playToTheEnd(page);
+
+	// Simulate a player tampering with the hidden score field
+	await page.locator('input[name="score"]').evaluate((input: HTMLInputElement) => {
+		input.value = "9999";
+	});
+	await page.getByPlaceholder("Name").fill("Cheat");
+	await page.getByRole("button", { name: "Save & Restart" }).click();
+
+	await expect(page.getByRole("alert").filter({ hasText: "That score isn't possible." })).toBeVisible();
+	await expect(page.getByText(/You win!/)).toBeVisible();
+
+	await page.goto("/leaderboard");
+	await expect(page.getByText(/Cheat/i)).toHaveCount(0);
+});

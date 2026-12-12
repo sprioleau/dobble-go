@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BACKGROUND_COLORS, DIFFICULTIES } from "@/constants/gameOptions";
+import { BACKGROUND_COLORS, DIFFICULTIES, type Difficulty, GAME_OPTIONS } from "@/constants/gameOptions";
 
 export const scoreSchema = z.object({
 	id: z.number(),
@@ -8,10 +8,32 @@ export const scoreSchema = z.object({
 	createdAt: z.date(),
 });
 
-export const scoreFormDataSchema = scoreSchema.pick({
-	name: true,
-	score: true,
-});
+/**
+ * The highest score a game can produce: one point per match, plus a point for
+ * every second left on the clock. A deck with n symbols per card has n^2 - n + 1
+ * cards, and the game ends when two are left.
+ */
+export function getMaxScore(difficulty: Difficulty) {
+	const { SYMBOLS_PER_CARD, DURATION_SECONDS } = GAME_OPTIONS.DIFFICULTY[difficulty];
+	const matches = SYMBOLS_PER_CARD ** 2 - SYMBOLS_PER_CARD + 1 - 2;
+	return matches + DURATION_SECONDS;
+}
+
+/** A score submitted from the game over screen. The server re-checks it against the difficulty. */
+export const scoreFormDataSchema = z
+	.object({
+		name: z
+			.string()
+			.trim()
+			.min(3, { message: "Name must be at least 3 characters." })
+			.max(8, { message: "Name must be 8 characters or fewer." }),
+		score: z.coerce.number().int().min(0),
+		difficulty: z.enum(DIFFICULTIES),
+	})
+	.refine(({ score, difficulty }) => score <= getMaxScore(difficulty), {
+		message: "That score isn't possible.",
+		path: ["score"],
+	});
 
 export const deleteScoreSchema = z.object({
 	id: z.coerce.number(),

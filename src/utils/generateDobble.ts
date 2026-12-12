@@ -1,6 +1,5 @@
 import { generate, getTotalSymbolCount } from "dobble";
-
-const TOTAL_SYMBOLS = 100;
+import { TOTAL_SYMBOLS } from "./symbols";
 
 export default function generateDobble({
 	symbolsPerCard,

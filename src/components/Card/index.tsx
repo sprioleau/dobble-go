@@ -1,5 +1,6 @@
 import { GAME_OPTIONS } from "@/constants/gameOptions";
 import useDifficulty from "@/hooks/useDifficulty";
+import { getSymbolSrc } from "@/utils/symbols";
 import styles from "./index.module.scss";
 
 type Props = {
@@ -56,7 +57,7 @@ export default function Card({ cardIndex, card, onSelectSymbol, shouldRotate = t
 								onClick={() => onSelectSymbol({ selectedCardIndex: cardIndex, selectedImageIndex: imageIndex })}
 								style={
 									{
-										backgroundImage: `url("/images/symbols/${imageIndex + 1}.svg")`,
+										backgroundImage: `url("${getSymbolSrc(imageIndex)}")`,
 									} as React.CSSProperties
 								}
 							/>
