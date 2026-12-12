@@ -1,7 +1,9 @@
 - [x] Game state does not reset after game is finished to reproduce, play game to end, go back to0 main menu and select "Start"
 - [x] Selcting the correct symbol only changes the card if using the card on the right in the UI
-- [ ] Cards rerender on each user interaction; memoize instead or upgrade to React 19 to use experimental compiler
-- [ ] Symbol images (SVGs) not being cached (may be just during development)
+- [x] Cards rerender on each user interaction; memoize instead or upgrade to React 19 to use experimental compiler
+- [x] Symbol images (SVGs) not being cached (may be just during development)
 - [x] Symbols on the left card could not be clicked because the right card's symbol list covered them
 - [x] Invisible menu arrow decorations caught taps meant for the neighboring menu item
 - [x] Invalid `difficulty` query param crashed `/play` with a 500
+- [x] Saving a score failed silently
+- [x] The leaderboard accepted any score the browser sent

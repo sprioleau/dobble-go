@@ -4,26 +4,24 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { scores } from "@/db/schema";
 import { scoreFormDataSchema } from "@/lib/zod/schemas";
-import getParsedFormData from "@/utils/getParsedFormData";
 
-export async function createScore(formData: FormData) {
-	try {
-		const parsedFormData = getParsedFormData({ formData, schema: scoreFormDataSchema });
-		await db.insert(scores).values(parsedFormData);
+export type CreateScoreState = { status: "idle" } | { status: "saved" } | { status: "error"; message: string };
 
-		revalidatePath("/leaderboard");
-		revalidatePath("/play");
-	} catch (caughtError) {
-		console.log("🔴 caughtError:", caughtError);
+export async function createScore(_previousState: CreateScoreState, formData: FormData): Promise<CreateScoreState> {
+	const parsed = scoreFormDataSchema.safeParse(Object.fromEntries(formData));
 
-		// Reference: https://github.com/vercel/next.js/issues/49298#issuecomment-1542055642
-		throw caughtError;
-
-		/*
-      TODO: Handle server action error
-       - Use `error.ts`?
-       - Consider using `useFormState`/`useActionState`
-       // throw new Error("There was a problem saving your score.");
-    */
+	if (!parsed.success) {
+		return { status: "error", message: parsed.error.issues[0]?.message ?? "Please check your name and try again." };
 	}
+
+	try {
+		const { name, score } = parsed.data;
+		await db.insert(scores).values({ name, score });
+	} catch (caughtError) {
+		console.error("Failed to save score", caughtError);
+		return { status: "error", message: "We couldn't save your score. Please try again." };
+	}
+
+	revalidatePath("/leaderboard");
+	return { status: "saved" };
 }

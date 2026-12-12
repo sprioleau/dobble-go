@@ -12,6 +12,7 @@ import OutlinedText from "@/components/OutlinedText";
 import { GAME_OPTIONS } from "@/constants/gameOptions";
 import useGameTimer from "@/hooks/useGameTimer";
 import useSound from "@/hooks/useSound";
+import useSymbolPreloader from "@/hooks/useSymbolPreloader";
 import generateDobble from "@/utils/generateDobble";
 import getDuplicateItems from "@/utils/getDuplicateItems";
 import styles from "./index.module.scss";
@@ -25,6 +26,7 @@ type Props = {
 
 export default function Dobble({ dobble: { deck: initialDeck, symbolsPerCard }, difficulty }: Props) {
 	const [deck, setDeck] = useState<ReturnType<typeof generateDobble>["deck"]>(initialDeck);
+	useSymbolPreloader(deck);
 	const [card1Index, setCard1Index] = useState(0);
 	const [card2Index, setCard2Index] = useState(1);
 	const [userPrefersSoundOn, setUserPrefersSoundOn] = useState(true);
@@ -227,6 +229,7 @@ export default function Dobble({ dobble: { deck: initialDeck, symbolsPerCard }, 
 				<GameEndedScreen
 					hasWon={totalSeconds > 0}
 					score={score + totalSeconds}
+					difficulty={difficulty}
 					restart={handleRestartGame}
 				/>
 			)}

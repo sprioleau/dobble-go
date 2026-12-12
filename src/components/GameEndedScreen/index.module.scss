@@ -37,3 +37,13 @@
 		outline-color: var(--color-blue);
 	}
 }
+
+.error {
+	max-width: 24ch;
+	padding: 0.5rem 1rem;
+	color: var(--color-white);
+	background-color: var(--color-black);
+	border-radius: 0.5rem;
+	font-size: 1rem;
+	text-align: center;
+}
