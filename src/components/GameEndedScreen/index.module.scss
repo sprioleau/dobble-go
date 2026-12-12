@@ -4,6 +4,13 @@
 	align-items: center;
 	justify-content: center;
 	gap: 1.5rem;
+	max-width: 100%;
+
+	@media (max-width: 800px), (max-height: 720px) {
+		gap: 0.75rem;
+	}
+	padding-inline: 1rem;
+	text-align: center;
 }
 
 .name-form {
@@ -11,6 +18,10 @@
 	flex-direction: column;
 	align-items: center;
 	gap: 1rem;
+
+	@media (max-height: 720px) {
+		gap: 0.75rem;
+	}
 }
 
 .name-input {
@@ -20,8 +31,13 @@
 	border: var(--border-width) solid var(--color-black);
 	border-radius: 0.5rem;
 	width: 10ch;
+	max-width: 100%;
 	padding: 0.5rem;
 	font-size: 2.5rem;
+
+	@media (max-width: 800px), (max-height: 720px) {
+		font-size: 2rem;
+	}
 	text-align: center;
 	box-shadow: var(--double-drop-shadow);
 	font-family: inherit;
