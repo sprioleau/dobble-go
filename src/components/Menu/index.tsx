@@ -5,11 +5,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import OutlinedText from "@/components/OutlinedText";
 import RadioGroup from "@/components/RadioGroup";
-import type { GAME_OPTIONS } from "@/constants/gameOptions";
+import type { BackgroundColor, GAME_OPTIONS } from "@/constants/gameOptions";
 import useSound from "@/hooks/useSound";
 import styles from "./index.module.scss";
-
-export type BackgroundColor = "orange" | "blue" | "pink";
 
 export default function Menu() {
 	const dialogRef = useRef<HTMLDialogElement>(null);
