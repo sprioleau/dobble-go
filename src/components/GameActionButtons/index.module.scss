@@ -13,15 +13,6 @@
 		border-bottom-left-radius: 1.1rem;
 		overflow: hidden;
 	}
-
-	@media (max-width: 800px) {
-		border-radius: 1.5rem;
-
-		> div {
-			flex-direction: row;
-			border-radius: 1.1rem;
-		}
-	}
 }
 
 .action-button {
@@ -65,17 +56,5 @@
 
 	&:not(:last-child) {
 		border-bottom: var(--border-width) solid var(--color-black);
-	}
-
-	@media (max-width: 800px) {
-		&:first-child,
-		&:last-child {
-			border-radius: 0;
-		}
-
-		&:not(:last-child) {
-			border-bottom: none;
-			border-right: var(--border-width) solid var(--color-black);
-		}
 	}
 }

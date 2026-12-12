@@ -94,14 +94,6 @@
 	right: 0;
 	top: 50%;
 	transform: translate(var(--border-width), -50%);
-
-	/* On narrow screens there's no free space at the side, so the buttons sit in
-	   the page flow between the logo and the cards instead of on top of them */
-	@media (max-width: 800px) {
-		position: static;
-		transform: none;
-		order: 1;
-	}
 }
 
 .game-info-bar {

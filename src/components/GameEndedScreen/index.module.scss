@@ -13,6 +13,13 @@
 	text-align: center;
 }
 
+/* Smaller heading on phones so "You win! Score: 44" needs fewer lines (it can still wrap) */
+.heading > span {
+	@media (max-width: 800px) {
+		font-size: clamp(1.5rem, 7vw, 2.2rem);
+	}
+}
+
 .name-form {
 	display: flex;
 	flex-direction: column;
@@ -30,7 +37,7 @@
 	background-color: var(--color-white);
 	border: var(--border-width) solid var(--color-black);
 	border-radius: 0.5rem;
-	width: 10ch;
+	width: 8ch;
 	max-width: 100%;
 	padding: 0.5rem;
 	font-size: 2.5rem;
@@ -62,4 +69,15 @@
 	border-radius: 0.5rem;
 	font-size: 1rem;
 	text-align: center;
+}
+
+/* Smaller buttons on phones so they stay clear of the game buttons on the right */
+.game-ended-screen button {
+	@media (max-width: 800px) {
+		padding: 0.75em 1.25em;
+
+		> span {
+			font-size: clamp(1.125rem, 5.5vw, 1.5rem);
+		}
+	}
 }
