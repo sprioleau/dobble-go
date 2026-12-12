@@ -1,9 +1,9 @@
-import styles from "./page.module.scss";
+import { Suspense } from "react";
 
 import Logo from "@/components/Logo";
 import Menu from "@/components/Menu";
 import MenuCard from "@/components/MenuCard";
-import { Suspense } from "react";
+import styles from "./page.module.scss";
 
 export default function HomePage() {
 	return (
@@ -11,16 +11,16 @@ export default function HomePage() {
 			className={styles.main}
 			data-background="yellow"
 		>
-			<section className={styles["section"]}>
+			<section className={styles.section}>
 				<header>
 					<h1 className="sr-only">Dobble Go</h1>
-					<div className={styles["logo"]}>
+					<div className={styles.logo}>
 						<Logo />
 					</div>
 				</header>
 				<Menu />
 			</section>
-			<aside className={styles["card"]}>
+			<aside className={styles.card}>
 				<Suspense>
 					<MenuCard />
 				</Suspense>

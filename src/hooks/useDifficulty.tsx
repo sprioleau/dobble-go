@@ -1,7 +1,7 @@
 "use client";
 
-import { GAME_OPTIONS } from "@/constants/gameOptions";
 import { useSearchParams } from "next/navigation";
+import type { GAME_OPTIONS } from "@/constants/gameOptions";
 
 export default function useDifficulty() {
 	const searchParams = useSearchParams();

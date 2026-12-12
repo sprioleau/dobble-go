@@ -1,3 +1,3 @@
-import { scores } from "./schema";
+import type { scores } from "./schema";
 
 export type Score = typeof scores.$inferSelect;

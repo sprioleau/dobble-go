@@ -23,10 +23,10 @@ export default function RadioGroup<TValue extends string>({ options, activeValue
 			{options.map(({ value, label }) => (
 				<label
 					key={value}
-					className={styles["label"]}
+					className={styles.label}
 				>
 					<input
-						className={styles["input"]}
+						className={styles.input}
 						type="radio"
 						name="radio-group"
 						checked={value === activeValue}

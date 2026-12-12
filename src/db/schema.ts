@@ -5,7 +5,5 @@ export const scores = sqliteTable("scores", {
 	id: integer("id").primaryKey().notNull(),
 	name: text("name").notNull(),
 	score: integer("score").notNull(),
-	createdAt: integer("timestamp2", { mode: "timestamp_ms" })
-		.notNull()
-		.default(sql`(unixepoch() * 1000)`),
+	createdAt: integer("timestamp2", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
 });

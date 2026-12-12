@@ -1,7 +1,7 @@
-import styles from "./index.module.scss";
+import Image from "next/image";
 
 import OutlinedText from "../OutlinedText";
-import Image from "next/image";
+import styles from "./index.module.scss";
 
 type Props = {
 	remainingTime: {
@@ -47,7 +47,7 @@ export default function GameInfoBar({
 					</span>
 					<OutlinedText>{remainingCards}</OutlinedText>
 				</section>
-				<section className={styles["score"]}>
+				<section className={styles.score}>
 					<span>
 						<Image
 							src="/images/star.svg"

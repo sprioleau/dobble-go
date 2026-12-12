@@ -1,9 +1,8 @@
-import styles from "./page.module.scss";
-
 import Dobble from "@/components/Dobble";
-import { BackgroundColor } from "@/components/Menu";
+import type { BackgroundColor } from "@/components/Menu";
 import { GAME_OPTIONS } from "@/constants/gameOptions";
 import generateDobble from "@/utils/generateDobble";
+import styles from "./page.module.scss";
 
 export const dynamic = "force-dynamic";
 

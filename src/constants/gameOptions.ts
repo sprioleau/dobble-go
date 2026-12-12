@@ -1,4 +1,3 @@
-// prettier-ignore
 export const GAME_OPTIONS = {
 	DIFFICULTY: {
 		BEGINNER: {

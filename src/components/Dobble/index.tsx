@@ -1,8 +1,8 @@
-/* eslint-disable react-hooks/exhaustive-deps */
+// biome-ignore-all lint/correctness/useExhaustiveDependencies: game effects intentionally run only when the game mode or card count changes
 "use client";
 
-import styles from "./index.module.scss";
-
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import Card from "@/components/Card";
 import GameActionButtons from "@/components/GameActionButtons";
 import GameEndedScreen from "@/components/GameEndedScreen";
@@ -14,8 +14,7 @@ import useGameTimer from "@/hooks/useGameTimer";
 import useSound from "@/hooks/useSound";
 import generateDobble from "@/utils/generateDobble";
 import getDuplicateItems from "@/utils/getDuplicateItems";
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import styles from "./index.module.scss";
 
 type GameMode = "PLAYING" | "PAUSED" | "ENDED";
 
@@ -137,7 +136,7 @@ export default function Dobble({ dobble: { deck: initialDeck, symbolsPerCard }, 
 
 			// Get the index of the next available card
 			const nextAvailableCardIndex = Number(
-				Object.keys(previousDeck).filter((cardIndex) => ![card1Index, card2Index].includes(Number(cardIndex)))[0]
+				Object.keys(previousDeck).filter((cardIndex) => ![card1Index, card2Index].includes(Number(cardIndex)))[0],
 			);
 
 			// Change out the card on which the symbol was selected
@@ -196,20 +195,20 @@ export default function Dobble({ dobble: { deck: initialDeck, symbolsPerCard }, 
 	}
 
 	return (
-		<div className={styles["dobble"]}>
-			<header className={styles["header"]}>
+		<div className={styles.dobble}>
+			<header className={styles.header}>
 				<Link
 					href="/"
 					className={styles["back-to-menu-link"]}
 				>
 					<Logo
 						width={350}
-						className={styles["logo"]}
+						className={styles.logo}
 					/>
 				</Link>
 			</header>
 			{gameMode === "PLAYING" && (
-				<ul className={styles["cards"]}>
+				<ul className={styles.cards}>
 					{displayedCardIndeces.map((cardIndex) => (
 						<li key={cardIndex}>
 							<Card

@@ -8,7 +8,7 @@ export default function Button({ color = "blue", ...props }: Props) {
 		<button
 			{...props}
 			data-color={color}
-			className={styles["button"]}
+			className={styles.button}
 		>
 			<OutlinedText>{props.children}</OutlinedText>
 		</button>

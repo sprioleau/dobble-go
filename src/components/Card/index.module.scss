@@ -38,11 +38,7 @@
 	transition: transform 0.15s ease-out;
 	border-radius: 50%;
 
-	// prettier-ignore
-	transform: 
-		translate(var(--x), var(--y)) 
-		rotate(var(--image-rotation))
-		scale(var(--scale));
+	transform: translate(var(--x), var(--y)) rotate(var(--image-rotation)) scale(var(--scale));
 
 	&:hover {
 		--scale: 1.15;
