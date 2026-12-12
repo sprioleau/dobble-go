@@ -37,7 +37,7 @@ export default function Dobble({ dobble: { deck: initialDeck, symbolsPerCard }, 
 	const {
 		play: playGameMusic,
 		stop: stopGameMusic,
-		playing: isGameMusicPlaying,
+		isPlaying: isGameMusicPlaying,
 	} = useSound("/sounds/game-music.mp3", {
 		initialVolume: 0.5,
 		loop: true,
@@ -46,7 +46,7 @@ export default function Dobble({ dobble: { deck: initialDeck, symbolsPerCard }, 
 	const {
 		play: playGameEndedMusic,
 		stop: stopGameEndedMusic,
-		playing: isGameEndedMusicPlaying,
+		isPlaying: isGameEndedMusicPlaying,
 	} = useSound("/sounds/game-ended.mp3", {
 		initialVolume: 0.5,
 		loop: true,

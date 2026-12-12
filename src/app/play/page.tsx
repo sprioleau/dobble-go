@@ -8,13 +8,14 @@ import generateDobble from "@/utils/generateDobble";
 export const dynamic = "force-dynamic";
 
 type Props = {
-	searchParams: {
-		difficulty: string;
-		background: string;
-	};
+	searchParams: Promise<{
+		difficulty?: string;
+		background?: string;
+	}>;
 };
 
-export default function PlayPage({ searchParams }: Props) {
+export default async function PlayPage(props: Props) {
+	const searchParams = await props.searchParams;
 	// TODO: Parse search params or use client side only game
 	const difficulty = (searchParams.difficulty || "beginner").toUpperCase() as keyof typeof GAME_OPTIONS.DIFFICULTY;
 	const backgroundColor = (searchParams.background || "orange") as BackgroundColor;

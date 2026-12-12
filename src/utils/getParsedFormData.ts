@@ -1,4 +1,4 @@
-import { ZodType } from "zod";
+import type { output, ZodType } from "zod";
 
 export default function getParsedFormData<Schema extends ZodType>({
 	formData,
@@ -6,7 +6,7 @@ export default function getParsedFormData<Schema extends ZodType>({
 }: {
 	formData: FormData;
 	schema: Schema;
-}): Schema extends ZodType<infer T> ? T : never {
+}): output<Schema> {
 	const formDataObject = Object.fromEntries(formData);
 	const parsedFormData = schema.safeParse(formDataObject);
 
