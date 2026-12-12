@@ -42,6 +42,11 @@
 	/* Border styles */
 	--border-width: 6px;
 
+	/* About 15% thinner on phones so the outlines don't overpower small screens */
+	@media (max-width: 800px) {
+		--border-width: 5px;
+	}
+
 	/* Effect styles */
 	--double-drop-shadow: 16px 16px 0px rgb(8, 23, 50, 0.25), 8px 8px 0px rgb(8, 23, 50, 1);
 

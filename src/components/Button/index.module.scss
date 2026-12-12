@@ -17,10 +17,9 @@
 		outline-color: var(--color-blue);
 	}
 
-	// Override OutlinedText styles
+	// Override OutlinedText size; the outline stays proportional (0.1em), like the info bar numbers
 	> span {
 		font-size: 1.75rem;
-		-webkit-text-stroke-width: 3px;
 	}
 
 	&[data-color="blue"] {
