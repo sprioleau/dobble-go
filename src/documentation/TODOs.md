@@ -10,6 +10,6 @@
 - [x] Game Over screen
   - [x] Show time remaining?
   - [x] Show reason for ending game (time expired or matched all cards)?
-- [ ] Leaderboard
-  - [ ] Name entry screen on game over
-  - [ ] Persist to storage (maybe local and remote)
+- [x] Leaderboard
+  - [x] Name entry screen on game over
+  - [x] Persist to storage (maybe local and remote)

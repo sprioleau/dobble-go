@@ -1,4 +1,3 @@
-// prettier-ignore
 export const GAME_OPTIONS = {
 	DIFFICULTY: {
 		BEGINNER: {
@@ -27,3 +26,11 @@ export const GAME_OPTIONS = {
 		},
 	},
 } as const;
+
+export type Difficulty = keyof typeof GAME_OPTIONS.DIFFICULTY;
+
+export const DIFFICULTIES = Object.keys(GAME_OPTIONS.DIFFICULTY) as [Difficulty, ...Difficulty[]];
+
+export const BACKGROUND_COLORS = ["orange", "blue", "pink"] as const;
+
+export type BackgroundColor = (typeof BACKGROUND_COLORS)[number];

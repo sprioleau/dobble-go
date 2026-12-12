@@ -1,10 +1,10 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { scores } from "@/db/schema";
 import { scoreFormDataSchema } from "@/lib/zod/schemas";
 import getParsedFormData from "@/utils/getParsedFormData";
-import { revalidatePath } from "next/cache";
 
 export async function createScore(formData: FormData) {
 	try {

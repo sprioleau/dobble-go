@@ -1,13 +1,11 @@
 "use client";
 
-import { GAME_OPTIONS } from "@/constants/gameOptions";
 import { useSearchParams } from "next/navigation";
+import { parsePlaySearchParams } from "@/lib/zod/schemas";
 
 export default function useDifficulty() {
 	const searchParams = useSearchParams();
-	const difficulty = (
-		searchParams.get("difficulty") || "beginner"
-	).toUpperCase() as keyof typeof GAME_OPTIONS.DIFFICULTY;
+	const { difficulty } = parsePlaySearchParams(Object.fromEntries(searchParams));
 
 	return { difficulty };
 }

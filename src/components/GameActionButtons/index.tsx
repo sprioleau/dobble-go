@@ -1,11 +1,10 @@
-import styles from "./index.module.scss";
-
 import Pause from "@/components/Icons/Pause";
 import Play from "@/components/Icons/Play";
 import RotationOff from "@/components/Icons/RotationOff";
 import RotationOn from "@/components/Icons/RotationOn";
 import SoundOff from "@/components/Icons/SoundOff";
 import SoundOn from "@/components/Icons/SoundOn";
+import styles from "./index.module.scss";
 
 type Props = {
 	isPaused: boolean;
@@ -28,6 +27,7 @@ export default function GameActionButtons({
 		<div className={styles["game-action-buttons"]}>
 			<div>
 				<button
+					type="button"
 					title={isPaused ? "Play" : "Pause"}
 					className={styles["action-button"]}
 					onClick={onTogglePlayPause}
@@ -35,6 +35,7 @@ export default function GameActionButtons({
 					{isPaused ? <Play /> : <Pause />}
 				</button>
 				<button
+					type="button"
 					title={!isSoundOn ? "Unmute" : "Mute"}
 					className={styles["action-button"]}
 					onClick={onToggleSoundOnOff}
@@ -42,6 +43,7 @@ export default function GameActionButtons({
 					{isSoundOn ? <SoundOff /> : <SoundOn />}
 				</button>
 				<button
+					type="button"
 					title={!isCardRotationOn ? "Enable Rotation" : "Disable Rotation"}
 					className={styles["action-button"]}
 					onClick={onToggleCardRotationOnOff}

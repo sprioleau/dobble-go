@@ -1,8 +1,7 @@
-import styles from "./index.module.scss";
-
 import { createScore } from "@/actions";
 import Button from "../Button";
 import OutlinedText from "../OutlinedText";
+import styles from "./index.module.scss";
 
 type Props = {
 	hasWon: boolean;
@@ -15,7 +14,7 @@ export default function GameEndedScreen({ hasWon, score, restart }: Props) {
 		try {
 			await createScore(formData);
 			restart();
-		} catch (error) {
+		} catch (_error) {
 			console.log("There was a problem saving your score.");
 		}
 	}

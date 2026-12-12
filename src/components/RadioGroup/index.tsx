@@ -1,3 +1,4 @@
+import { useId } from "react";
 import styles from "./index.module.scss";
 
 type Props<TValue> = {
@@ -10,6 +11,8 @@ type Props<TValue> = {
 };
 
 export default function RadioGroup<TValue extends string>({ options, activeValue, onChange }: Props<TValue>) {
+	const name = useId();
+
 	function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
 		const value = event.target.value as TValue;
 		onChange(value);
@@ -23,12 +26,12 @@ export default function RadioGroup<TValue extends string>({ options, activeValue
 			{options.map(({ value, label }) => (
 				<label
 					key={value}
-					className={styles["label"]}
+					className={styles.label}
 				>
 					<input
-						className={styles["input"]}
+						className={styles.input}
 						type="radio"
-						name="radio-group"
+						name={name}
 						checked={value === activeValue}
 						value={value}
 						onChange={handleChange}

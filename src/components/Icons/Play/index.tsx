@@ -1,6 +1,7 @@
 export default function Play() {
 	return (
 		<svg
+			aria-hidden="true"
 			width="1em"
 			height="1em"
 			viewBox="0 0 48 48"

@@ -1,8 +1,8 @@
-/* eslint-disable react-hooks/exhaustive-deps */
+// biome-ignore-all lint/correctness/useExhaustiveDependencies: game effects intentionally run only when the game mode or card count changes
 "use client";
 
-import styles from "./index.module.scss";
-
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import Card from "@/components/Card";
 import GameActionButtons from "@/components/GameActionButtons";
 import GameEndedScreen from "@/components/GameEndedScreen";
@@ -14,8 +14,7 @@ import useGameTimer from "@/hooks/useGameTimer";
 import useSound from "@/hooks/useSound";
 import generateDobble from "@/utils/generateDobble";
 import getDuplicateItems from "@/utils/getDuplicateItems";
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import styles from "./index.module.scss";
 
 type GameMode = "PLAYING" | "PAUSED" | "ENDED";
 
@@ -37,7 +36,7 @@ export default function Dobble({ dobble: { deck: initialDeck, symbolsPerCard }, 
 	const {
 		play: playGameMusic,
 		stop: stopGameMusic,
-		playing: isGameMusicPlaying,
+		isPlaying: isGameMusicPlaying,
 	} = useSound("/sounds/game-music.mp3", {
 		initialVolume: 0.5,
 		loop: true,
@@ -46,7 +45,7 @@ export default function Dobble({ dobble: { deck: initialDeck, symbolsPerCard }, 
 	const {
 		play: playGameEndedMusic,
 		stop: stopGameEndedMusic,
-		playing: isGameEndedMusicPlaying,
+		isPlaying: isGameEndedMusicPlaying,
 	} = useSound("/sounds/game-ended.mp3", {
 		initialVolume: 0.5,
 		loop: true,
@@ -131,24 +130,23 @@ export default function Dobble({ dobble: { deck: initialDeck, symbolsPerCard }, 
 		setScore((s) => s + 1);
 		if (userPrefersSoundOn) playCorrectSound();
 
-		// Once match is found, get rid of the card that was clicked
-		setDeck((previousDeck) => {
-			delete previousDeck[selectedCardIndex];
+		// Once match is found, discard the card that was clicked and deal the next one in its place.
+		// Build a new deck object instead of mutating state, so React always sees the change.
+		const nextDeck = { ...deck };
+		delete nextDeck[selectedCardIndex];
 
-			// Get the index of the next available card
-			const nextAvailableCardIndex = Number(
-				Object.keys(previousDeck).filter((cardIndex) => ![card1Index, card2Index].includes(Number(cardIndex)))[0]
-			);
+		const nextAvailableCardIndex = Object.keys(nextDeck)
+			.map(Number)
+			.find((cardIndex) => cardIndex !== card1Index && cardIndex !== card2Index);
 
-			// Change out the card on which the symbol was selected
-			if (selectedCardIndex === card1Index) {
-				setCard1Index(nextAvailableCardIndex);
-			} else if (selectedCardIndex === card2Index) {
-				setCard2Index(nextAvailableCardIndex);
-			}
+		setDeck(nextDeck);
+		if (nextAvailableCardIndex === undefined) return;
 
-			return previousDeck;
-		});
+		if (selectedCardIndex === card1Index) {
+			setCard1Index(nextAvailableCardIndex);
+		} else if (selectedCardIndex === card2Index) {
+			setCard2Index(nextAvailableCardIndex);
+		}
 	}
 
 	function handleEndGame() {
@@ -158,6 +156,8 @@ export default function Dobble({ dobble: { deck: initialDeck, symbolsPerCard }, 
 	function handleRestartGame() {
 		restartTimer();
 		setDeck(generateDobble({ symbolsPerCard }).deck);
+		setCard1Index(0);
+		setCard2Index(1);
 		setGameMode("PLAYING");
 		stopGameEndedMusic();
 		if (userPrefersSoundOn) playGameMusic();
@@ -196,20 +196,20 @@ export default function Dobble({ dobble: { deck: initialDeck, symbolsPerCard }, 
 	}
 
 	return (
-		<div className={styles["dobble"]}>
-			<header className={styles["header"]}>
+		<div className={styles.dobble}>
+			<header className={styles.header}>
 				<Link
 					href="/"
 					className={styles["back-to-menu-link"]}
 				>
 					<Logo
 						width={350}
-						className={styles["logo"]}
+						className={styles.logo}
 					/>
 				</Link>
 			</header>
 			{gameMode === "PLAYING" && (
-				<ul className={styles["cards"]}>
+				<ul className={styles.cards}>
 					{displayedCardIndeces.map((cardIndex) => (
 						<li key={cardIndex}>
 							<Card

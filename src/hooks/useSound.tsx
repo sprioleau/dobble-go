@@ -1,9 +1,10 @@
 import { useEffect } from "react";
-import { AudioLoadOptions, useAudioPlayer } from "react-use-audio-player";
+import { type AudioLoadOptions, useAudioPlayer } from "react-use-audio-player";
 
 export default function useSound(src: string, options?: AudioLoadOptions) {
 	const audioPlayer = useAudioPlayer();
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: load the sound once on mount
 	useEffect(() => {
 		function handleUserInteraction() {
 			audioPlayer.load(src, {
@@ -22,7 +23,6 @@ export default function useSound(src: string, options?: AudioLoadOptions) {
 			window.removeEventListener("click", handleUserInteraction);
 			audioPlayer.cleanup();
 		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
 	return audioPlayer;

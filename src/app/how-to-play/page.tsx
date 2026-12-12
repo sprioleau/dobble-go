@@ -1,8 +1,8 @@
-import styles from "./page.module.scss";
+import Link from "next/link";
 
 import Logo from "@/components/Logo";
 import OutlinedText from "@/components/OutlinedText";
-import Link from "next/link";
+import styles from "./page.module.scss";
 
 const instructions = [
 	"Find the symbol that exists on both cards. There is only 1.",
@@ -21,7 +21,7 @@ export default function HowToPlayPage() {
 		>
 			<Link
 				href="/"
-				className={styles["logo"]}
+				className={styles.logo}
 			>
 				<Logo width={350} />
 			</Link>

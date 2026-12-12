@@ -1,7 +1,6 @@
-import styles from "./index.module.scss";
-
 import { GAME_OPTIONS } from "@/constants/gameOptions";
 import useDifficulty from "@/hooks/useDifficulty";
+import styles from "./index.module.scss";
 
 type Props = {
 	cardIndex: number;
@@ -24,11 +23,12 @@ export default function Card({ cardIndex, card, onSelectSymbol, shouldRotate = t
 	return (
 		<div className={styles["card-container"]}>
 			<ul
-				className={styles["card"]}
+				className={styles.card}
+				data-testid="card"
 				data-should-rotate={shouldRotate ? "true" : "false"}
 				style={
 					{
-						"--card-rotation": (cardIndex % 2 === 0 ? -46 : 28) + "deg",
+						"--card-rotation": `${cardIndex % 2 === 0 ? -46 : 28}deg`,
 					} as React.CSSProperties
 				}
 			>
@@ -49,7 +49,10 @@ export default function Card({ cardIndex, card, onSelectSymbol, shouldRotate = t
 							}
 						>
 							<button
+								type="button"
 								className={styles["symbol-button"]}
+								data-symbol={imageIndex}
+								aria-label={`Symbol ${imageIndex + 1}`}
 								onClick={() => onSelectSymbol({ selectedCardIndex: cardIndex, selectedImageIndex: imageIndex })}
 								style={
 									{

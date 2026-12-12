@@ -1,8 +1,7 @@
 "use client";
 
-import Card from "../Card";
-
 import useSound from "@/hooks/useSound";
+import Card from "../Card";
 
 export default function MenuCard() {
 	const { play: playLevelUpSound } = useSound("/sounds/level-up.mp3");

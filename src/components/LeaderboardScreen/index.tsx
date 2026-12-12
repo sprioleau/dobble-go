@@ -1,9 +1,9 @@
 "use client";
 
-import LeaderboardTable from "@/components/LeaderboardTable";
-import { Score } from "@/db/types";
-import useSound from "@/hooks/useSound";
 import { useEffect } from "react";
+import LeaderboardTable from "@/components/LeaderboardTable";
+import type { Score } from "@/db/types";
+import useSound from "@/hooks/useSound";
 
 type Props = {
 	leaderboardEntries: Score[];

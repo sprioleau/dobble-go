@@ -1,16 +1,13 @@
 "use client";
 
-import styles from "./index.module.scss";
-
-import OutlinedText from "@/components/OutlinedText";
-import RadioGroup from "@/components/RadioGroup";
-import { GAME_OPTIONS } from "@/constants/gameOptions";
-import useSound from "@/hooks/useSound";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-
-export type BackgroundColor = "orange" | "blue" | "pink";
+import OutlinedText from "@/components/OutlinedText";
+import RadioGroup from "@/components/RadioGroup";
+import type { BackgroundColor, GAME_OPTIONS } from "@/constants/gameOptions";
+import useSound from "@/hooks/useSound";
+import styles from "./index.module.scss";
 
 export default function Menu() {
 	const dialogRef = useRef<HTMLDialogElement>(null);
@@ -24,6 +21,7 @@ export default function Menu() {
 		autoplay: true,
 	});
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: attach the outside-click listener once the dialog mounts
 	useEffect(() => {
 		if (!dialogRef.current) return;
 
@@ -82,7 +80,10 @@ export default function Menu() {
 						className={styles["menu-item"]}
 						onMouseEnter={() => playMenuNavigateSound()}
 					>
-						<button onClick={handleOpenOptionsModal}>
+						<button
+							type="button"
+							onClick={handleOpenOptionsModal}
+						>
 							<OutlinedText>Options</OutlinedText>
 						</button>
 					</li>
@@ -117,7 +118,7 @@ export default function Menu() {
 						<OutlinedText>Options</OutlinedText>
 					</h1>
 
-					<div className={styles["options"]}>
+					<div className={styles.options}>
 						<section>
 							<OutlinedText fontSize={"1.75rem"}>Difficulty</OutlinedText>
 							<RadioGroup<keyof typeof GAME_OPTIONS.DIFFICULTY>
@@ -193,6 +194,7 @@ export default function Menu() {
 					</div>
 
 					<button
+						type="button"
 						className={styles["close-button"]}
 						onClick={handleCloseOptionsModal}
 					>

@@ -1,7 +1,6 @@
-import styles from "./index.module.scss";
-
 import OutlinedText from "@/components/OutlinedText";
-import { Score } from "@/db/types";
+import type { Score } from "@/db/types";
+import styles from "./index.module.scss";
 
 type Props = {
 	leaderboardEntries: Score[];
@@ -13,7 +12,7 @@ export default function LeaderboardTable({ leaderboardEntries }: Props) {
 			{leaderboardEntries.length === 0 ? (
 				<OutlinedText>No entries</OutlinedText>
 			) : (
-				<table className={styles["table"]}>
+				<table className={styles.table}>
 					<thead>
 						<tr>
 							<th>

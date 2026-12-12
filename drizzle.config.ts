@@ -1,10 +1,9 @@
+import { defineConfig } from "drizzle-kit";
 import { dbCredentials } from "@/db";
-import { Config } from "drizzle-kit";
 
-export default {
+export default defineConfig({
 	schema: "./src/db/schema.ts",
 	out: "./src/db/migrations",
-	dialect: "sqlite",
-	driver: "turso",
+	dialect: "turso",
 	dbCredentials,
-} satisfies Config;
+});
