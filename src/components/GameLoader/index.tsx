@@ -1,0 +1,21 @@
+"use client";
+
+import { useEffect } from "react";
+import { loadEffects, unlockAudio } from "@/game/audio";
+
+/** Gets sounds and symbols ready on whichever page the player lands on, so a game never waits for them. */
+export default function GameLoader() {
+	useEffect(() => {
+		void loadEffects();
+		void import("@/game/symbols").then(({ loadSymbols }) => loadSymbols());
+
+		// Phones only allow sound once a finger lifts, everything else as soon as it presses
+		const events = ["pointerdown", "pointerup", "keydown"] as const;
+		for (const event of events) addEventListener(event, unlockAudio, { capture: true, passive: true });
+		return () => {
+			for (const event of events) removeEventListener(event, unlockAudio, { capture: true });
+		};
+	}, []);
+
+	return null;
+}

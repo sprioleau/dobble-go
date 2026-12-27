@@ -2,14 +2,15 @@ import styles from "./index.module.scss";
 
 type Props = {
 	children: React.ReactNode;
-	fontSize?: `${number}${"px" | "em" | "rem"}` | number;
+	/** Defaults to the size of the text around it. */
+	fontSize?: string;
 };
 
-export default function OutlinedText({ children, fontSize = "2.75rem" }: Props) {
+export default function OutlinedText({ children, fontSize }: Props) {
 	return (
 		<span
 			className={styles["outlined-text"]}
-			style={{ "--font-size": fontSize } as React.CSSProperties}
+			style={fontSize ? ({ "--font-size": fontSize } as React.CSSProperties) : undefined}
 		>
 			{children}
 		</span>

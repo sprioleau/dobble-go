@@ -1,0 +1,191 @@
+.board {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	user-select: none;
+	-webkit-user-select: none;
+
+	&[data-stopped="true"] {
+		pointer-events: none;
+
+		.table {
+			visibility: hidden;
+		}
+	}
+}
+
+.table {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-content: center;
+}
+
+.disk {
+	--outline: var(--border-width);
+	position: relative;
+	flex: none;
+	width: var(--disk-size);
+	height: var(--disk-size);
+	border-radius: 50%;
+	background-color: var(--color-white);
+	container-type: inline-size;
+	box-shadow:
+		0 0 0 var(--outline) var(--color-black),
+		6px 7px 0 var(--outline) var(--color-black),
+		12px 13px 0 var(--outline) rgb(8, 23, 50, 0.22);
+	animation: deal 0.2s ease-out;
+
+	[data-mini="true"] & {
+		--outline: 3px;
+		box-shadow: 0 0 0 var(--outline) var(--color-black);
+	}
+}
+
+@keyframes deal {
+	from {
+		scale: 0.82;
+	}
+}
+
+.clip {
+	position: absolute;
+	inset: 0;
+	border-radius: 50%;
+	overflow: hidden;
+}
+
+.face {
+	position: absolute;
+	inset: 0;
+	will-change: transform;
+}
+
+.symbol {
+	position: absolute;
+	padding: 0;
+	border: none;
+	border-radius: 50%;
+	background: none;
+	appearance: none;
+	touch-action: none;
+	transition: scale 0.12s;
+
+	img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+
+	&:focus-visible {
+		outline: 4px solid var(--color-blue);
+	}
+
+	@media (hover: hover) {
+		&:is(button):hover {
+			scale: 1.12;
+		}
+	}
+}
+
+/* Attacks */
+[data-attacks~="blink"] .symbol {
+	animation: blink 2.4s var(--delay) infinite;
+}
+
+[data-attacks~="wiggle"] .symbol {
+	animation: wiggle 0.9s var(--delay) ease-in-out infinite;
+}
+
+[data-attacks~="wiggle"][data-attacks~="blink"] .symbol {
+	animation:
+		wiggle 0.9s var(--delay) ease-in-out infinite,
+		blink 2.4s var(--delay) infinite;
+}
+
+[data-attacks~="swap"] .symbol {
+	transition:
+		left 0.55s ease-in-out,
+		top 0.55s ease-in-out,
+		width 0.55s,
+		height 0.55s,
+		scale 0.12s;
+}
+
+@keyframes blink {
+	0%,
+	46%,
+	100% {
+		opacity: 1;
+	}
+	56%,
+	90% {
+		opacity: 0;
+	}
+}
+
+@keyframes wiggle {
+	0%,
+	100% {
+		transform: none;
+	}
+	15% {
+		transform: translate(9%, -12%) rotate(14deg) scale(1.1, 0.92);
+	}
+	35% {
+		transform: translate(-11%, -3%) rotate(-16deg) scale(0.93, 1.1);
+	}
+	55% {
+		transform: translate(4%, 12%) rotate(10deg) scale(1.08, 0.95);
+	}
+	78% {
+		transform: translate(-8%, 7%) rotate(-11deg) scale(0.96, 1.06);
+	}
+}
+
+.dark {
+	display: none;
+	position: absolute;
+	inset: -75%;
+	pointer-events: none;
+	background: radial-gradient(
+		circle at center,
+		transparent 17cqi,
+		rgb(8, 23, 50, 0.12) 23cqi,
+		rgb(8, 23, 50, 0.4) 30cqi,
+		rgb(8, 23, 50, 0.72) 37cqi,
+		rgb(8, 23, 50, 0.92) 44cqi,
+		rgb(8, 23, 50) 51cqi
+	);
+
+	[data-attacks~="spotlight"] & {
+		display: block;
+		animation: roam 6.5s ease-in-out infinite;
+	}
+
+	.disk:nth-child(even) & {
+		animation-delay: -2.6s;
+		animation-direction: reverse;
+	}
+}
+
+@keyframes roam {
+	0%,
+	100% {
+		transform: translate(-24cqi, -18cqi);
+	}
+	20% {
+		transform: translate(22cqi, -24cqi);
+	}
+	40% {
+		transform: translate(26cqi, 20cqi);
+	}
+	60% {
+		transform: translate(0, 0);
+	}
+	80% {
+		transform: translate(-22cqi, 24cqi);
+	}
+}

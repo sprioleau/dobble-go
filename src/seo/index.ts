@@ -46,9 +46,9 @@ export const homepageMetadata: Metadata = {
 	generator: "Next.js",
 	referrer: "origin-when-cross-origin",
 	icons: {
-		icon: "images/favicon.svg",
+		icon: "/images/favicon.svg",
 		shortcut: {
-			url: "images/favicon.svg",
+			url: "/images/favicon.svg",
 			type: "image/svg+xml",
 		},
 	},

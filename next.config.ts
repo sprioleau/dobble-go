@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 /**
+ * The game's symbols, sounds, fonts and code are fingerprinted by the build, so
+ * Next.js already has browsers and Vercel's CDN keep them forever.
  * Files in /public aren't fingerprinted, so they can't be cached forever.
  * Browsers keep them for 30 days, then keep serving the cached copy while they
  * check for a new one in the background, so a returning player never waits.
@@ -9,11 +11,25 @@ const STATIC_ASSET_CACHE_CONTROL = "public, max-age=2592000, stale-while-revalid
 
 const nextConfig: NextConfig = {
 	reactCompiler: true,
+	async redirects() {
+		return [
+			// Links from before there were modes
+			{
+				source: "/play",
+				has: [{ type: "query", key: "difficulty", value: "intermediate" }],
+				destination: "/play/timed/medium",
+				permanent: false,
+			},
+			{ source: "/play", destination: "/play/timed/easy", permanent: false },
+		];
+	},
 	async headers() {
-		return ["/images/:path*", "/fonts/:path*", "/sounds/:path*"].map((source) => ({
-			source,
-			headers: [{ key: "Cache-Control", value: STATIC_ASSET_CACHE_CONTROL }],
-		}));
+		return [
+			{
+				source: "/images/:path*",
+				headers: [{ key: "Cache-Control", value: STATIC_ASSET_CACHE_CONTROL }],
+			},
+		];
 	},
 };
 
