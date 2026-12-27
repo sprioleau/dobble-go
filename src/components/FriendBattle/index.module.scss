@@ -3,17 +3,26 @@
 	flex: 1;
 	width: 100%;
 	min-height: 0;
+	margin-bottom: var(--safe-bottom);
 }
 
 .form {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	justify-items: center;
-	gap: 0.75rem;
+	gap: 1rem;
 	width: 100%;
 
-	fieldset label span {
-		font-size: clamp(0.8125rem, 3.6vw, 1rem);
+	@media (max-height: 760px) {
+		gap: 0.625rem;
+	}
+
+	@media (orientation: landscape) and (max-height: 500px) {
+		&:has(.part) {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			align-items: center;
+			gap: 0.25rem 1rem;
+		}
 	}
 }
 
@@ -23,9 +32,12 @@
 	justify-content: center;
 	gap: 0.625rem;
 	font-weight: 700;
+	white-space: nowrap;
 
 	input {
 		width: 9ch;
+		min-width: 0;
+		min-height: 61px;
 		padding: 0.35rem 0.5rem;
 		font-family: var(--font-kid-games), sans-serif;
 		font-size: 1.5rem;
@@ -37,13 +49,46 @@
 		background-color: white;
 		user-select: text;
 		-webkit-user-select: text;
+
+		&[name="code"] {
+			width: 6.5ch;
+		}
 	}
 }
 
-.divider {
+.part {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	justify-items: center;
+	gap: 0.625rem;
 	width: 100%;
-	border: none;
-	border-top: 3px dashed var(--color-black-25);
+
+	/* The button's shadow takes up part of the space above the line */
+	&:has(+ &) {
+		padding-bottom: 6px;
+	}
+
+	& + & {
+		padding-top: 1rem;
+		border-top: 3px dashed var(--color-black-25);
+	}
+
+	@media (orientation: landscape) and (max-height: 500px) {
+		gap: 0.375rem;
+
+		&:first-of-type {
+			grid-area: 1 / 1 / span 2;
+		}
+
+		& + & {
+			padding-top: 0;
+			border: none;
+		}
+	}
+}
+
+.meter {
+	--meter-width: clamp(120px, 25vh, 220px);
 }
 
 .code {

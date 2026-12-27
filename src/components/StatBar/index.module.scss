@@ -8,6 +8,14 @@
 	border-bottom: none;
 	border-radius: 1.375rem 1.375rem 0 0;
 	background-color: var(--color-black);
+
+	@media (orientation: landscape) and (max-height: 500px) {
+		position: absolute;
+		top: max(0.5rem, var(--safe-top));
+		width: min(480px, 100% - 2 * (max(1rem, var(--safe-left)) + 166px));
+		border-bottom: var(--border-width) solid var(--color-black);
+		border-radius: 1.125rem;
+	}
 }
 
 .stat {
@@ -16,7 +24,8 @@
 	align-items: center;
 	justify-content: center;
 	gap: clamp(6px, 2vw, 18px);
-	height: 72px;
+	height: calc(72px + var(--safe-dock));
+	padding-bottom: var(--safe-dock);
 	font-size: clamp(1.625rem, 6vw, 2.5rem);
 	background-color: var(--color-orange);
 
@@ -33,12 +42,18 @@
 	}
 
 	@media (max-width: 700px), (max-height: 640px) {
-		height: 60px;
+		height: calc(60px + var(--safe-dock));
 
 		img {
 			width: 34px;
 			height: 34px;
 		}
+	}
+
+	@media (orientation: landscape) and (max-height: 500px) {
+		height: 42px;
+		padding-bottom: 0;
+		font-size: 1.625rem;
 	}
 }
 

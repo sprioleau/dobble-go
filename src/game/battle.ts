@@ -301,8 +301,9 @@ export function createComputerBattle({ stage, rivalStage }: Stages, difficulty: 
 		tick(seconds) {
 			now += seconds * 1000;
 			battle = settle(battle, now);
-			table.tick(battle, now, seconds);
 			if (now >= battle.startsAt && battle.winner === null) moveRival(seconds);
+			// After the rival's move, so a winning move ends the battle on screen in the same frame
+			table.tick(battle, now, seconds);
 		},
 		getView: () => table.getView(battle, now),
 		setStopped: table.setStopped,

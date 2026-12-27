@@ -1,0 +1,12 @@
+.header {
+	flex: none;
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	width: 100%;
+}
+
+.logo {
+	width: 105px;
+	height: auto;
+}

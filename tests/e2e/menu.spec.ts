@@ -13,10 +13,9 @@ test("the chosen difficulty applies to every mode and is remembered", async ({ p
 	await expect(page.getByRole("radio")).toHaveCount(4);
 	await page.getByRole("radio", { name: "Hard" }).check();
 	for (const mode of ["Timed", "Battle", "Unlimited"]) {
-		await expect(page.getByRole("navigation").getByRole("link", { name: mode })).toHaveAttribute(
-			"href",
-			`/play/${mode.toLowerCase()}/hard`,
-		);
+		await expect(
+			page.getByRole("navigation").getByRole("link", { name: new RegExp(`^${mode}(?! a friend)`) }),
+		).toHaveAttribute("href", `/play/${mode.toLowerCase()}/hard`);
 	}
 	await page.reload();
 	await expect(page.getByRole("radio", { name: "Hard" })).toBeChecked();

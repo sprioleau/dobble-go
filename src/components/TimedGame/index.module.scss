@@ -3,6 +3,10 @@
 	flex: 1;
 	width: 100%;
 	min-height: 0;
+
+	@media (orientation: landscape) and (max-height: 500px) {
+		margin-bottom: var(--safe-bottom);
+	}
 }
 
 .board {

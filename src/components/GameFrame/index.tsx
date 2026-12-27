@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import Pause from "@/components/Icons/Pause";
 import Play from "@/components/Icons/Play";
 import RotationOff from "@/components/Icons/RotationOff";
@@ -11,6 +10,7 @@ import Logo from "@/components/Logo";
 import { preferences } from "@/game/preferences";
 import { useIsRotationOn, useIsSoundOn } from "@/hooks/usePreferences";
 import Backdrop, { type BackdropColor } from "../Backdrop";
+import BackLink from "../BackLink";
 import styles from "./index.module.scss";
 
 type Props = {
@@ -34,26 +34,7 @@ export default function GameFrame({ color, isPlaying, isPaused = false, onToggle
 				isMoving={isPlaying}
 			/>
 			<header className={styles.header}>
-				<Link
-					href="/"
-					onClick={onLeave}
-					className={styles.back}
-					aria-label="Main menu"
-				>
-					<svg
-						aria-hidden="true"
-						width="1em"
-						height="1em"
-						viewBox="0 0 48 48"
-						fill="none"
-						stroke="currentColor"
-						strokeWidth="4"
-						strokeLinecap="round"
-						strokeLinejoin="round"
-					>
-						<path d="M38 24H10M22 10L8 24l14 14" />
-					</svg>
-				</Link>
+				<BackLink onLeave={onLeave} />
 				<Logo className={styles.logo} />
 				<div className={styles.tools}>
 					{onTogglePause && (

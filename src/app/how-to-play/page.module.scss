@@ -2,22 +2,17 @@
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 1.75rem;
+	gap: 1.5rem;
 	min-height: 100vh;
 	min-height: 100dvh;
-	padding: 2rem 1.75rem 3rem 1.25rem;
-}
-
-.logo {
-	display: block;
-	width: 220px;
-	height: auto;
+	padding: max(0.75rem, var(--safe-top)) max(1rem, var(--safe-right)) max(2rem, var(--safe-bottom) + 1rem)
+		max(1rem, var(--safe-left));
 }
 
 .card {
 	display: grid;
 	gap: 0.875rem;
-	width: min(760px, 100%);
+	width: min(760px, 100% - 16px);
 	padding: 1.375rem;
 	border: var(--border-width) solid var(--color-black);
 	border-radius: 1.25rem;

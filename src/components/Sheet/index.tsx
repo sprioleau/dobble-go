@@ -2,24 +2,41 @@ import Link from "next/link";
 import OutlinedText from "../OutlinedText";
 import styles from "./index.module.scss";
 
-type Props = { title: string; children: React.ReactNode; onLeave?: () => void };
+type Props = {
+	title: string;
+	children?: React.ReactNode;
+	/** Buttons. They sit below the rest, or beside it on a phone held sideways. */
+	actions?: React.ReactNode;
+	onLeave?: () => void;
+	/** Leaves "Main menu" out on short screens, where the header's back arrow has to do. */
+	isLinkOptional?: boolean;
+};
 
 /** The card shown over the table while paused and when a game ends. */
-export default function Sheet({ title, children, onLeave }: Props) {
+export default function Sheet({ title, children, actions, onLeave, isLinkOptional = false }: Props) {
 	return (
 		<div className={styles.sheet}>
-			<div className={styles.card}>
-				<h2>
-					<OutlinedText>{title}</OutlinedText>
-				</h2>
-				{children}
-				<Link
-					href="/"
-					onClick={onLeave}
-					className={`text ${styles.link}`}
-				>
-					Main menu
-				</Link>
+			<div
+				className={styles.card}
+				data-has-actions={Boolean(actions)}
+				data-is-link-optional={isLinkOptional}
+			>
+				<div className={styles.part}>
+					<h2>
+						<OutlinedText>{title}</OutlinedText>
+					</h2>
+					{children}
+				</div>
+				<div className={styles.part}>
+					{actions}
+					<Link
+						href="/"
+						onClick={onLeave}
+						className={`text ${styles.link}`}
+					>
+						Main menu
+					</Link>
+				</div>
 			</div>
 		</div>
 	);

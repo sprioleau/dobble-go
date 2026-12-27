@@ -38,7 +38,10 @@ export default function Battle({ view, rival, boardRef, rivalBoardRef, isPlaying
 	const flag = Math.min(100, Math.max(0, 50 + lead * 50));
 
 	return (
-		<>
+		<div
+			className={styles.battle}
+			data-state={view.isOver ? "over" : isPlaying ? "playing" : "paused"}
+		>
 			<div className={styles.rope}>
 				<div className={styles.player}>
 					<Face
@@ -78,33 +81,34 @@ export default function Battle({ view, rival, boardRef, rivalBoardRef, isPlaying
 			<div
 				className={styles.strip}
 				aria-live="polite"
-				data-is-stopped={!isPlaying}
 			>
 				{isPlaying && <Message view={view} />}
 			</div>
 
-			<div
-				className={styles.arena}
-				data-is-stopped={!isPlaying}
-			>
-				<div className={styles.stage}>
+			<div className={styles.stage}>
+				<div
+					ref={boardRef}
+					className={styles.board}
+				/>
+				{isPlaying && count > 0 && (
 					<div
-						ref={boardRef}
-						className={styles.board}
-					/>
-					{isPlaying && count > 0 && (
-						<div
-							key={count}
-							className={styles.count}
-						>
-							<OutlinedText>{count}</OutlinedText>
-						</div>
-					)}
-					{children}
-				</div>
-				<aside className={styles.rival}>
+						key={count}
+						className={styles.count}
+					>
+						<OutlinedText>{count}</OutlinedText>
+					</div>
+				)}
+				{children}
+			</div>
+
+			<aside className={styles.rival}>
+				<div className={styles.panel}>
 					<h2 className="text">
-						{rival.name}
+						<Face
+							face={rival.face}
+							size={40}
+						/>
+						<span className={styles.name}>{rival.name}</span>
 						<span className={styles.suffering}>
 							{onRival.map(({ kind }) => (
 								<AttackBadge
@@ -118,13 +122,10 @@ export default function Battle({ view, rival, boardRef, rivalBoardRef, isPlaying
 						ref={rivalBoardRef}
 						className={styles.mini}
 					/>
-				</aside>
-			</div>
+				</div>
+			</aside>
 
-			<footer
-				className={styles.dock}
-				data-is-stopped={!isPlaying}
-			>
+			<footer className={styles.dock}>
 				<div
 					className={styles.clock}
 					data-is-urgent={isDouble && isPlaying}
@@ -164,7 +165,7 @@ export default function Battle({ view, rival, boardRef, rivalBoardRef, isPlaying
 					<small className="text">next match</small>
 				</div>
 			</footer>
-		</>
+		</div>
 	);
 }
 
@@ -252,11 +253,11 @@ type ResultsProps = {
 	view: BattleView;
 	rival: RivalInfo;
 	note?: string;
-	children: React.ReactNode;
+	actions: React.ReactNode;
 	onLeave?: () => void;
 };
 
-export function BattleResults({ view: { me, rival: them, hasWon }, rival, note, children, onLeave }: ResultsProps) {
+export function BattleResults({ view: { me, rival: them, hasWon }, rival, note, actions, onLeave }: ResultsProps) {
 	const rows = [
 		["Points", me.score, them.score],
 		["Best streak", me.bestStreak, them.bestStreak],
@@ -268,6 +269,7 @@ export function BattleResults({ view: { me, rival: them, hasWon }, rival, note, 
 	return (
 		<Sheet
 			title={hasWon ? "You win!" : `${rival.name} wins`}
+			actions={actions}
 			onLeave={onLeave}
 		>
 			{note && <p className="text">{note}</p>}
@@ -299,7 +301,6 @@ export function BattleResults({ view: { me, rival: them, hasWon }, rival, note, 
 					))}
 				</tbody>
 			</table>
-			{children}
 		</Sheet>
 	);
 }

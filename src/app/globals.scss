@@ -20,6 +20,15 @@
 		--border-width: 5px;
 	}
 
+	/* The parts of a phone's screen covered by its notch, corners and home bar */
+	--safe-top: env(safe-area-inset-top, 0px);
+	--safe-right: env(safe-area-inset-right, 0px);
+	--safe-bottom: env(safe-area-inset-bottom, 0px);
+	--safe-left: env(safe-area-inset-left, 0px);
+
+	/* Enough to lift a bar's contents off the home bar without a tall empty band */
+	--safe-dock: calc(var(--safe-bottom) * 0.6);
+
 	/* Effect styles */
 	--double-drop-shadow: 16px 16px 0px rgb(8, 23, 50, 0.25), 8px 8px 0px rgb(8, 23, 50, 1);
 	--small-drop-shadow: 4px 4px 0 var(--color-black);
@@ -96,6 +105,7 @@ button {
 	font-family: var(--font-poppins), system-ui, sans-serif;
 	line-height: 1.45;
 	text-transform: none;
+	text-wrap: pretty;
 }
 
 a {

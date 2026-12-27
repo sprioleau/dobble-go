@@ -7,7 +7,7 @@ import useGame from "@/hooks/useGame";
 import Battle, { BattleResults } from "../Battle";
 import Button from "../Button";
 import GameFrame from "../GameFrame";
-import Sheet from "../Sheet";
+import PausedSheet from "../PausedSheet";
 
 type Props = { difficulty: Difficulty };
 
@@ -50,23 +50,17 @@ function Round({ difficulty, onRestart }: Props & { onRestart: () => void }) {
 				isPlaying={isPlaying}
 			>
 				{isPaused && (
-					<Sheet title="Paused">
-						<Button onClick={togglePause}>Keep playing</Button>
-						<Button
-							color="pink"
-							onClick={onRestart}
-						>
-							Restart
-						</Button>
-					</Sheet>
+					<PausedSheet
+						onResume={togglePause}
+						onRestart={onRestart}
+					/>
 				)}
 				{view.isOver && (
 					<BattleResults
 						view={view}
 						rival={rival}
-					>
-						<Button onClick={onRestart}>Rematch</Button>
-					</BattleResults>
+						actions={<Button onClick={onRestart}>Rematch</Button>}
+					/>
 				)}
 			</Battle>
 		</GameFrame>

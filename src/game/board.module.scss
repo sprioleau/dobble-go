@@ -6,6 +6,10 @@
 	user-select: none;
 	-webkit-user-select: none;
 
+	&[data-mini="true"] {
+		position: relative;
+	}
+
 	&[data-stopped="true"] {
 		pointer-events: none;
 

@@ -1,9 +1,11 @@
 .table {
+	/* Shows through the seams between cells */
+	background-color: var(--color-gray);
 	border-radius: 1em;
 	user-select: none;
 	box-shadow: var(--double-drop-shadow);
 	overflow: hidden;
-	width: min(550px, 80vw);
+	width: 100%;
 	border: var(--border-width) solid var(--color-black);
 	border-spacing: 0;
 	text-align: left;
@@ -12,16 +14,16 @@
 	td {
 		border-collapse: collapse;
 		border-spacing: 0;
-		padding: 0.5em 2em;
+		padding: 0.32em 1em;
 		text-align: left;
 
 		white-space: nowrap;
-		font-size: 2.25rem;
+		font-size: clamp(1.125rem, min(5.6vw, 3.1vh), 2.125rem);
 		font-weight: 400;
 
-		@media (max-width: 800px) {
-			padding: 0.5em 0.75em;
-			font-size: 1.375rem;
+		&:last-child {
+			width: 0;
+			text-align: right;
 		}
 	}
 

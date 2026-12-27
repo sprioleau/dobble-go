@@ -34,6 +34,8 @@ const metadataBase = new URL(baseUrl);
 
 export const homepageViewport: Viewport = {
 	initialScale: 1,
+	// Fill the whole phone. The --safe-* styles keep controls clear of the notch and home bar
+	viewportFit: "cover",
 	width: "device-width",
 	themeColor: "#F9D744",
 	colorScheme: "light",

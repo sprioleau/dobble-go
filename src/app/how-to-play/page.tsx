@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import AttackList from "@/components/AttackList";
 import { ButtonLink } from "@/components/Button";
-import Logo from "@/components/Logo";
 import OutlinedText from "@/components/OutlinedText";
+import PageHeader from "@/components/PageHeader";
 import { POINTS_AHEAD_TO_WIN } from "@/game/rules";
 import styles from "./page.module.scss";
 
@@ -30,9 +29,7 @@ export default function HowToPlayPage() {
 			className={styles.main}
 			data-background="pink"
 		>
-			<Link href="/">
-				<Logo className={styles.logo} />
-			</Link>
+			<PageHeader />
 			<section className={styles.card}>
 				<h1>
 					<OutlinedText>How to Play</OutlinedText>

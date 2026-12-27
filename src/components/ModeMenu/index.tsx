@@ -8,25 +8,26 @@ import OutlinedText from "../OutlinedText";
 import styles from "./index.module.scss";
 
 const MODE_DETAILS: { mode: Mode; name: string; text: string }[] = [
-	{ mode: "timed", name: "Timed", text: "Clear the deck before the clock runs out" },
-	{ mode: "battle", name: "Battle", text: "Match fast to wreck your rival's disks" },
-	{ mode: "unlimited", name: "Unlimited", text: "Keep going while it gets stranger" },
+	{ mode: "battle", name: "Battle", text: "Match fast to attack your rival" },
+	{ mode: "timed", name: "Timed", text: "Beat the clock" },
+	{ mode: "unlimited", name: "Unlimited", text: "It gets stranger" },
 ];
 
-/** One tap on a disk starts that mode at the chosen difficulty. */
-export default function ModeMenu() {
+/** One tap on a tile starts that mode at the chosen difficulty. */
+export default function ModeMenu({ children }: { children: React.ReactNode }) {
 	const difficulty = useDifficulty();
 
 	return (
 		<nav
-			className={styles.modes}
-			aria-label="Play"
+			className={styles.menu}
+			aria-label="Main menu"
 		>
 			{MODE_DETAILS.map(({ mode, name, text }) => (
 				<Link
 					key={mode}
 					href={`/play/${mode}/${difficulty}`}
-					className={styles.mode}
+					className={styles.tile}
+					data-mode={mode}
 					onClick={() => playEffect(mode === "battle" ? "select" : "start")}
 				>
 					<span className={styles.disk}>
@@ -44,6 +45,23 @@ export default function ModeMenu() {
 					<span className={`text ${styles.text}`}>{text}</span>
 				</Link>
 			))}
+			{children}
 		</nav>
+	);
+}
+
+type RowProps = { href: string; isWide?: boolean; children: React.ReactNode };
+
+/** A plain button under the tiles. `isWide` gives it a row of its own where there's height for it. */
+export function MenuRow({ href, isWide = false, children }: RowProps) {
+	return (
+		<Link
+			href={href}
+			prefetch={href === "/leaderboard" ? false : undefined}
+			className={styles.row}
+			data-is-wide={isWide}
+		>
+			<span>{children}</span>
+		</Link>
 	);
 }
