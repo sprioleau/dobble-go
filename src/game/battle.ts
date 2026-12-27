@@ -379,7 +379,11 @@ export function createOnlineBattle(
 			table.tick(battle, now, seconds);
 			if (battle.winner === null && settle(battle, now).winner !== null) moves.askIfOver();
 		},
-		getView: () => table.getView(battle, moves.getNow(), pendingPoints),
+		getView() {
+			const now = moves.getNow();
+			// Landed attacks score here right away. Only the server says who has won
+			return table.getView({ ...settle(battle, now), winner: battle.winner }, now, pendingPoints);
+		},
 		setStopped: table.setStopped,
 		destroy: table.destroy,
 		setBattle(next) {

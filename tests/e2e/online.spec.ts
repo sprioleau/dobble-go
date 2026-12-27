@@ -41,9 +41,10 @@ test("two people can battle, see each other's disks and have a rematch", async (
 		.poll(async () => getSymbols(femi, "aside li"))
 		.toEqual(await getSymbols(ada, "li:has([data-testid=card])"));
 
+	const victory = ada.getByRole("heading", { name: "You win!" });
 	await expect(async () => {
-		await tapMatch(ada);
-		await expect(ada.getByRole("heading", { name: "You win!" })).toBeVisible({ timeout: 250 });
+		if (!(await victory.isVisible())) await tapMatch(ada);
+		await expect(victory).toBeVisible({ timeout: 250 });
 	}).toPass({ timeout: 15_000, intervals: [50] });
 	await expect(femi.getByRole("heading", { name: "Ada wins" })).toBeVisible();
 
