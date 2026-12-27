@@ -1,8 +1,9 @@
-import { Suspense } from "react";
-
+import Link from "next/link";
+import { ButtonLink } from "@/components/Button";
+import DifficultyPicker from "@/components/DifficultyPicker";
 import Logo from "@/components/Logo";
-import Menu from "@/components/Menu";
-import MenuCard from "@/components/MenuCard";
+import MenuMusic from "@/components/MenuMusic";
+import ModeMenu from "@/components/ModeMenu";
 import styles from "./page.module.scss";
 
 export default function HomePage() {
@@ -11,20 +12,28 @@ export default function HomePage() {
 			className={styles.main}
 			data-background="yellow"
 		>
-			<section className={styles.section}>
-				<header>
-					<h1 className="sr-only">Dobble Go</h1>
-					<div className={styles.logo}>
-						<Logo />
-					</div>
-				</header>
-				<Menu />
-			</section>
-			<aside className={styles.card}>
-				<Suspense>
-					<MenuCard />
-				</Suspense>
-			</aside>
+			<MenuMusic />
+			<h1 className="sr-only">Dobble Go</h1>
+			<Logo className={styles.logo} />
+			<DifficultyPicker />
+			<ModeMenu />
+			<div className={styles.links}>
+				{process.env.NEXT_PUBLIC_CONVEX_URL && (
+					<ButtonLink
+						href="/battle"
+						color="pink"
+					>
+						Battle a friend
+					</ButtonLink>
+				)}
+				<Link href="/how-to-play">How to Play</Link>
+				<Link
+					href="/leaderboard"
+					prefetch={false}
+				>
+					Leaderboard
+				</Link>
+			</div>
 		</main>
 	);
 }

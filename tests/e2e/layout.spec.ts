@@ -1,79 +1,75 @@
-import { expect, type Page, test } from "@playwright/test";
-import { playToTheEnd, startGame } from "./helpers";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { startGame, winTimedGame } from "./helpers";
 
-type Box = { x: number; y: number; width: number; height: number };
-
-function overlaps(a: Box, b: Box) {
-	return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-}
-
-async function boxOf(page: Page, selector: string) {
-	const box = await page.locator(selector).first().boundingBox();
-	if (!box) throw new Error(`${selector} is not visible`);
+async function getBox(locator: Locator) {
+	const box = await locator.boundingBox();
+	if (!box) throw new Error("Not visible");
 	return box;
 }
 
-async function expectNothingCovered(page: Page, selectors: string[]) {
-	const buttons = await boxOf(page, "aside");
-	for (const selector of selectors) {
-		const elements = page.locator(selector);
-		for (let index = 0; index < (await elements.count()); index++) {
-			const box = await elements.nth(index).boundingBox();
-			if (box) expect(overlaps(buttons, box), `game buttons cover ${selector}`).toBe(false);
+/** Every disk sits fully between the header and the bottom bar, and none overlap. */
+async function expectDisksInTheClear(page: Page) {
+	const header = await getBox(page.locator("header"));
+	const footer = await getBox(page.locator("footer"));
+	const disks = await Promise.all(
+		// The disk is the list item. The spinning face inside it has a larger box
+		(
+			await page
+				.getByRole("listitem")
+				.filter({ has: page.getByTestId("card") })
+				.all()
+		).map(getBox),
+	);
+	const viewport = page.viewportSize() ?? { width: 0, height: 0 };
+	expect(footer.y + footer.height).toBeLessThanOrEqual(viewport.height + 1);
+	for (const [index, disk] of disks.entries()) {
+		expect(disk.y).toBeGreaterThanOrEqual(header.y + header.height);
+		expect(disk.y + disk.height).toBeLessThanOrEqual(footer.y);
+		expect(disk.x).toBeGreaterThanOrEqual(0);
+		expect(disk.x + disk.width).toBeLessThanOrEqual(viewport.width);
+		for (const other of disks.slice(index + 1)) {
+			const distance = Math.hypot(disk.x - other.x, disk.y - other.y);
+			expect(distance).toBeGreaterThan(disk.width);
 		}
 	}
 }
 
-async function expectInfoBarOnScreen(page: Page) {
-	const viewport = page.viewportSize();
-	const bar = await boxOf(page, "footer");
-	expect(bar.y + bar.height).toBeLessThanOrEqual((viewport?.height ?? 0) + 12);
+const SIZES = [
+	{ width: 1280, height: 800 },
+	{ width: 1024, height: 600 },
+	{ width: 390, height: 844 },
+	{ width: 390, height: 664 },
+	{ width: 360, height: 640 },
+];
+
+for (const viewport of SIZES) {
+	test.describe(`${viewport.width} x ${viewport.height}`, () => {
+		test.use({ viewport });
+
+		for (const game of ["timed/extreme", "unlimited/extreme", "battle/extreme"]) {
+			test(`${game} fits`, async ({ page }) => {
+				await startGame(page, game);
+				await expectDisksInTheClear(page);
+			});
+		}
+
+		test("no page scrolls sideways, and the home screen fits", async ({ page }) => {
+			for (const path of ["/", "/how-to-play", "/leaderboard"]) {
+				await page.goto(path);
+				const overflow = await page.evaluate(() => document.body.scrollWidth - document.documentElement.clientWidth);
+				expect(overflow, path).toBeLessThanOrEqual(0);
+			}
+			await page.goto("/");
+			const last = await getBox(page.getByRole("link", { name: "Leaderboard" }));
+			expect(last.y + last.height).toBeLessThanOrEqual(viewport.height);
+		});
+	});
 }
 
-async function expectWithinViewportWidth(page: Page, selector: string) {
-	const viewport = page.viewportSize();
-	const box = await boxOf(page, selector);
-	expect(box.x).toBeGreaterThanOrEqual(-1);
-	expect(box.x + box.width).toBeLessThanOrEqual((viewport?.width ?? 0) + 1);
-}
-
-test("the game buttons never cover the cards", async ({ page }) => {
-	await page.goto("/play?difficulty=intermediate");
-	// The card's circle is its container; the spinning list inside has a larger box
-	await expectNothingCovered(page, ['[data-testid="card"] >> xpath=..']);
-	await expectInfoBarOnScreen(page);
-});
-
-test("the game over screen fits and the game buttons leave its buttons clear", async ({ page }) => {
+test("the winning screen fits with its form", async ({ page }) => {
 	await startGame(page);
-	await playToTheEnd(page);
-
-	// The game buttons stay at the side and may overlap the name field a little, but never a button
-	await expectNothingCovered(page, ["form button", "main > div > button"]);
-	await expectWithinViewportWidth(page, "main p");
-	await expectWithinViewportWidth(page, 'input[name="name"]');
-	await expectInfoBarOnScreen(page);
-});
-
-test.describe("short screens", () => {
-	test.use({ viewport: { width: 360, height: 640 } });
-
-	test("both cards and the info bar fit without scrolling", async ({ page }) => {
-		await page.goto("/play?difficulty=intermediate");
-		const cards = page.locator('[data-testid="card"] >> xpath=..');
-		await expect(cards).toHaveCount(2);
-		const lastCard = await cards.nth(1).boundingBox();
-		const bar = await boxOf(page, "footer");
-		expect((lastCard?.y ?? 0) + (lastCard?.height ?? 0)).toBeLessThanOrEqual(bar.y);
-		await expectInfoBarOnScreen(page);
-	});
-});
-
-test.describe("narrow phones", () => {
-	test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
-
-	test("the game buttons never cover the cards", async ({ page }) => {
-		await page.goto("/play?difficulty=intermediate");
-		await expectNothingCovered(page, ['[data-testid="card"] >> xpath=..']);
-	});
+	await winTimedGame(page);
+	const footer = await getBox(page.locator("footer"));
+	const again = await getBox(page.getByRole("button", { name: "Play again" }));
+	expect(again.y + again.height).toBeLessThanOrEqual(footer.y);
 });

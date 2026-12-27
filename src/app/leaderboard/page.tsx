@@ -1,7 +1,8 @@
 import { desc } from "drizzle-orm";
 import Link from "next/link";
-import LeaderboardScreen from "@/components/LeaderboardScreen";
+import LeaderboardTable from "@/components/LeaderboardTable";
 import Logo from "@/components/Logo";
+import MenuMusic from "@/components/MenuMusic";
 import OutlinedText from "@/components/OutlinedText";
 import { db } from "@/db";
 import { scores } from "@/db/schema";
@@ -17,19 +18,19 @@ export default async function LeaderboardPage() {
 			className={styles.main}
 			data-background="yellow"
 		>
+			<MenuMusic />
 			<Link
 				href="/"
 				className={styles.logo}
 			>
-				<Logo width={350} />
+				<Logo width={260} />
 			</Link>
 			<section>
-				<h1 className={styles.title}>
-					<OutlinedText>Leaderboard</OutlinedText>
+				<h1>
+					<OutlinedText fontSize="clamp(1.875rem, 7vw, 2.75rem)">Leaderboard</OutlinedText>
 				</h1>
-				<LeaderboardScreen leaderboardEntries={leaderboardEntries} />
+				<LeaderboardTable leaderboardEntries={leaderboardEntries} />
 			</section>
-			<div className={styles.spacer} />
 		</main>
 	);
 }

@@ -1,110 +1,122 @@
-import { expect, test } from "@playwright/test";
-import { clickSymbol, getMatch, playToTheEnd, readNumber, startGame } from "./helpers";
+import { expect, type Page, test } from "@playwright/test";
+import { clickSymbol, getMatch, readNumber, startGame, winTimedGame } from "./helpers";
 
-test("beginner cards have 4 symbols and share exactly one", async ({ page }) => {
-	await startGame(page, "difficulty=beginner");
-	await expect(page.getByTestId("card").first().locator("button[data-symbol]")).toHaveCount(4);
-	await getMatch(page);
-	await expect(page.getByTestId("remaining-cards")).toHaveText("11");
-	await expect(page.getByTestId("score")).toHaveText("0");
-});
-
-test("a correct pick scores a point and deals a new card", async ({ page }) => {
-	await startGame(page, "difficulty=beginner");
-	const { match } = await getMatch(page);
-	await clickSymbol(page, match, 1);
-	await expect(page.getByTestId("score")).toHaveText("1");
-	await expect(page.getByTestId("remaining-cards")).toHaveText("10");
-});
-
-test("a wrong pick is free on beginner", async ({ page }) => {
-	await startGame(page, "difficulty=beginner");
-	const { match } = await getMatch(page);
-	await clickSymbol(page, match);
-	await expect(page.getByTestId("score")).toHaveText("1");
-
-	const { miss } = await getMatch(page);
-	await clickSymbol(page, miss);
-	await expect(page.getByTestId("score")).toHaveText("1");
-	await expect(page.getByTestId("remaining-cards")).toHaveText("10");
-});
-
-test("a wrong pick costs a point on intermediate", async ({ page }) => {
-	await startGame(page, "difficulty=intermediate");
-	const { match } = await getMatch(page);
-	await clickSymbol(page, match);
-	await expect(page.getByTestId("score")).toHaveText("1");
-
-	const { miss } = await getMatch(page);
-	await clickSymbol(page, miss);
-	await expect(page.getByTestId("score")).toHaveText("0");
-});
-
-test("pause stops the timer and hides the cards", async ({ page }) => {
-	await startGame(page, "difficulty=beginner");
-	await expect(page.getByTestId("card")).toHaveCount(2);
-
-	await page.getByRole("button", { name: "Pause" }).click();
-	await expect(page.getByText("Paused")).toBeVisible();
-	await expect(page.getByTestId("card")).toHaveCount(0);
-	const pausedAt = await readNumber(page, "remaining-time");
-	await page.waitForTimeout(2_000);
-	expect(await readNumber(page, "remaining-time")).toBe(pausedAt);
-
-	await page.getByRole("button", { name: "Play" }).click();
-	await expect(page.getByTestId("card")).toHaveCount(2);
-	await expect(page.getByTestId("remaining-time")).not.toHaveText(String(pausedAt), { timeout: 3_000 });
-});
-
-test("invalid query params fall back to defaults instead of crashing", async ({ page }) => {
-	const response = await page.goto("/play?difficulty=expert&background=nope");
-	expect(response?.status()).toBe(200);
-	await expect(page.locator("main")).toHaveAttribute("data-background", "orange");
-	await expect(page.getByTestId("card").first().locator("button[data-symbol]")).toHaveCount(4);
-});
-
-test("winning a game saves the score to the leaderboard", async ({ page }, testInfo) => {
-	// Names are 3-8 characters; keep them unique across projects and repeats
-	const name = `${testInfo.project.name.slice(0, 2)}${testInfo.repeatEachIndex}${testInfo.workerIndex}${Math.floor(Math.random() * 1000)}`;
-
-	await startGame(page, "difficulty=beginner");
-	await playToTheEnd(page);
-	await expect(page.getByText(/You win! Score: \d+/)).toBeVisible();
-
-	await page.getByPlaceholder("Name").fill(name);
-	await page.getByRole("button", { name: "Save & Restart" }).click();
-
-	// Restarting deals a fresh game
-	await expect(page.getByTestId("remaining-cards")).toHaveText("11");
-	await expect(page.getByTestId("score")).toHaveText("0");
-
-	await page.goto("/leaderboard");
-	await expect(page.getByText(new RegExp(name, "i"))).toBeVisible();
-});
-
-test("restart after a win deals a new game", async ({ page }) => {
-	await startGame(page, "difficulty=beginner");
-	await playToTheEnd(page);
-	await page.getByRole("button", { name: "Restart", exact: true }).click();
-	await expect(page.getByTestId("card")).toHaveCount(2);
-	await expect(page.getByTestId("remaining-cards")).toHaveText("11");
-	await expect(page.getByTestId("score")).toHaveText("0");
-});
-
-test("the server rejects a score that isn't possible", async ({ page }) => {
-	await startGame(page, "difficulty=beginner");
-	await playToTheEnd(page);
-
-	// Simulate a player tampering with the hidden score field
-	await page.locator('input[name="score"]').evaluate((input: HTMLInputElement) => {
-		input.value = "9999";
+test.describe("timed", () => {
+	test("a correct pick scores a point, blasts confetti and deals a new disk", async ({ page }) => {
+		await startGame(page);
+		await expect(page.getByTestId("card").first().locator("button[data-symbol]")).toHaveCount(4);
+		await expect(page.getByTestId("remaining-cards")).toHaveText("11");
+		await clickSymbol(page, (await getMatch(page)).match, 1);
+		await expect(page.locator("canvas")).toBeAttached();
+		await expect(page.getByTestId("score")).toHaveText("1");
+		await expect(page.getByTestId("remaining-cards")).toHaveText("10");
 	});
-	await page.getByPlaceholder("Name").fill("Cheat");
-	await page.getByRole("button", { name: "Save & Restart" }).click();
 
-	await expect(page.getByRole("alert").filter({ hasText: "That score isn't possible." })).toBeVisible();
-	await expect(page.getByText(/You win!/)).toBeVisible();
+	for (const [difficulty, scoreAfterMiss] of [
+		["easy", "1"],
+		["medium", "0"],
+	] as const) {
+		test(`a wrong pick leaves the score at ${scoreAfterMiss} on ${difficulty}`, async ({ page }) => {
+			await startGame(page, `timed/${difficulty}`);
+			await clickSymbol(page, (await getMatch(page)).match);
+			await expect(page.getByTestId("score")).toHaveText("1");
+			await clickSymbol(page, (await getMatch(page)).miss);
+			await expect(page.getByText(/^(Nope|-1)$/)).toBeAttached();
+			await expect(page.getByTestId("score")).toHaveText(scoreAfterMiss);
+		});
+	}
 
-	await page.goto("/leaderboard");
-	await expect(page.getByText(/Cheat/i)).toHaveCount(0);
+	test("pause stops the clock and hides the disks", async ({ page }) => {
+		await startGame(page);
+		await page.getByRole("button", { name: "Pause" }).click();
+		await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible();
+		await expect(page.getByTestId("card").first()).toBeHidden();
+		const pausedAt = await readNumber(page, "remaining-time");
+		await page.waitForTimeout(1_500);
+		expect(await readNumber(page, "remaining-time")).toBe(pausedAt);
+
+		await page.keyboard.press("p");
+		await expect(page.getByTestId("card").first()).toBeVisible();
+		await expect(page.getByTestId("remaining-time")).not.toHaveText(String(pausedAt), { timeout: 3_000 });
+	});
+
+	test("winning saves the score to the leaderboard, and play again deals a new game", async ({ page }, testInfo) => {
+		const name = `${testInfo.project.name.slice(0, 2)}${testInfo.repeatEachIndex}${Math.floor(Math.random() * 10_000)}`;
+		await startGame(page);
+		await winTimedGame(page);
+		await page.getByPlaceholder("Name").fill(name);
+		await page.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(page.getByText("Saved to the")).toBeVisible();
+
+		await page.getByRole("button", { name: "Play again" }).click();
+		await expect(page.getByTestId("remaining-cards")).toHaveText("11");
+		await expect(page.getByTestId("score")).toHaveText("0");
+
+		await page.goto("/leaderboard");
+		await expect(page.getByText(new RegExp(name, "i"))).toBeVisible();
+	});
+
+	test("the server rejects a score that isn't possible", async ({ page }) => {
+		await startGame(page);
+		await winTimedGame(page);
+		await page.locator('input[name="score"]').evaluate((input: HTMLInputElement) => {
+			input.value = "9999";
+		});
+		await page.getByPlaceholder("Name").fill("Cheat");
+		await page.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(page.getByRole("alert").filter({ hasText: "That score isn't possible." })).toBeVisible();
+	});
+});
+
+/** Taps matches through the page itself, faster than a real pointer can travel. Returns taps that landed on the next match. */
+const playFast = (page: Page, turns: number, delay = 0) =>
+	page.evaluate(
+		async ([count, wait]) => {
+			let repeats = 0;
+			for (let turn = 0; turn < (count ?? 0); turn++) {
+				const buttons = [...document.querySelectorAll<HTMLElement>("button[data-symbol]")];
+				const pair = buttons.filter(
+					(button) => buttons.filter((other) => other.dataset.symbol === button.dataset.symbol).length > 1,
+				);
+				const target = pair[turn % 2];
+				if (!target) return repeats;
+				const { x, y, width, height } = target.getBoundingClientRect();
+				const point = { clientX: x + width / 2, clientY: y + height / 2 };
+				target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, ...point }));
+				const under = document.elementFromPoint(point.clientX, point.clientY)?.closest<HTMLElement>("[data-symbol]");
+				if (under && document.querySelectorAll(`button[data-symbol="${under.dataset.symbol}"]`).length > 1) repeats++;
+				await new Promise((resolve) => setTimeout(resolve, wait));
+			}
+			return repeats;
+		},
+		[turns, delay],
+	);
+
+test("the next match is never where the last tap was", async ({ page }) => {
+	await startGame(page, "timed/extreme");
+	expect(await playFast(page, 45)).toBe(0);
+});
+
+test("unlimited goes from two disks to three to four, and ends when the clock empties", async ({ page }) => {
+	await startGame(page, "unlimited/easy");
+	await expect(page.getByTestId("card")).toHaveCount(2);
+	expect(await playFast(page, 18)).toBe(0);
+	await expect(page.getByTestId("stage")).toHaveText("4");
+	await expect(page.getByTestId("card")).toHaveCount(3);
+	expect(await playFast(page, 12)).toBe(0);
+	await expect(page.getByTestId("card")).toHaveCount(4);
+
+	await expect(page.getByRole("heading", { name: "New best!" })).toBeVisible({ timeout: 28_000 });
+	expect(await readNumber(page, "final-score")).toBeGreaterThan(300);
+});
+
+test("battle: fast matches attack the rival and win the round", async ({ page }) => {
+	await startGame(page, "battle/easy");
+	await expect(page.getByTestId("score")).toHaveText("0");
+	await playFast(page, 3, 150);
+	await expect(page.getByText("You sent")).toBeVisible();
+	await playFast(page, 14, 300);
+	await expect(page.getByRole("heading", { name: "You win!" })).toBeVisible();
+	await page.getByRole("button", { name: "Rematch" }).click();
+	await expect(page.getByTestId("score")).toHaveText("0");
 });

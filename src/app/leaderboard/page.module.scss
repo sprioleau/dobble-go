@@ -2,9 +2,8 @@
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	justify-content: space-between;
 	gap: 2em;
-	padding: 4rem;
+	padding: 2rem 1rem 4rem;
 	min-height: 100vh;
 	min-height: 100dvh;
 
@@ -15,14 +14,6 @@
 		justify-content: center;
 		gap: 1em;
 		padding: 0 1em;
-	}
-}
-
-.title {
-	@media (max-width: 800px) {
-		span {
-			font-size: 2rem;
-		}
 	}
 }
 
@@ -37,8 +28,4 @@
 			height: unset;
 		}
 	}
-}
-
-.spacer {
-	height: 4em;
 }

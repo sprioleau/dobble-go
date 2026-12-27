@@ -1,0 +1,22 @@
+import { ATTACK_KINDS, ATTACKS } from "@/game/attacks";
+import AttackBadge from "../AttackBadge";
+import styles from "./index.module.scss";
+
+export default function AttackList() {
+	return (
+		<ul className={`text ${styles.list}`}>
+			{ATTACK_KINDS.map((kind) => (
+				<li key={kind}>
+					<AttackBadge
+						kind={kind}
+						size={48}
+					/>
+					<div>
+						<b>{ATTACKS[kind].name}</b>
+						{ATTACKS[kind].description}
+					</div>
+				</li>
+			))}
+		</ul>
+	);
+}

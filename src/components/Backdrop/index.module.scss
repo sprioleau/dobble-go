@@ -1,0 +1,47 @@
+.backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	overflow: hidden;
+	background-color: var(--color-pink);
+}
+
+/* Checkered layers that cross-fade while drifting by exactly one tile */
+.layer {
+	position: absolute;
+	inset: -100px;
+	opacity: 0;
+	background: conic-gradient(var(--dark) 25%, transparent 0 50%, var(--dark) 0 75%, transparent 0) 0 0 / 100px 100px
+		var(--light);
+	transition: opacity 6s linear;
+	animation: slide 24s linear infinite;
+
+	&[data-is-shown="true"] {
+		opacity: 1;
+	}
+
+	&[data-color="orange"] {
+		--light: var(--color-orange);
+		--dark: #f89f05;
+	}
+
+	&[data-color="pink"] {
+		--light: var(--color-pink);
+		--dark: #fcaed3;
+	}
+
+	&[data-color="blue"] {
+		--light: #4a89ff;
+		--dark: #3a7dff;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes slide {
+	to {
+		transform: translate(100px, 100px);
+	}
+}

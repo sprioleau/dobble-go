@@ -1,0 +1,394 @@
+.rope {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	width: min(1100px, 100%);
+}
+
+.player {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 1.75rem;
+
+	> span {
+		min-width: 1.5em;
+		text-align: center;
+	}
+
+	@media (max-width: 700px) {
+		font-size: 1.5rem;
+
+		img {
+			width: 36px;
+			height: 36px;
+		}
+	}
+}
+
+.track {
+	position: relative;
+	flex: 1;
+	height: 24px;
+	border: var(--border-width) solid var(--color-black);
+	border-radius: 0.875rem;
+	background-color: var(--color-red);
+
+	&::before {
+		content: "";
+		position: absolute;
+		z-index: 1;
+		inset-block: 0;
+		left: calc(50% - 2px);
+		width: 4px;
+		background-color: rgb(8, 23, 50, 0.4);
+	}
+}
+
+.lead {
+	position: absolute;
+	inset: 0;
+	border-radius: 0.5rem 0 0 0.5rem;
+	background-color: var(--color-yellow);
+	transform-origin: left;
+	transition: transform 0.25s;
+}
+
+.flag {
+	position: absolute;
+	top: 50%;
+	width: 46px;
+	height: 46px;
+	translate: -35% -68%;
+	transition: left 0.25s;
+}
+
+/* What is in the air and what has hit you, always above the disks and never on them */
+.strip {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 100%;
+	height: 40px;
+}
+
+.message {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	max-width: 100%;
+	height: 38px;
+	padding: 0 0.875rem 0 0.625rem;
+	font-size: 0.9375rem;
+	white-space: nowrap;
+	border: 4px solid var(--color-black);
+	border-radius: 0.75rem;
+	background-color: var(--color-white);
+	animation: slam 0.22s ease-out;
+
+	&[data-is-bad="true"] {
+		background-color: var(--color-yellow);
+	}
+
+	@media (max-width: 700px) {
+		gap: 5px;
+		padding-right: 0.625rem;
+		font-size: 0.8125rem;
+	}
+}
+
+.remaining {
+	width: 54px;
+	height: 10px;
+	overflow: hidden;
+	border: 2px solid var(--color-black);
+	border-radius: 6px;
+	background-color: white;
+
+	@media (max-width: 700px) {
+		width: 36px;
+	}
+
+	i {
+		display: block;
+		height: 100%;
+		background-color: var(--color-red);
+		transform-origin: left;
+		animation: empty linear forwards;
+	}
+}
+
+@keyframes empty {
+	to {
+		transform: scaleX(0);
+	}
+}
+
+@keyframes slam {
+	from {
+		scale: 1.3;
+		opacity: 0;
+	}
+}
+
+.arena {
+	flex: 1;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(200px, 27%);
+	align-items: center;
+	gap: 1.25rem;
+	width: min(1240px, 100%);
+	min-height: 0;
+
+	@media (max-width: 700px) {
+		grid-template: 122px minmax(0, 1fr) / minmax(0, 1fr);
+		gap: 0.625rem;
+	}
+}
+
+.stage {
+	position: relative;
+	height: 100%;
+	min-width: 0;
+
+	@media (max-width: 700px) {
+		grid-row: 2;
+	}
+}
+
+.board {
+	position: absolute;
+	inset: 0;
+}
+
+.rival {
+	display: flex;
+	flex-direction: column;
+	height: min(100%, 430px);
+	min-width: 0;
+	padding: 0.75rem;
+	color: var(--color-white);
+	border-radius: 1.375rem;
+	background-color: var(--color-black);
+	box-shadow: 8px 8px 0 var(--color-black-25);
+
+	h2 {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: 32px;
+		padding-left: 6px;
+		font-size: 1.0625rem;
+		font-weight: 700;
+	}
+
+	@media (max-width: 700px) {
+		grid-row: 1;
+		flex-direction: row;
+		width: 100%;
+		height: 100%;
+		padding: 7px;
+		border-radius: 1rem;
+
+		h2 {
+			flex-direction: column;
+			align-items: flex-start;
+			justify-content: center;
+			width: 88px;
+			font-size: 1rem;
+		}
+	}
+}
+
+.suffering {
+	display: flex;
+	gap: 4px;
+	margin-left: auto;
+
+	@media (max-width: 700px) {
+		margin-left: 0;
+	}
+}
+
+.mini {
+	position: relative;
+	flex: 1;
+	overflow: hidden;
+	border-radius: 0.875rem;
+	background-color: #1b3568;
+}
+
+/* Give the results the whole screen on phones */
+.arena[data-is-stopped="true"] {
+	@media (max-width: 700px) {
+		grid-template-rows: 0 minmax(0, 1fr);
+		gap: 0;
+
+		.rival {
+			visibility: hidden;
+		}
+	}
+}
+
+.dock {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	width: min(650px, 100%);
+	height: 88px;
+	padding: 0.5rem 0.875rem;
+	border: var(--border-width) solid var(--color-black);
+	border-bottom: none;
+	border-radius: 1.375rem 1.375rem 0 0;
+	background-color: var(--color-white);
+
+	small {
+		display: block;
+		margin-top: 3px;
+		font-size: 0.8125rem;
+		font-weight: 700;
+		line-height: 1.2;
+	}
+
+	@media (max-width: 700px) {
+		gap: 0.5rem;
+		height: 80px;
+		padding: 0.375rem 0.5rem;
+	}
+
+	@media (max-height: 640px) {
+		height: 68px;
+	}
+}
+
+.clock {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 104px;
+	padding: 4px 8px;
+	font-size: 2rem;
+	border-radius: 0.75rem;
+
+	&[data-is-urgent="true"] {
+		animation: pulse 1s infinite;
+	}
+
+	@media (max-width: 700px) {
+		min-width: 84px;
+		padding: 4px;
+		font-size: 1.625rem;
+
+		img {
+			width: 30px;
+			height: 30px;
+		}
+	}
+}
+
+@keyframes pulse {
+	0%,
+	100% {
+		background-color: var(--color-red);
+	}
+	50% {
+		background-color: var(--color-yellow);
+	}
+}
+
+.quick {
+	margin-inline: auto;
+	text-align: center;
+}
+
+.pips {
+	display: flex;
+	justify-content: center;
+	gap: 7px;
+}
+
+@property --fill {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+
+.pip {
+	width: 32px;
+	height: 32px;
+	border: 4px solid var(--color-black);
+	border-radius: 50%;
+	background: conic-gradient(var(--color-red) var(--fill), white 0);
+
+	&[data-is-lit="true"] {
+		animation: cool linear forwards;
+	}
+
+	@media (max-width: 700px) {
+		width: 27px;
+		height: 27px;
+	}
+}
+
+@keyframes cool {
+	from {
+		--fill: 360deg;
+	}
+	to {
+		--fill: 0deg;
+	}
+}
+
+[data-is-stopped="true"] {
+	.pip,
+	.remaining i {
+		animation-play-state: paused;
+	}
+}
+
+.value {
+	width: 96px;
+	padding: 3px 0 5px;
+	text-align: center;
+	font-size: 1.875rem;
+	border-radius: 0.75rem;
+
+	&[data-is-bonus="true"] {
+		background-color: var(--color-red);
+	}
+}
+
+.count {
+	position: absolute;
+	inset: 0;
+	z-index: 4;
+	display: grid;
+	place-items: center;
+	font-size: 9.375rem;
+	animation: slam 0.25s ease-out;
+}
+
+.results {
+	width: 100%;
+	border-collapse: collapse;
+
+	td,
+	th {
+		padding: 3px 2px;
+		font-weight: 400;
+		white-space: nowrap;
+	}
+
+	td {
+		width: 20%;
+		font-size: 1.25rem;
+		font-weight: 700;
+	}
+
+	img {
+		display: block;
+		margin: auto;
+	}
+}
