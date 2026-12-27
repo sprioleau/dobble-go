@@ -92,7 +92,9 @@
 	}
 
 	@media (max-width: 700px) {
-		font-size: 0.875rem;
+		gap: 5px;
+		padding-right: 0.625rem;
+		font-size: 0.8125rem;
 	}
 }
 
@@ -103,6 +105,10 @@
 	border: 2px solid var(--color-black);
 	border-radius: 6px;
 	background-color: white;
+
+	@media (max-width: 700px) {
+		width: 36px;
+	}
 
 	i {
 		display: block;

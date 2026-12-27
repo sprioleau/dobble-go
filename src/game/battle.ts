@@ -20,6 +20,7 @@ import {
 	type IncomingAttack,
 	otherPlayer,
 	type PlayerIndex,
+	type Side,
 	settle,
 } from "./rules";
 import { BATTLE, type Difficulty } from "./settings";
@@ -75,6 +76,10 @@ const toShown = ({ kind, isMega, landsAt, endsAt }: IncomingAttack): ShownAttack
 	endsAt,
 	duration: endsAt - landsAt,
 });
+/** A repeated attack prolongs the one already there, so each kind shows once, with its latest end. */
+const showActive = (side: Side, now: number) => [
+	...new Map(getActiveAttacks(side, now).map((attack) => [attack.kind, toShown(attack)])).values(),
+];
 const toSideView = ({ score, bestStreak, attacksSent, foughtBack, wrong }: SideView): SideView => ({
 	score,
 	bestStreak,
@@ -220,9 +225,9 @@ function createTable(options: TableOptions) {
 				quickMatches: me.quickMatches.filter((time) => now - time < battle.quickMs),
 				quickMs: battle.quickMs,
 				incoming: me.attacks.filter(({ landsAt }) => landsAt > now).map(toShown),
-				active: getActiveAttacks(me, now).map(toShown),
+				active: showActive(me, now),
 				sent: rivalSide.attacks.filter(({ landsAt }) => landsAt > now).map(toShown),
-				onRival: getActiveAttacks(rivalSide, now).map(toShown),
+				onRival: showActive(rivalSide, now),
 				hasWon: battle.winner === player,
 				isOver,
 				tempo: isDouble ? DOUBLE_POINTS_TEMPO : 1,
