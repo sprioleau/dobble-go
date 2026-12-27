@@ -1,5 +1,16 @@
+/* Rows are single painted strips, so no seam shows between the columns */
 .table {
-	/* Shows through the seams between cells */
+	&,
+	thead,
+	tbody {
+		display: block;
+	}
+
+	tr {
+		display: flex;
+		justify-content: space-between;
+	}
+
 	background-color: var(--color-gray);
 	border-radius: 1em;
 	user-select: none;
@@ -22,12 +33,11 @@
 		font-weight: 400;
 
 		&:last-child {
-			width: 0;
 			text-align: right;
 		}
 	}
 
-	td {
+	tbody tr {
 		border-top: var(--border-width) solid var(--color-black);
 	}
 
@@ -37,7 +47,6 @@
 
 	tbody {
 		tr {
-			vertical-align: middle;
 			background-color: var(--color-white);
 
 			&:nth-of-type(odd) {
