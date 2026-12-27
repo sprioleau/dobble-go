@@ -211,7 +211,7 @@ function createTable(options: TableOptions) {
 				seconds: Math.min(90, Math.max(0, Math.ceil(msLeft / 1000))),
 				isDouble,
 				isSuddenDeath: msLeft <= 0 && !isOver,
-				me: { ...toSideView(me), score: Math.max(0, me.score + pendingPoints) },
+				me: { ...toSideView(me), score: Math.max(0, me.score + (isOver ? 0 : pendingPoints)) },
 				rival: toSideView(rivalSide),
 				value: getMatchValue(battle, player, now),
 				quickMatches: me.quickMatches.filter((time) => now - time < battle.quickMs),
