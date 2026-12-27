@@ -3,7 +3,7 @@
 	font-family: var(--font-kid-games), sans-serif;
 	font-weight: 400;
 	line-height: 1.1;
-	color: var(--color-white);
+	color: var(--fill-color, var(--color-white));
 	-webkit-text-stroke: 0.17em var(--color-black);
 	paint-order: stroke fill;
 	text-transform: uppercase;
