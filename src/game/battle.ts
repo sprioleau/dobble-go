@@ -175,7 +175,9 @@ function createTable(options: TableOptions) {
 	}
 
 	function updateBoards() {
-		for (const board of boards) board.setStopped(isStopped || isHidden);
+		mine.setStopped(isStopped || isHidden);
+		// The rival's disks stay on show next to the results
+		rival.setStopped((isStopped || isHidden) && !wasOver);
 	}
 
 	return {
@@ -191,6 +193,7 @@ function createTable(options: TableOptions) {
 			if (battle.winner !== null) {
 				if (wasOver) return;
 				wasOver = true;
+				updateBoards();
 				getEffectsLayer().replaceChildren();
 				playEffect(battle.winner === player ? "levelUp" : "incorrect");
 				if (battle.winner === player) celebrate();

@@ -12,6 +12,14 @@ A shape recognition game for the web based on the popular game [Dobble](https://
 
 ![Screenshot][screenshot-url]
 
+## 🎮 Modes
+
+Every mode has four difficulty levels: easy, medium, hard and extreme.
+
+- **Timed**: clear the deck before the clock runs out. Win, and your score can go on the leaderboard.
+- **Unlimited**: matches refill a draining clock while the table gets stranger. Two disks become three, then four, with decoys and random attacks.
+- **Battle**: three fast matches launch an attack at your rival. Play against the computer, or invite a friend with a link.
+
 ## 💿 Installation
 
 Clone this repo
@@ -41,6 +49,16 @@ pnpm db:seed
 pnpm dev
 ```
 
+### Online battles
+
+Battles between two people run on [Convex](https://convex.dev). Everything else works without it, and the "Battle a friend" button only shows when it's set up. To develop it, keep this running next to `pnpm dev`. The first run signs you in and adds the connection settings to `.env.local`:
+
+```bash
+pnpm convex:dev
+```
+
+On Vercel, add a production deploy key as `CONVEX_DEPLOY_KEY`. Each production build then deploys the functions in `convex/` first. Setting only `NEXT_PUBLIC_CONVEX_URL` also works, but then you deploy the functions yourself with `npx convex deploy`.
+
 ## 🧪 Scripts
 
 | Command          | What it does                                          |
@@ -49,11 +67,12 @@ pnpm dev
 | `pnpm build`     | Production build (includes a TypeScript 7 type check) |
 | `pnpm check`     | Lint and format check with Biome                      |
 | `pnpm check:fix` | Apply Biome lint fixes and formatting                 |
+| `pnpm assets`    | Rebuild the bundled symbol art after changing symbols |
 | `pnpm typecheck` | Type check with `tsc`                                 |
 | `pnpm test`      | Unit tests with Vitest                                |
 | `pnpm test:e2e`  | End-to-end tests with Playwright (desktop and mobile) |
 
-The e2e suite builds the app and runs it against a seeded local SQLite database (`e2e.db`), so it needs no remote database. Install the browser once with `pnpm exec playwright install chromium`.
+The test for online battles is skipped unless `NEXT_PUBLIC_CONVEX_URL` is set. The e2e suite builds the app and runs it against a seeded local SQLite database (`e2e.db`), so it needs no remote database. Install the browser once with `pnpm exec playwright install chromium`.
 
 ## 🛠 Built With
 
@@ -64,6 +83,7 @@ The e2e suite builds the app and runs it against a seeded local SQLite database 
 | Vercel                | Hosting                       |
 | Drizzle               | Object-relational mapping     |
 | Turso                 | Hosted SQLite database        |
+| Convex                | Real-time online battles      |
 | Zod                   | Schema parsing and validation |
 | Biome                 | Linting and formatting        |
 | Vitest                | Unit tests                    |
