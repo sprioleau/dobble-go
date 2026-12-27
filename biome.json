@@ -7,7 +7,14 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["**", "!src/db/migrations", "!**/*.svg"]
+		"includes": [
+			"**",
+			"!src/db/migrations",
+			"!convex/_generated",
+			"!src/game/symbolArt.ts",
+			"!src/game/symbolFill.ts",
+			"!**/*.svg"
+		]
 	},
 	"formatter": {
 		"enabled": true,
