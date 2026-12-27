@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { clickSymbol, getMatch, startGame } from "./helpers";
 
 test("images are cached for a month, and fingerprinted files forever", async ({ page, request }) => {
-	for (const path of ["/images/logo.svg", "/images/disks/timed.svg"]) {
+	for (const path of ["/images/logo.svg", "/images/tiles/timed.svg"]) {
 		const response = await request.get(path);
 		expect(response.headers()["cache-control"]).toBe("public, max-age=2592000, stale-while-revalidate=31536000");
 	}

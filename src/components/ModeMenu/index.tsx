@@ -33,7 +33,7 @@ export default function ModeMenu({ children }: { children: React.ReactNode }) {
 					<span className={styles.disk}>
 						{/* biome-ignore lint/performance/noImgElement: a small SVG that is already optimized */}
 						<img
-							src={`/images/disks/${mode}.svg`}
+							src={`/images/tiles/${mode}.svg`}
 							alt=""
 							width={250}
 							height={250}
