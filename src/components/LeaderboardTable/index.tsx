@@ -26,12 +26,8 @@ export default function LeaderboardTable({ leaderboardEntries }: Props) {
 					<tbody>
 						{leaderboardEntries.map(({ name, score, id }, index) => (
 							<tr key={id}>
-								<td>
-									<OutlinedText>{`${index + 1}. ${name}`}</OutlinedText>
-								</td>
-								<td>
-									<OutlinedText>{score}</OutlinedText>
-								</td>
+								<td>{`${index + 1}. ${name}`}</td>
+								<td>{score}</td>
 							</tr>
 						))}
 					</tbody>

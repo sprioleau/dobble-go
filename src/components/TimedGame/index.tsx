@@ -7,6 +7,7 @@ import useGame from "@/hooks/useGame";
 import Button from "../Button";
 import GameFrame from "../GameFrame";
 import OutlinedText from "../OutlinedText";
+import PausedSheet from "../PausedSheet";
 import SaveScore from "../SaveScore";
 import Sheet from "../Sheet";
 import StatBar from "../StatBar";
@@ -49,18 +50,26 @@ function Round({ difficulty, onRestart }: Props & { onRestart: () => void }) {
 					className={styles.board}
 				/>
 				{isPaused && (
-					<Sheet title="Paused">
-						<Button onClick={togglePause}>Keep playing</Button>
-						<Button
-							color="pink"
-							onClick={onRestart}
-						>
-							Restart
-						</Button>
-					</Sheet>
+					<PausedSheet
+						onResume={togglePause}
+						onRestart={onRestart}
+					/>
 				)}
 				{isOver && (
-					<Sheet title={hasWon ? "You win!" : "Time's up!"}>
+					<Sheet
+						title={hasWon ? "You win!" : "Time's up!"}
+						actions={
+							<>
+								{hasWon && (
+									<SaveScore
+										score={score}
+										difficulty={difficulty}
+									/>
+								)}
+								<Button onClick={onRestart}>Play again</Button>
+							</>
+						}
+					>
 						{hasWon ? (
 							<>
 								<p
@@ -72,17 +81,12 @@ function Round({ difficulty, onRestart }: Props & { onRestart: () => void }) {
 								<p className="text">
 									Including {seconds} for the {seconds === 1 ? "second" : "seconds"} you had left.
 								</p>
-								<SaveScore
-									score={score}
-									difficulty={difficulty}
-								/>
 							</>
 						) : (
 							<p className="text">
 								{remaining} {remaining === 1 ? "disk" : "disks"} to go. So close!
 							</p>
 						)}
-						<Button onClick={onRestart}>Play again</Button>
 					</Sheet>
 				)}
 			</div>

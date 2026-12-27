@@ -13,6 +13,10 @@
 		background-color: var(--color-pink);
 	}
 
+	@media (orientation: landscape) and (max-height: 500px) {
+		font-size: 1.375rem;
+	}
+
 	&:active {
 		translate: 4px 4px;
 		box-shadow: none;

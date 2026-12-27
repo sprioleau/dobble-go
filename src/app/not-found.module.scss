@@ -1,0 +1,8 @@
+.message {
+	display: grid;
+	justify-items: center;
+	gap: 1.5rem;
+	width: min(460px, 100%);
+	margin-block: auto;
+	text-align: center;
+}

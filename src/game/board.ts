@@ -1,3 +1,4 @@
+import { arrange } from "./arrange";
 import type { AttackKind } from "./attacks";
 import styles from "./board.module.scss";
 import {
@@ -19,7 +20,8 @@ import { createSymbolImage } from "./symbols";
 const TURN_SPEED = 9; // degrees per second
 const WRONG_PAUSE_SECONDS = 0.6;
 const SHUFFLE_SECONDS = 4.5;
-const MAX_DISK_SIZE = 460;
+const MINI_GAP = 12;
+const BOARD_EDGE = 16;
 
 type Disk = DiskData & {
 	element: HTMLDivElement;
@@ -67,7 +69,9 @@ export class Board {
 	disks: Disk[] = [];
 	private readonly options: BoardOptions;
 	private readonly table = document.createElement("ul");
+	private readonly space: Element;
 	private readonly resizer: ResizeObserver;
+	private room = { width: 0, height: 0 };
 	private match = -1;
 	private diskSize = 0;
 	private lockedFor = 0;
@@ -84,8 +88,14 @@ export class Board {
 		this.table.className = styles.table ?? "";
 		this.element.append(this.table);
 		parent.append(this.element);
-		this.resizer = new ResizeObserver(() => this.fit());
-		this.resizer.observe(this.element);
+		// The rival's panel hugs its disks, so measure the room around the panel instead
+		this.space = (options.isMini && parent.closest("aside")) || this.element;
+		this.resizer = new ResizeObserver(([entry]) => {
+			if (!entry) return;
+			this.room = entry.contentRect;
+			this.fit();
+		});
+		this.resizer.observe(this.space);
 		if (!options.isRemote) this.deal();
 		if (options.isMini) return;
 		this.element.addEventListener("pointermove", this.trackFinger);
@@ -414,29 +424,19 @@ export class Board {
 		this.table.inert = isStopped;
 	}
 
-	/** Picks the number of columns that gives the largest disks. */
+	/** Sizes the disks to the space around them. */
 	private fit() {
-		const { clientWidth: width, clientHeight: height } = this.element;
-		const count = this.disks.length;
-		if (!width || !height || !count) return;
-		const gap = this.options.isMini ? 6 : Math.min(28, Math.max(20, width * 0.035));
-		let columns = 1;
-		let size = 0;
-		for (let candidate = 1; candidate <= count; candidate++) {
-			const rows = Math.ceil(count / candidate);
-			const fits = Math.min(
-				(width - gap * (candidate + 1)) / candidate,
-				(height - gap * (rows + 1)) / rows,
-				MAX_DISK_SIZE,
-			);
-			if (fits > size) {
-				size = fits;
-				columns = candidate;
-			}
-		}
+		const { width, height } = this.room;
+		if (!width || !height || !this.disks.length) return;
+		const { isMini = false } = this.options;
+		const gap = isMini ? MINI_GAP : Math.min(40, Math.max(26, Math.min(width, height) * 0.06));
+		const edge = isMini ? gap : BOARD_EDGE;
+		const { columns, size } = arrange({ width, height, count: this.disks.length, gap, edge, isMini });
 		this.diskSize = size;
 		this.table.style.setProperty("--disk-size", `${size}px`);
 		this.table.style.gap = `${gap}px`;
-		this.table.style.width = `${columns * size + (columns - 1) * gap + 1}px`;
+		// The rival's panel hugs their disks, so its padding is even too
+		if (isMini) this.table.style.padding = `${gap}px`;
+		this.table.style.width = `${columns * size + (columns + (isMini ? 1 : -1)) * gap + 1}px`;
 	}
 }

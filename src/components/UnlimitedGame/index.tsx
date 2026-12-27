@@ -9,6 +9,7 @@ import AttackBadge from "../AttackBadge";
 import Button from "../Button";
 import GameFrame from "../GameFrame";
 import OutlinedText from "../OutlinedText";
+import PausedSheet from "../PausedSheet";
 import Sheet from "../Sheet";
 import StatBar from "../StatBar";
 import stageStyles from "../TimedGame/index.module.scss";
@@ -46,37 +47,39 @@ function Round({ difficulty, onRestart }: Props & { onRestart: () => void }) {
 			isPaused={isPaused}
 			onTogglePause={isOver ? undefined : togglePause}
 		>
-			<div
-				className={styles.clock}
-				role="progressbar"
-				aria-label="Time left"
-				aria-valuenow={clock}
-			>
+			<div className={styles.status}>
 				<div
-					className={styles.time}
-					data-is-low={clock < LOW_CLOCK}
-					style={{ transform: `scaleX(${clock / 100})` }}
-				/>
-			</div>
-			<div
-				className={styles.strip}
-				aria-live="polite"
-			>
-				<p
-					key={stage}
-					className={`text ${styles.note}`}
+					className={styles.clock}
+					role="progressbar"
+					aria-label="Time left"
+					aria-valuenow={clock}
 				>
-					{attacks.map((kind) => (
-						<AttackBadge
-							key={kind}
-							kind={kind}
-							size={28}
-						/>
-					))}
-					<span>
-						<b>Stage {stage}:</b> {note}
-					</span>
-				</p>
+					<div
+						className={styles.time}
+						data-is-low={clock < LOW_CLOCK}
+						style={{ transform: `scaleX(${clock / 100})` }}
+					/>
+				</div>
+				<div
+					className={styles.strip}
+					aria-live="polite"
+				>
+					<p
+						key={stage}
+						className={`text ${styles.note}`}
+					>
+						{attacks.map((kind) => (
+							<AttackBadge
+								key={kind}
+								kind={kind}
+								size={28}
+							/>
+						))}
+						<span>
+							<b>Stage {stage}:</b> {note}
+						</span>
+					</p>
+				</div>
 			</div>
 			<div className={stageStyles.stage}>
 				<div
@@ -84,18 +87,16 @@ function Round({ difficulty, onRestart }: Props & { onRestart: () => void }) {
 					className={stageStyles.board}
 				/>
 				{isPaused && (
-					<Sheet title="Paused">
-						<Button onClick={togglePause}>Keep playing</Button>
-						<Button
-							color="pink"
-							onClick={onRestart}
-						>
-							Restart
-						</Button>
-					</Sheet>
+					<PausedSheet
+						onResume={togglePause}
+						onRestart={onRestart}
+					/>
 				)}
 				{isOver && (
-					<Sheet title={isBest ? "New best!" : "Out of time"}>
+					<Sheet
+						title={isBest ? "New best!" : "Out of time"}
+						actions={<Button onClick={onRestart}>Play again</Button>}
+					>
 						<p
 							className={stageStyles.score}
 							data-testid="final-score"
@@ -106,7 +107,6 @@ function Round({ difficulty, onRestart }: Props & { onRestart: () => void }) {
 							{matches} {matches === 1 ? "match" : "matches"}, reached stage {stage}.
 							{!isBest && best > 0 && ` Your best is ${best}.`}
 						</p>
-						<Button onClick={onRestart}>Play again</Button>
 					</Sheet>
 				)}
 			</div>

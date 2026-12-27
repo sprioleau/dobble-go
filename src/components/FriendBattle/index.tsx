@@ -10,7 +10,7 @@ import { useDifficulty } from "@/hooks/usePreferences";
 import { getErrorMessage, type Room, roomClient } from "@/lib/roomClient";
 import Battle, { BattleResults } from "../Battle";
 import Button from "../Button";
-import DifficultyPicker from "../DifficultyPicker";
+import DifficultyMeter from "../DifficultyMeter";
 import GameFrame from "../GameFrame";
 import OutlinedText from "../OutlinedText";
 import Sheet from "../Sheet";
@@ -100,7 +100,10 @@ function Lobby({ code }: { code: string }) {
 	}
 
 	return (
-		<Sheet title={code ? "Join the battle" : "Battle a friend"}>
+		<Sheet
+			title={code ? "Join the battle" : "Battle a friend"}
+			isLinkOptional
+		>
 			<form
 				className={styles.form}
 				onSubmit={handleSubmit}
@@ -124,33 +127,42 @@ function Lobby({ code }: { code: string }) {
 					</Button>
 				) : (
 					<>
-						<DifficultyPicker />
-						<Button
-							type="submit"
-							value="create"
-							disabled={isBusy}
-						>
-							Get an invite
-						</Button>
-						<hr className={styles.divider} />
-						<label className={`text ${styles.field}`}>
-							Got a code?
-							<input
-								name="code"
-								maxLength={4}
-								autoComplete="off"
-								autoCapitalize="characters"
-								placeholder="ABCD"
-							/>
-						</label>
-						<Button
-							type="submit"
-							value="join"
-							color="pink"
-							disabled={isBusy}
-						>
-							Join
-						</Button>
+						<div className={styles.part}>
+							<DifficultyMeter className={styles.meter} />
+							<Button
+								type="submit"
+								value="create"
+								disabled={isBusy}
+							>
+								Get an invite
+							</Button>
+						</div>
+						<div className={styles.part}>
+							<label
+								htmlFor="code"
+								className="text"
+							>
+								<b>Got a code?</b>
+							</label>
+							<div className={styles.field}>
+								<input
+									id="code"
+									name="code"
+									maxLength={4}
+									autoComplete="off"
+									autoCapitalize="characters"
+									placeholder="ABCD"
+								/>
+								<Button
+									type="submit"
+									value="join"
+									color="pink"
+									disabled={isBusy}
+								>
+									Join
+								</Button>
+							</div>
+						</div>
 					</>
 				)}
 				{error && (
@@ -181,7 +193,10 @@ function Waiting({ code }: { code: string }) {
 	}
 
 	return (
-		<Sheet title="Invite a friend">
+		<Sheet
+			title="Invite a friend"
+			actions={<Button onClick={handleShare}>{hasCopied ? "Link copied" : "Share the link"}</Button>}
+		>
 			<p
 				className={styles.code}
 				data-testid="room-code"
@@ -189,7 +204,6 @@ function Waiting({ code }: { code: string }) {
 				<OutlinedText>{code}</OutlinedText>
 			</p>
 			<p className="text">Send them the link or the code. The battle starts as soon as they join.</p>
-			<Button onClick={handleShare}>{hasCopied ? "Link copied" : "Share the link"}</Button>
 		</Sheet>
 	);
 }
@@ -336,16 +350,17 @@ function Round({ room, battle, clockOffset }: RoundProps & { clockOffset: number
 									? `${rivalInfo.name} wants a rematch!`
 									: undefined
 						}
-					>
-						{!rival?.hasLeft && (
-							<Button
-								onClick={handleRematch}
-								disabled={isRematchSent}
-							>
-								{isRematchSent ? `Waiting for ${rivalInfo.name}` : "Rematch"}
-							</Button>
-						)}
-					</BattleResults>
+						actions={
+							!rival?.hasLeft && (
+								<Button
+									onClick={handleRematch}
+									disabled={isRematchSent}
+								>
+									{isRematchSent ? `Waiting for ${rivalInfo.name}` : "Rematch"}
+								</Button>
+							)
+						}
+					/>
 				)}
 			</Battle>
 		</GameFrame>
