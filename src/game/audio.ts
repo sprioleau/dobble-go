@@ -62,15 +62,53 @@ export function unlockAudio() {
 	return context;
 }
 
-export function playEffect(name: Effect) {
+const toRate = (semitones: number) => 2 ** (semitones / 12);
+
+export function playEffect(name: Effect, semitones = 0) {
 	const clip = clips.get(name);
 	if (!clip || !context || !preferences.isSoundOn()) return;
 	const source = context.createBufferSource();
 	const gain = context.createGain();
 	source.buffer = clip.buffer;
+	source.playbackRate.value = toRate(semitones);
 	gain.gain.value = EFFECTS[name].volume;
 	source.connect(gain).connect(context.destination);
 	source.start(0, clip.start);
+}
+
+/** A bright major scale, so a combo sounds like it is climbing towards something. */
+const COMBO_STEPS = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
+export const getComboPitch = (count: number) =>
+	COMBO_STEPS[Math.min(COMBO_STEPS.length, Math.max(1, count)) - 1] as number;
+
+type Sweep = { type: OscillatorType; from: number; to: number; seconds: number; volume: number };
+function playSweep({ type, from, to, seconds, volume }: Sweep) {
+	if (!context || !preferences.isSoundOn()) return;
+	const at = context.currentTime;
+	const oscillator = context.createOscillator();
+	const gain = context.createGain();
+	oscillator.type = type;
+	oscillator.frequency.setValueAtTime(from, at);
+	oscillator.frequency.exponentialRampToValueAtTime(to, at + seconds);
+	gain.gain.setValueAtTime(0.0001, at);
+	gain.gain.linearRampToValueAtTime(volume, at + 0.01);
+	gain.gain.setValueAtTime(volume, at + seconds * 0.7);
+	gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+	oscillator.connect(gain).connect(context.destination);
+	oscillator.start(at);
+	oscillator.stop(at + seconds + 0.02);
+}
+
+/** A rival's combo is growing. Each match sounds higher, so you can hear something big coming. */
+export function playRivalCombo(count: number) {
+	const note = 233 * toRate(getComboPitch(count));
+	playSweep({ type: "square", from: note, to: note * 1.06, seconds: 0.13, volume: 0.05 });
+}
+
+/** An attack is on its way: a siren that starts higher and climbs further at each level. */
+export function playIncoming(level: number) {
+	const from = 220 * toRate(level * 4);
+	playSweep({ type: "sawtooth", from, to: from * toRate(7 + level * 5), seconds: 1.1, volume: 0.07 });
 }
 
 export function playSong(name: SongName, rate = 1) {

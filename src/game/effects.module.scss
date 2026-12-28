@@ -11,6 +11,18 @@
 	}
 }
 
+.rain {
+	position: absolute;
+	inset: 0;
+	z-index: 4;
+	overflow: hidden;
+	pointer-events: none;
+
+	img {
+		position: absolute;
+	}
+}
+
 .confetti {
 	position: absolute;
 	inset: 0;
@@ -75,8 +87,13 @@
 		height: 84px;
 	}
 
-	&[data-mega="true"] svg {
-		width: 122px;
-		height: 122px;
+	&[data-level="2"] svg {
+		width: 108px;
+		height: 108px;
+	}
+
+	&[data-level="3"] svg {
+		width: 136px;
+		height: 136px;
 	}
 }

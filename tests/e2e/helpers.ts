@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import type { Format } from "@/game/settings";
 
 const getDiskSymbols = (page: Page) =>
 	page
@@ -26,9 +27,13 @@ export async function clickSymbol(page: Page, symbol: number, copy = 0) {
 }
 
 /** Opens a game with rotation turned off, so symbols hold still for real pointer clicks. */
-export async function startGame(page: Page, path = "timed/easy") {
-	await page.addInitScript(() => localStorage.setItem("dobble-go:rotation", "off"));
+export async function startGame(page: Page, path = "timed/easy", format: Format = "duel") {
+	await page.addInitScript((value) => {
+		localStorage.setItem("dobble-go:rotation", "off");
+		localStorage.setItem("dobble-go:format", value);
+	}, format);
 	await page.goto(`/play/${path}`);
+	if (path.startsWith("battle")) await page.getByRole("button", { name: "Battle!" }).click();
 	await expect(page.getByTestId("card").first()).toBeVisible();
 }
 

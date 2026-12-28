@@ -1,37 +1,65 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { createComputerBattle, INITIAL_BATTLE_VIEW } from "@/game/battle";
-import { BATTLE, type Difficulty } from "@/game/settings";
+import { playEffect } from "@/game/audio";
+import { createComputerBattle, createInitialBattleView } from "@/game/battle";
+import type { Character } from "@/game/characters";
+import { preferences } from "@/game/preferences";
+import { type Difficulty, FORMATS, type Format, getComputerPlayers } from "@/game/settings";
 import useGame from "@/hooks/useGame";
 import Battle, { BattleResults } from "../Battle";
+import BattleSetup from "../BattleSetup";
 import Button from "../Button";
 import GameFrame from "../GameFrame";
 import PausedSheet from "../PausedSheet";
+import SheetArea from "../SheetArea";
 
 type Props = { difficulty: Difficulty };
+type Choices = { character: Character; format: Format };
 
 export default function ComputerBattle({ difficulty }: Props) {
 	const [round, setRound] = useState(0);
+	const [choices, setChoices] = useState<Choices>();
+
+	if (!choices) {
+		return (
+			<GameFrame
+				color="blue"
+				isPlaying={false}
+			>
+				<SheetArea>
+					<BattleSetup
+						onStart={() => {
+							playEffect("select");
+							setChoices({ character: preferences.getCharacter(), format: preferences.getFormat() });
+						}}
+					/>
+				</SheetArea>
+			</GameFrame>
+		);
+	}
 	return (
 		<Round
 			key={round}
 			difficulty={difficulty}
+			choices={choices}
 			onRestart={() => setRound(round + 1)}
+			onChange={() => setChoices(undefined)}
 		/>
 	);
 }
 
-function Round({ difficulty, onRestart }: Props & { onRestart: () => void }) {
-	const boardRef = useRef<HTMLDivElement>(null);
-	const rivalBoardRef = useRef<HTMLDivElement>(null);
-	const { rival } = BATTLE[difficulty];
+type RoundProps = Props & { choices: Choices; onRestart: () => void; onChange: () => void };
+
+function Round({ difficulty, choices: { character, format }, onRestart, onChange }: RoundProps) {
+	const stagesRef = useRef<HTMLElement[]>([]);
+	const { teams } = FORMATS[format];
+	const [rivals] = useState(() => getComputerPlayers(difficulty, teams.length - 1, character));
+	const [initialView] = useState(() => createInitialBattleView(teams));
+	const people = [{ name: "You", character }, ...rivals];
 	const { view, isPaused, isPlaying, togglePause } = useGame({
-		create: () =>
-			boardRef.current && rivalBoardRef.current
-				? createComputerBattle({ stage: boardRef.current, rivalStage: rivalBoardRef.current }, difficulty)
-				: undefined,
-		initialView: INITIAL_BATTLE_VIEW,
+		create: () => createComputerBattle(stagesRef.current, { difficulty, teams, rivals }),
+		initialView,
 		song: "arcade",
 	});
 
@@ -44,9 +72,8 @@ function Round({ difficulty, onRestart }: Props & { onRestart: () => void }) {
 		>
 			<Battle
 				view={view}
-				rival={rival}
-				boardRef={boardRef}
-				rivalBoardRef={rivalBoardRef}
+				people={people}
+				stagesRef={stagesRef}
 				isPlaying={isPlaying}
 			>
 				{isPaused && (
@@ -58,8 +85,18 @@ function Round({ difficulty, onRestart }: Props & { onRestart: () => void }) {
 				{view.isOver && (
 					<BattleResults
 						view={view}
-						rival={rival}
-						actions={<Button onClick={onRestart}>Rematch</Button>}
+						people={people}
+						actions={
+							<>
+								<Button onClick={onRestart}>Rematch</Button>
+								<Button
+									color="pink"
+									onClick={onChange}
+								>
+									New setup
+								</Button>
+							</>
+						}
 					/>
 				)}
 			</Battle>

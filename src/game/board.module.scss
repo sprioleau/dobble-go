@@ -28,6 +28,7 @@
 
 .disk {
 	--outline: var(--border-width);
+	transition: translate 0.09s;
 	position: relative;
 	flex: none;
 	width: var(--disk-size);
@@ -94,19 +95,52 @@
 	}
 }
 
-/* Attacks */
+/* Attacks, and how they grow with each level */
+.board {
+	--blink-time: 2.4s;
+	--wiggle-time: 0.9s;
+	--wiggle-size: 1;
+	--light-size: 1;
+
+	&[data-blink="2"] {
+		--blink-time: 2.8s;
+	}
+
+	&[data-blink="3"] {
+		--blink-time: 3.2s;
+	}
+
+	&[data-wiggle="2"] {
+		--wiggle-time: 0.75s;
+		--wiggle-size: 1.55;
+	}
+
+	&[data-wiggle="3"] {
+		--wiggle-time: 0.6s;
+		--wiggle-size: 2.2;
+	}
+
+	&[data-spotlight="2"] {
+		--light-size: 0.76;
+	}
+
+	&[data-spotlight="3"] {
+		--light-size: 0.55;
+	}
+}
+
 [data-attacks~="blink"] .symbol {
-	animation: blink 2.4s var(--delay) infinite;
+	animation: blink var(--blink-time) var(--delay) infinite;
 }
 
 [data-attacks~="wiggle"] .symbol {
-	animation: wiggle 0.9s var(--delay) ease-in-out infinite;
+	animation: wiggle var(--wiggle-time) var(--delay) ease-in-out infinite;
 }
 
 [data-attacks~="wiggle"][data-attacks~="blink"] .symbol {
 	animation:
-		wiggle 0.9s var(--delay) ease-in-out infinite,
-		blink 2.4s var(--delay) infinite;
+		wiggle var(--wiggle-time) var(--delay) ease-in-out infinite,
+		blink var(--blink-time) var(--delay) infinite;
 }
 
 [data-attacks~="swap"] .symbol {
@@ -116,6 +150,46 @@
 		width 0.55s,
 		height 0.55s,
 		scale 0.12s;
+}
+
+[data-blink="2"] .symbol {
+	animation-name: blink-longer;
+}
+
+[data-blink="3"] .symbol {
+	animation-name: blink-longest;
+}
+
+[data-attacks~="wiggle"][data-blink="2"] .symbol {
+	animation-name: wiggle, blink-longer;
+}
+
+[data-attacks~="wiggle"][data-blink="3"] .symbol {
+	animation-name: wiggle, blink-longest;
+}
+
+@keyframes blink-longer {
+	0%,
+	32%,
+	100% {
+		opacity: 1;
+	}
+	42%,
+	90% {
+		opacity: 0;
+	}
+}
+
+@keyframes blink-longest {
+	0%,
+	22%,
+	100% {
+		opacity: 1;
+	}
+	31%,
+	92% {
+		opacity: 0;
+	}
 }
 
 @keyframes blink {
@@ -136,16 +210,20 @@
 		transform: none;
 	}
 	15% {
-		transform: translate(9%, -12%) rotate(14deg) scale(1.1, 0.92);
+		transform: translate(calc(9% * var(--wiggle-size)), calc(-12% * var(--wiggle-size)))
+			rotate(calc(14deg * var(--wiggle-size))) scale(1.1, 0.92);
 	}
 	35% {
-		transform: translate(-11%, -3%) rotate(-16deg) scale(0.93, 1.1);
+		transform: translate(calc(-11% * var(--wiggle-size)), calc(-3% * var(--wiggle-size)))
+			rotate(calc(-16deg * var(--wiggle-size))) scale(0.93, 1.1);
 	}
 	55% {
-		transform: translate(4%, 12%) rotate(10deg) scale(1.08, 0.95);
+		transform: translate(calc(4% * var(--wiggle-size)), calc(12% * var(--wiggle-size)))
+			rotate(calc(10deg * var(--wiggle-size))) scale(1.08, 0.95);
 	}
 	78% {
-		transform: translate(-8%, 7%) rotate(-11deg) scale(0.96, 1.06);
+		transform: translate(calc(-8% * var(--wiggle-size)), calc(7% * var(--wiggle-size)))
+			rotate(calc(-11deg * var(--wiggle-size))) scale(0.96, 1.06);
 	}
 }
 
@@ -156,12 +234,12 @@
 	pointer-events: none;
 	background: radial-gradient(
 		circle at center,
-		transparent 17cqi,
-		rgb(8, 23, 50, 0.12) 23cqi,
-		rgb(8, 23, 50, 0.4) 30cqi,
-		rgb(8, 23, 50, 0.72) 37cqi,
-		rgb(8, 23, 50, 0.92) 44cqi,
-		rgb(8, 23, 50) 51cqi
+		transparent calc(17cqi * var(--light-size)),
+		rgb(8, 23, 50, 0.12) calc(23cqi * var(--light-size)),
+		rgb(8, 23, 50, 0.4) calc(30cqi * var(--light-size)),
+		rgb(8, 23, 50, 0.72) calc(37cqi * var(--light-size)),
+		rgb(8, 23, 50, 0.92) calc(44cqi * var(--light-size)),
+		rgb(8, 23, 50) calc(51cqi * var(--light-size))
 	);
 
 	[data-attacks~="spotlight"] & {

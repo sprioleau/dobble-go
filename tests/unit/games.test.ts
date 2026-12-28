@@ -1,0 +1,246 @@
+// @vitest-environment edge-runtime
+import { convexTest, type TestConvex } from "convex-test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type DiskData, dealNextDisk, dealTable } from "@/game/deal";
+import { api, internal } from "../../convex/_generated/api";
+import schema from "../../convex/schema";
+
+const modules = {
+	"../../convex/_generated/api.js": () => import("../../convex/_generated/api"),
+	"../../convex/games.ts": () => import("../../convex/games"),
+};
+
+const character = { animal: "panda", look: "classic" } as const;
+const NAMES = ["Ada", "Femi", "Kira", "Tobi", "Zoe"];
+const getToken = (player: number) => `${NAMES[player]}-secret`;
+
+type Server = TestConvex<typeof schema>;
+
+async function openRoom(server: Server, count = 2) {
+	const { code } = await server.mutation(api.games.create, {
+		token: getToken(0),
+		name: "Ada",
+		character,
+		difficulty: "easy",
+	});
+	for (let player = 1; player < count; player++) await joinRoom(server, code, player);
+	return code;
+}
+const joinRoom = (server: Server, code: string, player: number) =>
+	server.mutation(api.games.join, {
+		code: code.toLowerCase(),
+		token: getToken(player),
+		name: NAMES[player] as string,
+		character,
+	});
+const setReady = (server: Server, code: string, player: number, isReady = true) =>
+	server.mutation(api.games.setReady, { code, token: getToken(player), isReady });
+const leave = (server: Server, code: string, player: number) =>
+	server.mutation(api.games.leave, { code, token: getToken(player) });
+const checkIn = (server: Server, code: string, player: number) =>
+	server.mutation(api.games.checkIn, { code, token: getToken(player) });
+
+async function getRoom(server: Server, code: string, player = 0) {
+	const room = await server.query(api.games.get, { code, token: getToken(player) });
+	if (!room) throw new Error("No room");
+	return room;
+}
+async function getBattle(server: Server, code: string) {
+	const { battle } = await getRoom(server, code);
+	if (!battle) throw new Error("No battle");
+	return battle;
+}
+async function startBattle(server: Server, count = 2) {
+	const code = await openRoom(server, count);
+	for (let player = 0; player < count; player++) await setReady(server, code, player);
+	return code;
+}
+
+/** Plays for one person, the way the game does. */
+async function createPlayer(server: Server, code: string, player: number, round = 1) {
+	const seat = { code, token: getToken(player), round };
+	let { match, disks } = dealTable({ symbolsPerDisk: 5 });
+	await server.mutation(api.games.deal, { ...seat, disks });
+	return {
+		seat,
+		getDisks: () => disks,
+		async match(symbol = match) {
+			const kept = disks[0] as DiskData;
+			const next = dealNextDisk(kept, match);
+			await server.mutation(api.games.match, { ...seat, symbol, disks: [kept, next.disk] });
+			match = next.match;
+			disks = [kept, next.disk];
+		},
+	};
+}
+
+beforeEach(() => {
+	vi.useFakeTimers({ now: 1_800_000_000_000 });
+});
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+describe("the waiting room", () => {
+	it("starts only when everyone who joined is ready", async () => {
+		const server = convexTest(schema, modules);
+		const code = await openRoom(server);
+		await setReady(server, code, 0);
+		expect(await getRoom(server, code, 1)).toMatchObject({
+			battle: null,
+			me: 1,
+			host: 0,
+			players: [
+				{ name: "Ada", isReady: true },
+				{ name: "Femi", isReady: false },
+			],
+		});
+
+		await joinRoom(server, code, 2);
+		await setReady(server, code, 1);
+		expect((await getRoom(server, code)).battle).toBeNull();
+		await setReady(server, code, 2);
+		const room = await getRoom(server, code);
+		expect(room.round).toBe(1);
+		expect(room.battle?.sides.map(({ team }) => team)).toEqual([0, 1, 2]);
+		expect(room.players.some(({ isReady }) => isReady)).toBe(false);
+	});
+
+	it("can't start with one person, or with nobody to play against", async () => {
+		const server = convexTest(schema, modules);
+		const code = await openRoom(server, 1);
+		await setReady(server, code, 0);
+		expect((await getRoom(server, code)).battle).toBeNull();
+
+		await joinRoom(server, code, 1);
+		await joinRoom(server, code, 2);
+		await server.mutation(api.games.configure, { code, token: getToken(0), isTeamGame: true });
+		expect((await getRoom(server, code)).players.map(({ team }) => team)).toEqual([0, 1, 0]);
+		await server.mutation(api.games.choose, { code, token: getToken(1), team: 0 });
+		for (const player of [0, 1, 2]) await setReady(server, code, player);
+		expect((await getRoom(server, code)).battle).toBeNull();
+
+		await server.mutation(api.games.choose, { code, token: getToken(2), team: 1 });
+		expect((await getRoom(server, code)).players.some(({ isReady }) => isReady)).toBe(false);
+		for (const player of [0, 1, 2]) await setReady(server, code, player);
+		expect((await getBattle(server, code)).sides.map(({ team }) => team)).toEqual([0, 0, 1]);
+	});
+
+	it("lets only the host change the settings, and passes that on when they leave", async () => {
+		const server = convexTest(schema, modules);
+		const code = await openRoom(server);
+		await setReady(server, code, 0);
+		await server.mutation(api.games.configure, { code, token: getToken(1), difficulty: "extreme" });
+		expect(await getRoom(server, code)).toMatchObject({ difficulty: "easy", players: [{ isReady: true }, {}] });
+		await server.mutation(api.games.configure, { code, token: getToken(0), difficulty: "hard" });
+		expect(await getRoom(server, code)).toMatchObject({ difficulty: "hard", players: [{ isReady: false }, {}] });
+
+		await leave(server, code, 0);
+		expect(await getRoom(server, code, 1)).toMatchObject({ me: 0, host: 0, players: [{ name: "Femi" }] });
+	});
+
+	it("turns people away when it is full, already playing, or doesn't exist", async () => {
+		const server = convexTest(schema, modules);
+		const code = await openRoom(server, 4);
+		await expect(joinRoom(server, code, 4)).rejects.toThrow("already has 4 players");
+		await expect(joinRoom(server, "ZZZZ", 1)).rejects.toThrow("couldn't find");
+		const playing = await startBattle(server);
+		await expect(joinRoom(server, playing, 2)).rejects.toThrow("already started");
+	});
+
+	it("doesn't wait for somebody whose screen has gone quiet", async () => {
+		const server = convexTest(schema, modules);
+		const code = await openRoom(server, 3);
+		vi.advanceTimersByTime(20_000);
+		await checkIn(server, code, 1);
+		await checkIn(server, code, 0);
+		expect((await getRoom(server, code)).players.map(({ isAway }) => isAway)).toEqual([false, false, true]);
+		await setReady(server, code, 0);
+		await setReady(server, code, 1);
+		expect((await getBattle(server, code)).sides).toHaveLength(2);
+	});
+
+	it("never shows anybody a token, or a room they aren't in", async () => {
+		const server = convexTest(schema, modules);
+		const code = await startBattle(server);
+		expect(JSON.stringify(await getRoom(server, code))).not.toMatch(/token|secret/);
+		expect(await server.query(api.games.get, { code, token: "stranger" })).toBeNull();
+		expect(await server.query(api.games.getDisks, { code, token: "stranger", player: 0 })).toBeNull();
+	});
+});
+
+describe("online battles", () => {
+	it("scores matches, launches attacks and shows the others' disks", async () => {
+		const server = convexTest(schema, modules);
+		const code = await startBattle(server);
+		const player = await createPlayer(server, code, 0);
+		vi.advanceTimersByTime(3_500);
+		for (let turn = 0; turn < 3; turn++) {
+			vi.advanceTimersByTime(500);
+			await player.match();
+		}
+		const { sides } = await getBattle(server, code);
+		expect(sides[0]?.score).toBe(3);
+		expect(sides[1]?.attacks).toHaveLength(1);
+		expect(await server.query(api.games.getDisks, { code, token: getToken(1), player: 0 })).toEqual(player.getDisks());
+	});
+
+	it("refuses wrong symbols, made-up disks, and moves before the start", async () => {
+		const server = convexTest(schema, modules);
+		const code = await startBattle(server);
+		const player = await createPlayer(server, code, 0);
+		await player.match();
+		expect((await getBattle(server, code)).sides[0]?.score).toBe(0);
+
+		vi.advanceTimersByTime(4_000);
+		const fresh = await createPlayer(server, code, 0);
+		await expect(fresh.match(-1)).rejects.toThrow("isn't the matching symbol");
+		const { disks } = dealTable({ symbolsPerDisk: 4 });
+		await expect(server.mutation(api.games.deal, { ...player.seat, disks })).rejects.toThrow("aren't valid");
+	});
+
+	it("plays on when one of three leaves, and ends when one is left", async () => {
+		const server = convexTest(schema, modules);
+		const code = await startBattle(server, 3);
+		await leave(server, code, 1);
+		expect(await getBattle(server, code)).toMatchObject({ winner: null, sides: [{}, { isOut: true }, {}] });
+		await leave(server, code, 2);
+		expect((await getBattle(server, code)).winner).toBe(0);
+	});
+
+	it("plays another round with whoever is still there, and ignores moves from the last one", async () => {
+		const server = convexTest(schema, modules);
+		const code = await startBattle(server, 3);
+		await leave(server, code, 0);
+		await leave(server, code, 1);
+		await joinRoom(server, code, 1);
+		await setReady(server, code, 1);
+		expect((await getRoom(server, code, 1)).round).toBe(1);
+		await setReady(server, code, 2);
+		const next = await getRoom(server, code, 1);
+		expect(next).toMatchObject({ round: 2, me: 0, players: [{ name: "Femi" }, { name: "Kira" }] });
+
+		vi.advanceTimersByTime(4_000);
+		await server.mutation(api.games.miss, { code, token: getToken(1), round: 1 });
+		expect((await getRoom(server, code, 1)).battle?.sides[0]?.wrong).toBe(0);
+	});
+
+	it("gives the win to whoever is still there", async () => {
+		const server = convexTest(schema, modules);
+		const code = await startBattle(server);
+		vi.advanceTimersByTime(10_000);
+		await checkIn(server, code, 0);
+		expect((await getBattle(server, code)).winner).toBeNull();
+		vi.advanceTimersByTime(12_000);
+		await checkIn(server, code, 0);
+		expect((await getBattle(server, code)).winner).toBe(0);
+	});
+
+	it("removes day-old games", async () => {
+		const server = convexTest(schema, modules);
+		await startBattle(server);
+		vi.advanceTimersByTime(25 * 60 * 60 * 1000);
+		await server.mutation(internal.games.removeOld, {});
+		expect(await server.run((ctx) => ctx.db.query("games").collect())).toEqual([]);
+	});
+});

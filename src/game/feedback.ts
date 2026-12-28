@@ -3,8 +3,8 @@ import type { Point } from "./deal";
 import { blastConfetti, type PointsStyle, showPoints } from "./effects";
 
 /** Everything that happens the moment a player taps the right symbol. */
-export function cheer(point: Point, text: string, style: PointsStyle = "good") {
-	playEffect("correct");
+export function cheer(point: Point, text: string, style: PointsStyle = "good", semitones = 0) {
+	playEffect("correct", semitones);
 	blastConfetti(point.x, point.y);
 	showPoints(point.x, point.y, text, style);
 }
