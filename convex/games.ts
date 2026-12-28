@@ -6,12 +6,13 @@ import {
 	applyMatch,
 	applyMiss,
 	createBattle,
+	getDiskSize,
 	MAX_LEVEL,
 	MAX_PLAYERS,
 	MIN_PLAYERS,
 	settle,
 } from "../src/game/rules";
-import { BATTLE, type Difficulty } from "../src/game/settings";
+import { BATTLE } from "../src/game/settings";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
 import { characterValidator, difficultyValidator, diskValidator } from "./schema";
@@ -21,6 +22,7 @@ const CODE_LENGTH = 4;
 const COUNTDOWN_MS = 3_000;
 /** Nobody finds a match faster than this, so anything quicker is a script. */
 const MIN_MS_BETWEEN_MATCHES = 120;
+const SIZE_LAG_MS = 2_500;
 const AWAY_AFTER_MS = 15_000;
 const GAME_LIFETIME_MS = 24 * 60 * 60 * 1000;
 /** The two real disks, and the decoys of the strongest attack. */
@@ -66,16 +68,22 @@ const updatePlayer = (players: Player[], player: number, changes: Partial<Player
 const clearReady = (players: Player[]) => players.map((player) => ({ ...player, isReady: false }));
 
 /** Checks a table a player dealt themselves: the right size, real symbols, and exactly one match. */
-function checkDisks(disks: Disk[], difficulty: Difficulty) {
-	const size = BATTLE[difficulty].symbols;
+function checkDisks(disks: Disk[], { game, player, now }: { game: Game; player: number; now: number }) {
+	const usual = BATTLE[game.difficulty].symbols;
+	// Power-ups change the size, and a message can be a little behind or ahead of the server
+	const sizes = [-SIZE_LAG_MS, 0, SIZE_LAG_MS].map((lag) =>
+		game.battle ? getDiskSize(game.battle, player, now + lag, usual) : usual,
+	);
+	const [smallest, largest] = [Math.min(...sizes), Math.max(...sizes)];
 	const isValid =
 		disks.length >= 2 &&
 		disks.length <= MAX_DISKS &&
 		disks.filter(({ isReal }) => isReal).length === 2 &&
 		disks.every(
 			({ symbols, slots }) =>
-				symbols.length === size &&
-				slots.length === size &&
+				symbols.length >= smallest &&
+				symbols.length <= largest &&
+				slots.length === symbols.length &&
 				symbols.every((symbol) => Number.isInteger(symbol) && symbol >= 0 && symbol < TOTAL_SYMBOLS),
 		) &&
 		findMatch(disks) !== undefined;
@@ -255,7 +263,7 @@ export const deal = mutation({
 	handler: async (ctx, { disks, ...args }) => {
 		const found = await findSide(ctx, args);
 		if (!found) return;
-		checkDisks(disks, found.game.difficulty);
+		checkDisks(disks, found);
 		if (found.table) await ctx.db.patch(found.table._id, { round: args.round, disks });
 		else {
 			const { game, player } = found;
@@ -273,7 +281,7 @@ export const match = mutation({
 		const { game, player, battle, table, now } = found;
 		if (now < battle.startsAt || now - table.lastMatchAt < MIN_MS_BETWEEN_MATCHES) return;
 		if (findMatch(table.disks) !== symbol) throw new ConvexError("That isn't the matching symbol.");
-		checkDisks(disks, game.difficulty);
+		checkDisks(disks, found);
 
 		await ctx.db.patch(table._id, { disks, lastMatchAt: now });
 		await ctx.db.patch(game._id, { battle: applyMatch(battle, player, now).battle });

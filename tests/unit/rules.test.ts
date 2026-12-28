@@ -7,6 +7,7 @@ import {
 	createBattle,
 	FLIGHT_MS,
 	getActiveAttacks,
+	getDiskSize,
 	getGoal,
 	getMatchValue,
 	getShares,
@@ -166,5 +167,32 @@ describe("battles with more players", () => {
 			battle,
 		);
 		expect(getSide(attacked, 0).attacks.map(({ kind }) => kind)).toEqual(["spin"]);
+	});
+
+	it("moves symbols from the attacker's disks to the target's", () => {
+		const launched = quickly(3).reduce(
+			(current, time) => applyMatch(current, 0, time, () => 0, ["crowd"]).battle,
+			start([0, 1, 2]),
+		);
+		const target = launched.sides.findIndex(({ attacks }) => attacks.length > 0);
+		const sizes = (now: number) => [0, 1, 2].map((player) => getDiskSize(launched, player, now, 5));
+		expect(sizes(200)).toEqual([5, 5, 5]);
+		const during = sizes(200 + FLIGHT_MS);
+		expect(during[0]).toBe(4);
+		expect(during[target]).toBe(6);
+		expect(sizes(60_000)).toEqual([5, 5, 5]);
+	});
+
+	it("clears a fifth of the wrong symbols for a player who fights back twice", () => {
+		const attacked = quickly(3).reduce(
+			(current, time) => applyMatch(current, 0, time, () => 0, ["spin"]).battle,
+			start(),
+		);
+		const once = applyMatch(attacked, 1, 2_000).battle;
+		expect(getDiskSize(once, 1, 2_100, 5)).toBe(5);
+		const twice = applyMatch(once, 1, 2_200).battle;
+		expect(getDiskSize(twice, 1, 2_300, 5)).toBe(4);
+		expect(getDiskSize(twice, 1, 2_300, 8)).toBe(6);
+		expect(getDiskSize(twice, 1, 20_000, 5)).toBe(5);
 	});
 });

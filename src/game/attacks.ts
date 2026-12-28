@@ -1,4 +1,14 @@
-export const ATTACK_KINDS = ["spin", "jitter", "wiggle", "blink", "decoy", "shuffle", "swap", "spotlight"] as const;
+export const ATTACK_KINDS = [
+	"spin",
+	"jitter",
+	"wiggle",
+	"blink",
+	"decoy",
+	"shuffle",
+	"swap",
+	"spotlight",
+	"crowd",
+] as const;
 export type AttackKind = (typeof ATTACK_KINDS)[number];
 
 /**
@@ -18,6 +28,9 @@ type Attack = {
 	tint: string;
 	art: string;
 };
+
+/** Attacks that only make sense with a rival, or that a mode without one does its own way. */
+export const RIVAL_ATTACKS: readonly AttackKind[] = ["decoy", "crowd"];
 
 export const ATTACKS: Record<AttackKind, Attack> = {
 	spin: {
@@ -84,6 +97,22 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 		tint: "#f4f2eb",
 		art: '<path d="M6 34l13-13 8 8-13 13zM19 21l1-9 16 16-9 1M34 5v6M43 14h-6M42 6l-5 5"/>',
 	},
+	crowd: {
+		name: "Pile on",
+		description: "Symbols hop off your rival's disks and onto yours.",
+		stronger: "One more symbol for each level.",
+		slow: 1.3,
+		tint: "#9bd770",
+		art: '<circle cx="14" cy="34" r="8"/><circle cx="33" cy="34" r="8"/><path d="M24 4v15M17 13l7 7 7-7"/>',
+	},
+};
+
+/** The one power-up that helps its owner instead of hurting a rival. */
+export const CLEAR_OUT = {
+	name: "Clear out",
+	description: "Match twice while under attack, and a fifth of the wrong symbols leave your disks.",
+	tint: "#f4f2eb",
+	art: '<path d="M30 5L20 25M12 27l17 8M12 27c-1 6-3 10-7 13 6 3 13 4 19 3 3-2 5-5 5-8M38 22v8M34 26h8"/>',
 };
 
 const BURST_POINTS = Array.from({ length: 24 }, (_, index) => {
@@ -102,7 +131,7 @@ function getLevelSvg(level: number) {
 }
 
 /** The attack's badge as SVG markup. Built only from the constants above, never from user input. */
-export function getBadgeSvg(kind: AttackKind, level = 1) {
-	const { tint, art } = ATTACKS[kind];
+export function getBadgeSvg(kind: AttackKind | "clear", level = 1) {
+	const { tint, art } = kind === "clear" ? CLEAR_OUT : ATTACKS[kind];
 	return `<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${BURST_POINTS}" fill="${tint}" stroke="#081732" stroke-width="4.5"/><g transform="translate(23 23) scale(1.125)" fill="none" stroke="#081732" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">${art}</g>${level > 1 ? getLevelSvg(level) : ""}</svg>`;
 }

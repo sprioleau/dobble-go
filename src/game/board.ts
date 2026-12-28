@@ -8,6 +8,7 @@ import {
 	dealNextDisk,
 	dealTable,
 	findMatch,
+	layoutSymbols,
 	type Point,
 	type Slot,
 	turnAwayFrom,
@@ -21,6 +22,7 @@ const TURN_SPEED = 9; // degrees per second
 const WRONG_PAUSE_SECONDS = 0.6;
 /** On a shared screen, tapping at random must never beat looking. */
 const SHARED_WRONG_PAUSE_SECONDS = 1.4;
+const MOVE_MS = 450;
 const MINI_GAP = 12;
 const BOARD_EDGE = 16;
 /** Just enough for the outline, because two disks share the height of one screen. */
@@ -99,6 +101,8 @@ export class Board {
 	private readonly resizer: ResizeObserver;
 	private room = { width: 0, height: 0 };
 	private match = -1;
+	/** How many symbols each disk has now. */
+	private size: number;
 	private diskSize = 0;
 	private lockedFor = 0;
 	private isStopped = false;
@@ -113,6 +117,7 @@ export class Board {
 
 	constructor(parent: HTMLElement, options: BoardOptions) {
 		this.options = options;
+		this.size = options.symbolsPerDisk;
 		this.element.className = styles.board ?? "";
 		this.element.dataset.mini = String(options.isMini ?? false);
 		this.element.dataset.isShared = String(Boolean(options.shared));
@@ -164,7 +169,7 @@ export class Board {
 
 	private deal() {
 		const { match, disks } = dealTable(
-			{ symbolsPerDisk: this.options.symbolsPerDisk, realDisks: this.realDisks, decoys: this.decoys },
+			{ symbolsPerDisk: this.size, realDisks: this.realDisks, decoys: this.decoys },
 			this.match < 0 ? undefined : this.match,
 		);
 		this.match = match;
@@ -178,7 +183,7 @@ export class Board {
 			this.deal();
 			return;
 		}
-		const { match, disk: data } = dealNextDisk(kept, this.match);
+		const { match, disk: data } = dealNextDisk(kept, this.match, this.size);
 		this.match = match;
 		const next = this.createDisk(data, this.disks.indexOf(tapped));
 		tapped.element.replaceWith(next.element);
@@ -252,28 +257,68 @@ export class Board {
 	}
 
 	private drawSymbols(disk: Disk) {
-		disk.face.replaceChildren(
-			...disk.symbols.map((symbol, index) => {
-				const element = document.createElement(this.options.isMini ? "span" : "button");
-				if (element instanceof HTMLButtonElement) {
-					element.type = "button";
-					element.setAttribute("aria-label", `Symbol ${symbol + 1}`);
+		disk.face.replaceChildren(...disk.symbols.map((_, index) => this.createSymbol(disk, index)));
+	}
+
+	private createSymbol(disk: Disk, index: number) {
+		const symbol = disk.symbols[index] as number;
+		const element = document.createElement(this.options.isMini ? "span" : "button");
+		if (element instanceof HTMLButtonElement) {
+			element.type = "button";
+			element.setAttribute("aria-label", `Symbol ${symbol + 1}`);
+		}
+		element.className = styles.symbol ?? "";
+		element.dataset.symbol = String(symbol);
+		element.style.setProperty("--delay", `${-between(0, 2.4).toFixed(2)}s`);
+		placeSymbol(element, disk.slots[index] as Slot);
+		element.append(createSymbolImage(symbol));
+		const key = this.options.shared?.keys[index];
+		if (key) {
+			const label = document.createElement("kbd");
+			label.textContent = key;
+			label.style.setProperty("--tilt", `${-(disk.slots[index] as Slot).rotation}deg`);
+			element.append(label);
+		}
+		return element;
+	}
+
+	/** Symbols join or leave the disks that are on the table. The one to find always stays. */
+	setSize(size: number) {
+		if (size === this.size || this.options.isRemote) return;
+		this.size = size;
+		const draw = createDrawer(this.disks.flatMap(({ symbols }) => symbols));
+		for (const disk of this.disks) {
+			const before = disk.symbols;
+			const leaving = shuffled(before.filter((symbol) => symbol !== this.match)).slice(
+				0,
+				Math.max(0, before.length - size),
+			);
+			const symbols = before.filter((symbol) => !leaving.includes(symbol));
+			while (symbols.length < size) symbols.push(draw());
+			Object.assign(disk, { symbols, slots: layoutSymbols(symbols) });
+
+			for (const symbol of leaving) {
+				const element = this.getSymbolElement(disk, symbol);
+				if (!element) continue;
+				delete element.dataset.symbol;
+				element.style.pointerEvents = "none";
+				element.animate({ scale: [1, 1.3, 0] }, { duration: MOVE_MS, fill: "forwards" }).onfinish = () =>
+					element.remove();
+			}
+			for (const [index, symbol] of symbols.entries()) {
+				const element = this.getSymbolElement(disk, symbol);
+				if (element) {
+					element.dataset.isMoving = "true";
+					placeSymbol(element, disk.slots[index] as Slot);
+					setTimeout(() => delete element.dataset.isMoving, MOVE_MS);
+					continue;
 				}
-				element.className = styles.symbol ?? "";
-				element.dataset.symbol = String(symbol);
-				element.style.setProperty("--delay", `${-between(0, 2.4).toFixed(2)}s`);
-				placeSymbol(element, disk.slots[index] as Slot);
-				element.append(createSymbolImage(symbol));
-				const key = this.options.shared?.keys[index];
-				if (key) {
-					const label = document.createElement("kbd");
-					label.textContent = key;
-					label.style.setProperty("--tilt", `${-(disk.slots[index] as Slot).rotation}deg`);
-					element.append(label);
-				}
-				return element;
-			}),
-		);
+				const added = this.createSymbol(disk, index);
+				disk.face.append(added);
+				added.animate({ scale: [0, 1.2, 1] }, MOVE_MS);
+			}
+		}
+		this.options.onDeal?.();
 	}
 
 	private getSymbolElement(disk: Disk, symbol: number) {
@@ -406,7 +451,7 @@ export class Board {
 	private addDecoys(count: number) {
 		const draw = createDrawer(this.disks.flatMap(({ symbols }) => symbols));
 		for (let i = 0; i < count; i++) {
-			const disk = createDisk({ symbolsPerDisk: this.options.symbolsPerDisk, isReal: false }, draw);
+			const disk = createDisk({ symbolsPerDisk: this.size, isReal: false }, draw);
 			this.disks.splice(Math.floor(between(0, this.disks.length + 1)), 0, this.createDisk(disk, i));
 		}
 		this.table.replaceChildren(...this.disks.map(({ element }) => element));
@@ -431,7 +476,7 @@ export class Board {
 		if (!this.options.isMini) shoutShuffle(this.element);
 		if (this.options.isRemote) return;
 		const { match, disks } = dealTable(
-			{ symbolsPerDisk: this.options.symbolsPerDisk, realDisks: this.realDisks, decoys: this.decoys },
+			{ symbolsPerDisk: this.size, realDisks: this.realDisks, decoys: this.decoys },
 			this.match,
 		);
 		this.match = match;

@@ -37,7 +37,7 @@ test("how to play explains the modes and every attack", async ({ page }) => {
 	await page.getByRole("link", { name: "How to Play" }).click();
 	await expect(page).toHaveURL(/\/how-to-play$/);
 	await expect(page.getByText("Two disks always share exactly one symbol.", { exact: false })).toBeVisible();
-	await expect(page.getByRole("listitem")).toHaveCount(8);
+	await expect(page.getByRole("listitem")).toHaveCount(10);
 });
 
 test("leaderboard shows saved scores from highest to lowest", async ({ page }) => {
