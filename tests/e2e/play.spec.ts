@@ -120,3 +120,18 @@ test("battle: fast matches attack the rival and win the round", async ({ page })
 	await page.getByRole("button", { name: "Rematch" }).click();
 	await expect(page.getByTestId("score")).toHaveText("0");
 });
+
+test("game sounds ignore an iPhone's silent switch, unless sound is off", async ({ page }) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, "audioSession", { value: { type: "auto" } });
+	});
+	const getSessionType = () =>
+		page.evaluate(() => (navigator as Navigator & { audioSession?: { type: string } }).audioSession?.type);
+	await startGame(page, "battle/easy");
+	await page.mouse.click(5, 300);
+	expect(await getSessionType()).toBe("playback");
+
+	await page.getByRole("button", { name: "Mute" }).click();
+	await page.mouse.click(5, 300);
+	expect(await getSessionType()).toBe("auto");
+});

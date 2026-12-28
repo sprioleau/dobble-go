@@ -10,7 +10,7 @@ export default function GameLoader() {
 		void import("@/game/symbols").then(({ loadSymbols }) => loadSymbols());
 
 		// Phones only allow sound once a finger lifts, everything else as soon as it presses
-		const events = ["pointerdown", "pointerup", "keydown"] as const;
+		const events = ["pointerdown", "pointerup", "click", "keydown"] as const;
 		for (const event of events) addEventListener(event, unlockAudio, { capture: true, passive: true });
 		return () => {
 			for (const event of events) removeEventListener(event, unlockAudio, { capture: true });
