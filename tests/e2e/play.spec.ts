@@ -153,3 +153,87 @@ test("game sounds ignore an iPhone's silent switch, unless sound is off", async 
 	await page.mouse.click(5, 300);
 	expect(await getSessionType()).toBe("auto");
 });
+
+type Sounds = { contexts: AudioContext[]; started: number };
+type SoundWindow = typeof window & { sounds: Sounds };
+
+/** Keeps track of what the page plays, and can put its sound in the state an iPhone leaves it in after a call. */
+async function trackSounds(page: Page) {
+	await page.addInitScript(() => {
+		const sounds: Sounds = { contexts: [], started: 0 };
+		(window as unknown as SoundWindow).sounds = sounds;
+		window.AudioContext = class extends AudioContext {
+			readonly clock = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, "currentTime")?.get;
+			frozenAt?: number;
+			constructor(options?: AudioContextOptions) {
+				super(options);
+				sounds.contexts.push(this);
+			}
+			get currentTime() {
+				return this.frozenAt ?? this.clock?.call(this) ?? 0;
+			}
+		};
+		// Buffers have a start of their own, separate from oscillators
+		for (const { prototype } of [AudioScheduledSourceNode, AudioBufferSourceNode]) {
+			const { start } = prototype;
+			prototype.start = function (this: AudioScheduledSourceNode, ...when: number[]) {
+				if (this.context instanceof AudioContext) sounds.started++;
+				start.apply(this, when as [number]);
+			};
+		}
+	});
+	const read = () =>
+		page.evaluate(() => {
+			const { contexts, started } = (window as unknown as SoundWindow).sounds;
+			return { opened: contexts.length, running: contexts.filter(({ state }) => state === "running").length, started };
+		});
+	return {
+		read,
+		freeze: () =>
+			page.evaluate(() => {
+				const context = (window as unknown as SoundWindow).sounds.contexts.at(-1);
+				if (context) Object.assign(context, { frozenAt: context.currentTime });
+			}),
+		setHidden: (isHidden: boolean) =>
+			page.evaluate((value) => {
+				Object.defineProperty(document, "hidden", { value, configurable: true });
+				document.dispatchEvent(new Event("visibilitychange"));
+			}, isHidden),
+	};
+}
+
+const getStarted = async (sounds: Awaited<ReturnType<typeof trackSounds>>) => (await sounds.read()).started;
+
+test("battle music comes back after a phone leaves the sound dead", async ({ page }) => {
+	const sounds = await trackSounds(page);
+	await startGame(page, "battle/easy");
+	await expect(page.getByTestId("count")).toBeHidden({ timeout: 8000 });
+	await expect.poll(() => getStarted(sounds)).toBeGreaterThan(10);
+	expect((await sounds.read()).running).toBe(1);
+
+	await page.mouse.click(5, 300);
+	await sounds.freeze();
+	await page.mouse.click(5, 300);
+	await page.waitForTimeout(1100);
+	const { opened, started } = await sounds.read();
+	await page.mouse.click(5, 300);
+	await expect.poll(async () => (await sounds.read()).opened).toBe(opened + 1);
+	await expect.poll(() => getStarted(sounds)).toBeGreaterThan(started + 10);
+	expect((await sounds.read()).running).toBe(1);
+});
+
+test("menu music stops while nobody can see the page", async ({ page }) => {
+	const sounds = await trackSounds(page);
+	await page.goto("/");
+	await page.mouse.click(5, 5);
+	await expect.poll(() => getStarted(sounds)).toBeGreaterThan(0);
+	expect((await sounds.read()).running).toBe(1);
+
+	await sounds.setHidden(true);
+	await expect.poll(async () => (await sounds.read()).running).toBe(0);
+	const { started } = await sounds.read();
+
+	await sounds.setHidden(false);
+	await expect.poll(() => getStarted(sounds)).toBeGreaterThan(started);
+	await expect.poll(async () => (await sounds.read()).running).toBe(1);
+});
