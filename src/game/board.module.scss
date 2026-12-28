@@ -91,12 +91,12 @@
 		display: none;
 		position: absolute;
 		inset: 0;
-		width: 1.75rem;
-		height: 1.75rem;
+		width: 2.125rem;
+		height: 2.125rem;
 		margin: auto;
 		place-items: center;
 		font:
-			700 1rem var(--font-poppins),
+			700 1.1875rem var(--font-poppins),
 			sans-serif;
 		color: var(--color-white);
 		background-color: var(--color-black);
@@ -108,7 +108,7 @@
 		[data-seating="beside"] & {
 			display: grid;
 			/* At the foot of the symbol, so it doesn't cover what players look for */
-			transform: translateY(42cqh);
+			transform: translateY(30cqh);
 		}
 	}
 }

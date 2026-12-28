@@ -130,11 +130,10 @@ export function createSharedBattle(stages: HTMLElement[], { difficulty, getTurn 
 
 	function score(seat: number, point: Point) {
 		if (match === undefined || dealAt !== undefined) return;
-		const isUnderAttack = getActiveAttacks(getSide(battle, seat), now).length > 0;
 		const { count } = getCombo(battle, seat, now);
 		const result = applyMatch(battle, seat, now, Math.random, SAME_SCREEN_ATTACKS);
 		battle = result.battle;
-		cheer(point, `+${result.points}`, isUnderAttack ? "bonus" : "good", getComboPitch(count + 1), getTurn(seat));
+		cheer(point, `+${result.points}`, "bonus", getComboPitch(count + 1), getTurn(seat));
 		joinSymbols(
 			match,
 			boards.flatMap((board) => board.reveal()),
@@ -166,7 +165,7 @@ export function createSharedBattle(stages: HTMLElement[], { difficulty, getTurn 
 				board.shake(false);
 				playEffect("incorrect", (1 - level) * 3);
 				const { x, y, width, height } = (boards[from] as Board).element.getBoundingClientRect();
-				showPoints(x + width / 2, y + height / 2, `+${level}`, "good", getTurn(from));
+				showPoints(x + width / 2, y + height / 2, `+${level}`, "bonus", getTurn(from));
 			}
 			board.setAttacks(getActiveAttacks(side, now));
 		}

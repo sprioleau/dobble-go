@@ -61,9 +61,19 @@ async function setNotch(page: Page, { notch }: Size) {
 	await devtools.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom, left: side, right: side } });
 }
 
+/** Waits for cards and disks to grow or shrink into place. */
+const settle = (page: Page) =>
+	page.evaluate(async () => {
+		const passing = document
+			.getAnimations()
+			.filter((animation) => animation.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY);
+		await Promise.allSettled(passing.map(({ finished }) => finished));
+	});
+
 /** Every link, button and field is on screen, clear of the notch and home bar, without scrolling. */
 async function expectControlsInTheClear(page: Page, { width, height, notch }: Size) {
 	const { top, bottom, side } = notch ?? { top: 0, bottom: 0, side: 0 };
+	await settle(page);
 	const controls = page.locator("main").locator("a, button:not([data-symbol]), input:not([type=hidden])");
 	for (const control of await controls.filter({ visible: true }).all()) {
 		const box = await getBox(control);
@@ -129,6 +139,7 @@ for (const size of SIZES) {
 			await page.clock.install();
 			await startSharedBattle(page, "extreme", () => expectControlsInTheClear(page, size));
 			await page.clock.runFor(4_000);
+			await settle(page);
 			const disks = await Promise.all((await page.getByTestId("card").all()).map((disk) => getBox(disk.locator(".."))));
 			const [first, second] = disks;
 			if (!first || !second) throw new Error("No disks");

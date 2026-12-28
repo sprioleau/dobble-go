@@ -10,7 +10,6 @@ import useGame from "@/hooks/useGame";
 import { useCharacter, useGuest, useIsSoundOn } from "@/hooks/usePreferences";
 import { useSeating } from "@/hooks/useSeating";
 import AttackBadge from "../AttackBadge";
-import Backdrop from "../Backdrop";
 import BackLink from "../BackLink";
 import BeamBar from "../BeamBar";
 import Button from "../Button";
@@ -60,15 +59,12 @@ function Arena({ state, children }: ArenaProps) {
 			className={styles.frame}
 			data-turn={turn}
 		>
-			<Backdrop
-				start="blue"
-				isMoving={false}
-			/>
 			<div
 				className={styles.arena}
 				data-seating={isFacing ? "facing" : "beside"}
 				data-state={state}
 			>
+				<div className={styles.floor} />
 				{children}
 			</div>
 		</main>
