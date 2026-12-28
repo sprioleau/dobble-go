@@ -19,6 +19,7 @@ Every mode has four difficulty levels: easy, medium, hard and extreme.
 - **Timed**: clear the deck before the clock runs out. Win, and your score can go on the leaderboard.
 - **Unlimited**: matches refill a draining clock while the table gets stranger. Two disks become three, then four, with decoys and random attacks.
 - **Battle**: two to four players, solo or in teams. Three fast matches launch an attack, and longer combos launch stronger ones. Play against the computer, or share a link and meet in the waiting room.
+- **Battle on the same screen**: two players at opposite ends of one phone or tablet, each with a disk facing them. The first to tap the match on their own disk gets the point. At a computer they sit side by side and use the keyboard.
 
 ## 💿 Installation
 
@@ -51,7 +52,7 @@ pnpm dev
 
 ### Online battles
 
-Battles between people run on [Convex](https://convex.dev). Everything else works without it, and the "Battle a friend" button only shows when it's set up. To develop it, keep this running next to `pnpm dev`. The first run signs you in and adds the connection settings to `.env.local`:
+Battles between people run on [Convex](https://convex.dev). Everything else works without it, and the "Online" choice in Battle only shows when it's set up. To develop it, keep this running next to `pnpm dev`. The first run signs you in and adds the connection settings to `.env.local`:
 
 ```bash
 pnpm convex:dev

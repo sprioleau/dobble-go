@@ -1,13 +1,25 @@
+"use client";
+
 import Link from "next/link";
 import styles from "./index.module.scss";
 
-export default function BackLink({ onLeave }: { onLeave?: () => void }) {
+type Props = {
+	onLeave?: () => void;
+	/** Goes back a step on the same page instead of to the main menu. */
+	onBack?: () => void;
+};
+
+export default function BackLink({ onLeave, onBack }: Props) {
 	return (
 		<Link
 			href="/"
-			onClick={onLeave}
+			onClick={(event) => {
+				if (onBack) event.preventDefault();
+				onBack?.();
+				onLeave?.();
+			}}
 			className={styles.back}
-			aria-label="Main menu"
+			aria-label={onBack ? "Back" : "Main menu"}
 		>
 			<svg
 				aria-hidden="true"

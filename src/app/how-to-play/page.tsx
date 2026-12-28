@@ -20,6 +20,10 @@ const MODES = [
 		name: "Battle",
 		text: "Two to four players, solo or in teams. Three fast matches launch an attack, and longer combos launch stronger ones. Matches you make while under attack are worth extra. Teammates share points and combos, and an attack they build together hits every rival. Push your beam all the way across, or lead when the clock runs out. About to lose? Matches in your last stand count double.",
 	},
+	{
+		name: "Battle on the same screen",
+		text: "Put a phone or tablet between two people. You each have a disk facing you. Find the symbol that's on both, and tap it on your own disk before your rival does. A wrong tap costs a point and freezes your disk. Three matches launch an attack, and the further behind you are, the more your next match is worth. At a computer you sit side by side, and every symbol has a key.",
+	},
 ];
 
 export default function HowToPlayPage() {

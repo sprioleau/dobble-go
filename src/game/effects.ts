@@ -127,14 +127,15 @@ function removeWhenDone(element: HTMLElement, keyframes: Keyframe[], options: Ke
 }
 
 export type PointsStyle = "good" | "bonus" | "bad";
-/** "+1" and friends, floating up from the tap. */
-export function showPoints(x: number, y: number, text: string, style: PointsStyle = "good") {
+/** "+1" and friends, floating up from the tap. `turn` is how many degrees the player reading it is turned. */
+export function showPoints(x: number, y: number, text: string, style: PointsStyle = "good", turn = 0) {
 	const label = document.createElement("span");
 	label.className = styles.points ?? "";
 	label.dataset.style = style;
 	label.textContent = text;
 	label.style.left = `${x}px`;
 	label.style.top = `${y}px`;
+	label.style.rotate = `${turn}deg`;
 	getEffectsLayer().append(label);
 	removeWhenDone(
 		label,
@@ -221,4 +222,28 @@ export function celebrate() {
 			},
 		);
 	}
+}
+
+type Flight = { level: number; size: number; from: DOMRect; to: DOMRect; duration: number; elapsed: number };
+/** An attack's badge, spinning through the air from one player's disks to another's. */
+export function flyBadge(svg: string, { level, size, from, to, duration, elapsed }: Flight) {
+	const badge = document.createElement("div");
+	badge.className = styles.shot ?? "";
+	badge.dataset.level = String(level);
+	badge.innerHTML = svg;
+	getEffectsLayer().append(badge);
+	const middle = ({ x, y, width, height }: DOMRect) => ({ x: x + width / 2, y: y + height / 2 });
+	const [start, end] = [middle(from), middle(to)];
+	const frames = Array.from({ length: 13 }, (_, index) => {
+		const progress = index / 12;
+		const arc = Math.sin(progress * Math.PI);
+		const x = start.x + (end.x - start.x) * progress;
+		const y = start.y + (end.y - start.y) * progress - arc * 90 * size;
+		return {
+			transform: `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${progress * 360}deg) scale(${(0.8 + arc * 0.8) * size})`,
+		};
+	});
+	const animation = badge.animate(frames, { duration });
+	animation.currentTime = elapsed;
+	animation.onfinish = () => badge.remove();
 }

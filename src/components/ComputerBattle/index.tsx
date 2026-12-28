@@ -14,10 +14,10 @@ import GameFrame from "../GameFrame";
 import PausedSheet from "../PausedSheet";
 import SheetArea from "../SheetArea";
 
-type Props = { difficulty: Difficulty };
+type Props = { difficulty: Difficulty; onBack: () => void };
 type Choices = { character: Character; format: Format };
 
-export default function ComputerBattle({ difficulty }: Props) {
+export default function ComputerBattle({ difficulty, onBack }: Props) {
 	const [round, setRound] = useState(0);
 	const [choices, setChoices] = useState<Choices>();
 
@@ -26,6 +26,7 @@ export default function ComputerBattle({ difficulty }: Props) {
 			<GameFrame
 				color="blue"
 				isPlaying={false}
+				onBack={onBack}
 			>
 				<SheetArea>
 					<BattleSetup
@@ -49,7 +50,7 @@ export default function ComputerBattle({ difficulty }: Props) {
 	);
 }
 
-type RoundProps = Props & { choices: Choices; onRestart: () => void; onChange: () => void };
+type RoundProps = { difficulty: Difficulty; choices: Choices; onRestart: () => void; onChange: () => void };
 
 function Round({ difficulty, choices: { character, format }, onRestart, onChange }: RoundProps) {
 	const stagesRef = useRef<HTMLElement[]>([]);

@@ -181,23 +181,11 @@
 		font-size: clamp(0.875rem, min(10cqi, 2.6vh), 1.75rem);
 	}
 
-	&[data-is-wide="true"] {
-		grid-column: 1 / -1;
-		background-color: var(--color-blue);
+	@media (orientation: landscape) and (max-height: 500px) {
+		grid-column: span 3;
 
 		> span {
-			font-size: clamp(1.25rem, 3.6vh, 2.25rem);
-		}
-	}
-
-	@media (orientation: landscape) and (max-height: 500px) {
-		&,
-		&[data-is-wide="true"] {
-			grid-column: span 2;
-
-			> span {
-				font-size: min(8.6cqi, 1rem);
-			}
+			font-size: min(8.6cqi, 1rem);
 		}
 	}
 }

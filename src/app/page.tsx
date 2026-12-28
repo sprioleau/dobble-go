@@ -19,14 +19,6 @@ export default function HomePage() {
 			</div>
 			<div className={styles.menu}>
 				<ModeMenu>
-					{process.env.NEXT_PUBLIC_CONVEX_URL && (
-						<MenuRow
-							href="/battle"
-							isWide
-						>
-							<OutlinedText>Battle a friend</OutlinedText>
-						</MenuRow>
-					)}
 					<MenuRow href="/how-to-play">How to Play</MenuRow>
 					<MenuRow href="/leaderboard">Leaderboard</MenuRow>
 				</ModeMenu>

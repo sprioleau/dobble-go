@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import ComputerBattle from "@/components/ComputerBattle";
+import BattleMode from "@/components/BattleMode";
 import TimedGame from "@/components/TimedGame";
 import UnlimitedGame from "@/components/UnlimitedGame";
 import { DIFFICULTIES, isDifficulty, isMode, MODES } from "@/game/settings";
@@ -10,7 +10,7 @@ export const dynamicParams = false;
 export const generateStaticParams = () =>
 	MODES.flatMap((mode) => DIFFICULTIES.map((difficulty) => ({ mode, difficulty })));
 
-const SCREENS = { timed: TimedGame, battle: ComputerBattle, unlimited: UnlimitedGame };
+const SCREENS = { timed: TimedGame, battle: BattleMode, unlimited: UnlimitedGame };
 
 type Props = { params: Promise<{ mode: string; difficulty: string }> };
 

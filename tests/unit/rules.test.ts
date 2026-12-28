@@ -153,4 +153,18 @@ describe("battles with more players", () => {
 		expect(shares.reduce((sum, { share }) => sum + share, 0)).toBeCloseTo(1);
 		expect(Math.max(...shares.map(({ share }) => share))).toBe(shares[3]?.share);
 	});
+
+	it("can give whoever is behind more for a match, and only launch some attacks", () => {
+		const battle = withScores(createBattle(0, COMBO_MS, [0, 1], { goal: 20, catchUp: 3 }), [7, 0]);
+		expect(getGoal(battle)).toBe(20);
+		expect(getMatchValue(battle, 0, 0)).toBe(1);
+		expect(getMatchValue(battle, 1, 0)).toBe(3);
+		expect(getMatchValue(withScores(start(), [7, 0]), 1, 0)).toBe(1);
+
+		const attacked = quickly(3).reduce(
+			(current, time) => applyMatch(current, 1, time, () => 0.99, ["spin"]).battle,
+			battle,
+		);
+		expect(getSide(attacked, 0).attacks.map(({ kind }) => kind)).toEqual(["spin"]);
+	});
 });

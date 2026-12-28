@@ -20,10 +20,20 @@ type Props = {
 	/** Left out when the game can't be paused, or is over. */
 	onTogglePause?: () => void;
 	onLeave?: () => void;
+	/** Where the arrow goes when it isn't the main menu. */
+	onBack?: () => void;
 	children: React.ReactNode;
 };
 
-export default function GameFrame({ color, isPlaying, isPaused = false, onTogglePause, onLeave, children }: Props) {
+export default function GameFrame({
+	color,
+	isPlaying,
+	isPaused = false,
+	onTogglePause,
+	onLeave,
+	onBack,
+	children,
+}: Props) {
 	const isSoundOn = useIsSoundOn();
 	const isRotationOn = useIsRotationOn();
 
@@ -34,7 +44,10 @@ export default function GameFrame({ color, isPlaying, isPaused = false, onToggle
 				isMoving={isPlaying}
 			/>
 			<header className={styles.header}>
-				<BackLink onLeave={onLeave} />
+				<BackLink
+					onLeave={onLeave}
+					onBack={onBack}
+				/>
 				<Logo className={styles.logo} />
 				<div className={styles.tools}>
 					{onTogglePause && (

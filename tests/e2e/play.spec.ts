@@ -130,10 +130,12 @@ test("battle: a stronger attack follows a longer combo, and four can play", asyn
 
 test("battle: the fighter and format are remembered", async ({ page }) => {
 	await page.goto("/play/battle/easy");
+	await page.getByRole("button", { name: "Computer" }).click();
 	await page.getByRole("button", { name: "Fox" }).click();
 	await page.getByRole("button", { name: "Cool" }).click();
 	await page.getByRole("button", { name: "2 v 2" }).click();
 	await page.reload();
+	await page.getByRole("button", { name: "Computer" }).click();
 	for (const name of ["Fox", "Cool", "2 v 2"]) {
 		await expect(page.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
 	}

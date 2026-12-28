@@ -50,16 +50,15 @@ export default function ModeMenu({ children }: { children: React.ReactNode }) {
 	);
 }
 
-type RowProps = { href: string; isWide?: boolean; children: React.ReactNode };
+type RowProps = { href: string; children: React.ReactNode };
 
-/** A plain button under the tiles. `isWide` gives it a row of its own where there's height for it. */
-export function MenuRow({ href, isWide = false, children }: RowProps) {
+/** A plain button under the tiles. */
+export function MenuRow({ href, children }: RowProps) {
 	return (
 		<Link
 			href={href}
 			prefetch={href === "/leaderboard" ? false : undefined}
 			className={styles.row}
-			data-is-wide={isWide}
 		>
 			<span>{children}</span>
 		</Link>

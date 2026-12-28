@@ -19,8 +19,12 @@ import { createSymbolImage } from "./symbols";
 
 const TURN_SPEED = 9; // degrees per second
 const WRONG_PAUSE_SECONDS = 0.6;
+/** On a shared screen, tapping at random must never beat looking. */
+const SHARED_WRONG_PAUSE_SECONDS = 1.4;
 const MINI_GAP = 12;
 const BOARD_EDGE = 16;
+/** Just enough for the outline, because two disks share the height of one screen. */
+const SHARED_EDGE = 8;
 
 /** How each attack gets worse, from level 1 to level 3. */
 const SPIN = [
@@ -58,6 +62,13 @@ export type BoardOptions = {
 	isMini?: boolean;
 	/** Start empty and wait for `show`, for a rival who deals their own disks. */
 	isRemote?: boolean;
+	/** One of two boards on a shared screen. It holds one disk, and the match is on the other board too. */
+	shared?: {
+		/** How many degrees the board itself is turned on the screen. */
+		getTurn: () => number;
+		/** A key for each symbol, for two people at one keyboard. */
+		keys: string;
+	};
 	onMatch?: (point: Point, symbol: number) => void;
 	onMiss?: (point: Point) => void;
 	/** The disks changed for any reason other than a match. */
@@ -95,11 +106,16 @@ export class Board {
 	private shuffleIn = 0;
 	private swapIn = 0;
 	private spunFor = 0;
+	/** Where this player last pointed, when somebody else is pointing at another board. */
+	private ownFinger: Point | undefined;
+	/** The point is won and new disks are on their way. Late taps don't count as wrong. */
+	private isWaiting = false;
 
 	constructor(parent: HTMLElement, options: BoardOptions) {
 		this.options = options;
 		this.element.className = styles.board ?? "";
 		this.element.dataset.mini = String(options.isMini ?? false);
+		this.element.dataset.isShared = String(Boolean(options.shared));
 		this.table.className = styles.table ?? "";
 		this.element.append(this.table);
 		parent.append(this.element);
@@ -111,7 +127,7 @@ export class Board {
 			this.fit();
 		});
 		this.resizer.observe(this.space);
-		if (!options.isRemote) this.deal();
+		if (!options.isRemote && !options.shared) this.deal();
 		if (options.isMini) return;
 		this.element.addEventListener("pointermove", this.trackFinger);
 		this.element.addEventListener("pointerdown", this.handlePointerDown);
@@ -171,8 +187,10 @@ export class Board {
 	}
 
 	/** Shows disks dealt somewhere else, for the rival in an online battle. */
-	show(disks: DiskData[]) {
-		this.match = findMatch(disks) ?? -1;
+	show(disks: DiskData[], match = findMatch(disks) ?? -1) {
+		this.match = match;
+		this.isWaiting = false;
+		this.element.dataset.found = "false";
 		const changed = disks.map((disk) => disk.symbols.join());
 		if (disks.length !== this.disks.length) {
 			this.replaceAll(disks);
@@ -185,6 +203,18 @@ export class Board {
 			disk.element.replaceWith(next.element);
 			return next;
 		});
+		if (this.options.shared) this.keepClearOfFinger();
+	}
+
+	/** Points out the match on this board, and ignores taps until the next disk. */
+	reveal() {
+		this.isWaiting = true;
+		this.lockedFor = 0;
+		this.showLock();
+		this.element.dataset.found = "true";
+		const elements = this.disks.flatMap((disk) => this.getSymbolElement(disk, this.match) ?? []);
+		for (const element of elements) element.dataset.isMatch = "true";
+		return elements.map((element) => element.getBoundingClientRect());
 	}
 
 	private replaceAll(disks: DiskData[]) {
@@ -234,6 +264,13 @@ export class Board {
 				element.style.setProperty("--delay", `${-between(0, 2.4).toFixed(2)}s`);
 				placeSymbol(element, disk.slots[index] as Slot);
 				element.append(createSymbolImage(symbol));
+				const key = this.options.shared?.keys[index];
+				if (key) {
+					const label = document.createElement("kbd");
+					label.textContent = key;
+					label.style.setProperty("--tilt", `${-(disk.slots[index] as Slot).rotation}deg`);
+					element.append(label);
+				}
 				return element;
 			}),
 		);
@@ -245,13 +282,21 @@ export class Board {
 
 	/** Turns new disks so the symbol to find is never where the player just tapped. */
 	private keepClearOfFinger() {
-		if (!finger || this.options.isMini) return;
+		const { shared, isMini } = this.options;
+		const point = shared ? this.ownFinger : finger;
+		if (!point || isMini) return;
+		const turn = (-(shared?.getTurn() ?? 0) * Math.PI) / 180;
 		for (const disk of this.disks) {
 			const index = disk.symbols.indexOf(this.match);
 			if (index < 0) continue;
 			const { x, y, width, height } = disk.element.getBoundingClientRect();
 			const radius = (this.diskSize || width) / 2;
-			const local = { x: (finger.x - x - width / 2) / radius, y: (finger.y - y - height / 2) / radius };
+			const right = (point.x - x - width / 2) / radius;
+			const down = (point.y - y - height / 2) / radius;
+			const local = {
+				x: right * Math.cos(turn) - down * Math.sin(turn),
+				y: right * Math.sin(turn) + down * Math.cos(turn),
+			};
 			if (Math.hypot(local.x, local.y) > 1.2) continue;
 
 			let angle = turnAwayFrom(disk.slots[index] as Slot, local);
@@ -269,6 +314,7 @@ export class Board {
 
 	private trackFinger = ({ clientX: x, clientY: y }: PointerEvent) => {
 		finger = { x, y };
+		this.ownFinger = finger;
 	};
 	private handlePointerDown = (event: PointerEvent) => {
 		this.trackFinger(event);
@@ -282,12 +328,13 @@ export class Board {
 	};
 
 	private choose(target: EventTarget | null, point: Point) {
-		if (this.isStopped || this.isLocked || !(target instanceof Element)) return;
+		if (this.isStopped || this.isLocked || this.isWaiting || !(target instanceof Element)) return;
 		const button = target.closest<HTMLElement>("[data-symbol]");
 		const disk = this.disks.find(({ element }) => element.contains(target));
 		if (!button || !disk) return;
 		if (Number(button.dataset.symbol) === this.match) {
-			this.takeMatch(disk, point);
+			if (this.options.shared) this.options.onMatch?.(point, this.match);
+			else this.takeMatch(disk, point);
 			return;
 		}
 		this.shake();
@@ -310,9 +357,25 @@ export class Board {
 		if (disk) this.takeMatch(disk, { x: 0, y: 0 });
 	}
 
+	/** Taps the symbol that a key stands for. */
+	pressKey(index: number) {
+		const [disk] = this.disks;
+		const symbol = disk?.symbols[index];
+		const element = disk && symbol !== undefined && this.getSymbolElement(disk, symbol);
+		if (!element) return;
+		const { x, y, width, height } = element.getBoundingClientRect();
+		this.choose(element, { x: x + width / 2, y: y + height / 2 });
+	}
+
+	private showLock() {
+		const isFrozen = Boolean(this.options.shared) && this.isLocked;
+		if (this.element.dataset.frozen !== String(isFrozen)) this.element.dataset.frozen = String(isFrozen);
+	}
+
 	/** A wrong pick: the board shakes and ignores taps for a moment. */
 	shake(isPenalty = true) {
-		if (isPenalty) this.lockedFor = WRONG_PAUSE_SECONDS;
+		if (isPenalty) this.lockedFor = this.options.shared ? SHARED_WRONG_PAUSE_SECONDS : WRONG_PAUSE_SECONDS;
+		this.showLock();
 		this.element.animate(
 			[0, -10, 9, -6, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })),
 			400,
@@ -406,6 +469,7 @@ export class Board {
 	private turnTo(disk: Disk, angle: number) {
 		disk.angle = angle % 360;
 		disk.face.style.transform = `rotate(${disk.angle.toFixed(2)}deg)`;
+		if (this.options.shared) disk.face.style.setProperty("--upright", `${-disk.angle.toFixed(2)}deg`);
 	}
 
 	private getTurnSpeed(disk: Disk, seconds: number) {
@@ -427,6 +491,7 @@ export class Board {
 
 	tick(seconds: number) {
 		this.lockedFor = Math.max(0, this.lockedFor - seconds);
+		this.showLock();
 		if (this.isStopped) return;
 		if (this.attacks.has("spin")) this.spunFor += seconds;
 		if (this.attacks.has("shuffle")) {
@@ -460,7 +525,7 @@ export class Board {
 		if (!width || !height || !this.disks.length) return;
 		const { isMini = false } = this.options;
 		const gap = isMini ? MINI_GAP : Math.min(40, Math.max(26, Math.min(width, height) * 0.06));
-		const edge = isMini ? gap : BOARD_EDGE;
+		const edge = isMini ? gap : this.options.shared ? SHARED_EDGE : BOARD_EDGE;
 		const { columns, size } = arrange({ width, height, count: this.disks.length, gap, edge, isMini });
 		this.diskSize = size;
 		this.table.style.setProperty("--disk-size", `${size}px`);
