@@ -6,12 +6,12 @@ const LONGEST_FRAME_SECONDS = 0.05;
 
 /** Beams from every side, meeting where the score puts them. */
 export default function BeamBar({ shares, isMoving }: { shares: BeamShare[]; isMoving: boolean }) {
-	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const svgRef = useRef<SVGSVGElement>(null);
 	const beamRef = useRef<Beam>(undefined);
 
 	useEffect(() => {
-		if (!canvasRef.current) return;
-		beamRef.current = new Beam(canvasRef.current);
+		if (!svgRef.current) return;
+		beamRef.current = new Beam(svgRef.current);
 		return () => beamRef.current?.destroy();
 	}, []);
 
@@ -33,7 +33,7 @@ export default function BeamBar({ shares, isMoving }: { shares: BeamShare[]; isM
 			className={styles.bar}
 			aria-hidden="true"
 		>
-			<canvas ref={canvasRef} />
+			<svg ref={svgRef} />
 		</div>
 	);
 }
