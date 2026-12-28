@@ -45,8 +45,18 @@ export function loadEffects() {
 	return loading;
 }
 
-/** Browsers only allow sound after a tap or key press. Called on the first one, as early as possible. */
+/**
+ * iPhones treat Web Audio like a ringtone and mute it with the silent switch, while the menu music plays on.
+ * As "playback", games are heard whenever the volume is up. Turning sound off gives the phone back to other apps.
+ */
+function claimSpeaker() {
+	const { audioSession } = navigator as Navigator & { audioSession?: { type: string } };
+	if (audioSession) audioSession.type = preferences.isSoundOn() ? "playback" : "auto";
+}
+
+/** Browsers only allow sound after a tap or key press. Called on each one, because phones can suspend sound again. */
 export function unlockAudio() {
+	claimSpeaker();
 	context ??= new AudioContext({ latencyHint: "interactive" });
 	if (context.state !== "running") void context.resume();
 	return context;
