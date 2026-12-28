@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 const fullName = "San'Quan Prioleau";
 const title = "Dobble Go - Find Your Match";
 const description = "A shape recognition game for the web, based on the popular game Dobble.";
-const baseUrl = "https://dobblego.spriolau.dev";
+export const baseUrl = "https://dobblego.sprioleau.dev";
 const keywords = [
 	fullName,
 	"dobble",

@@ -59,3 +59,21 @@ test("a new disk is on screen, fully drawn, right after the tap", async ({ page 
 	});
 	expect(wasReady).toEqual(Array(10).fill(true));
 });
+
+test("search engines find every page in the sitemap", async ({ page, request }) => {
+	const site = "https://dobblego.sprioleau.dev";
+	expect(await (await request.get("/robots.txt")).text()).toContain(`Sitemap: ${site}/sitemap.xml`);
+
+	const sitemap = await (await request.get("/sitemap.xml")).text();
+	const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
+	expect(urls).toContain(`${site}/`);
+	for (const url of urls) {
+		expect(url.startsWith(`${site}/`)).toBe(true);
+		// Battles need a server, which tests run without
+		if (url.endsWith("/battle")) continue;
+		expect((await request.get(new URL(url).pathname)).status()).toBe(200);
+	}
+
+	await page.goto("/");
+	await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", `${site}/images/social-card.png`);
+});
