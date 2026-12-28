@@ -22,6 +22,8 @@ const SOLO_GOAL = 15;
 const TEAM_GOAL = 22;
 /** The part of a winning lead that puts the others in their last stand. */
 const LAST_STAND_AT = 2 / 3;
+/** The most that being behind adds to a match, so one tap never turns a whole battle around. */
+const MAX_CATCH_UP = 3;
 const MATCHES_PER_ATTACK = 3;
 const ATTACK_MS = 8_000;
 const MORE_MS_PER_LEVEL = 2_000;
@@ -168,8 +170,8 @@ export function getMatchValue(battle: Battle, player: number, now: number) {
 	const handicap = Math.round(getBiggestTeam(battle) / getTeamSize(battle, side.team));
 	const isDouble = now >= battle.endsAt - DOUBLE_POINTS_MS || isLastStand(battle, player);
 	const behind = (getStandings(battle)[0]?.score ?? 0) - getTeamScore(battle, side.team);
-	const catchUp = battle.catchUp ? Math.floor(behind / battle.catchUp) : 0;
-	return (1 + bonus + catchUp) * (isDouble ? 2 : 1) * handicap;
+	const catchUp = battle.catchUp ? Math.min(MAX_CATCH_UP, Math.floor(behind / battle.catchUp)) : 0;
+	return (1 + bonus) * (isDouble ? 2 : 1) * handicap + catchUp;
 }
 
 function copy(battle: Battle): Battle {
