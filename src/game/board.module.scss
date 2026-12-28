@@ -48,6 +48,71 @@
 	}
 }
 
+/* Two people sharing a screen */
+.board[data-is-shared="true"] {
+	.disk {
+		box-shadow:
+			0 0 0 var(--outline) var(--color-black),
+			4px 5px 0 var(--outline) rgb(8, 23, 50, 0.3);
+	}
+
+	/* The point is won: show what the match was until the next disks */
+	&[data-found="true"] .symbol {
+		transition:
+			scale 0.2s,
+			opacity 0.2s;
+
+		&[data-is-match="true"] {
+			scale: 1.25;
+			z-index: 1;
+		}
+
+		&:not([data-is-match="true"]) {
+			opacity: 0.18;
+		}
+	}
+
+	/* A wrong tap: iced over until the player can tap again */
+	&[data-frozen="true"] {
+		.disk {
+			background-color: #cfe6ff;
+		}
+
+		.symbol {
+			opacity: 0.35;
+		}
+	}
+
+	[data-seating="beside"] & .symbol {
+		container-type: size;
+	}
+
+	kbd {
+		display: none;
+		position: absolute;
+		inset: 0;
+		width: 2.125rem;
+		height: 2.125rem;
+		margin: auto;
+		place-items: center;
+		font:
+			700 1.1875rem var(--font-poppins),
+			sans-serif;
+		color: var(--color-white);
+		background-color: var(--color-black);
+		border: 2px solid var(--color-white);
+		border-radius: 0.5rem;
+		rotate: calc(var(--upright, 0deg) + var(--tilt, 0deg));
+		pointer-events: none;
+
+		[data-seating="beside"] & {
+			display: grid;
+			/* At the foot of the symbol, so it doesn't cover what players look for */
+			transform: translateY(30cqh);
+		}
+	}
+}
+
 @keyframes deal {
 	from {
 		scale: 0.82;

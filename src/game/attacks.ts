@@ -1,6 +1,12 @@
 export const ATTACK_KINDS = ["spin", "jitter", "wiggle", "blink", "decoy", "shuffle", "swap", "spotlight"] as const;
 export type AttackKind = (typeof ATTACK_KINDS)[number];
 
+/**
+ * The attacks for two people sharing a screen. Both of them read both disks, so hiding symbols or adding decoys
+ * would hurt the attacker just as much. These move the symbols instead, and only the player tapping them minds.
+ */
+export const SAME_SCREEN_ATTACKS = ["spin", "jitter", "wiggle", "swap"] as const satisfies AttackKind[];
+
 type Attack = {
 	name: string;
 	description: string;

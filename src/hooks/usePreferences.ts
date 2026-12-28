@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from "react";
-import { DEFAULT_CHARACTER, DEFAULT_DIFFICULTY, preferences, subscribeToPreferences } from "@/game/preferences";
+import {
+	DEFAULT_CHARACTER,
+	DEFAULT_DIFFICULTY,
+	DEFAULT_GUEST,
+	preferences,
+	subscribeToPreferences,
+} from "@/game/preferences";
 import type { Difficulty, Format } from "@/game/settings";
 
 export const useDifficulty = () =>
@@ -24,5 +30,6 @@ export const useBest = (difficulty: Difficulty) =>
 	);
 export const useCharacter = () =>
 	useSyncExternalStore(subscribeToPreferences, preferences.getCharacter, () => DEFAULT_CHARACTER);
+export const useGuest = () => useSyncExternalStore(subscribeToPreferences, preferences.getGuest, () => DEFAULT_GUEST);
 export const useFormat = (): Format =>
 	useSyncExternalStore(subscribeToPreferences, preferences.getFormat, () => "duel" as const);

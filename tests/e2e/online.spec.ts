@@ -17,8 +17,9 @@ const getSymbols = (page: Page, selector: string) =>
 
 test("two people can battle, see each other's disks and have a rematch", async ({ browser }) => {
 	const [ada, femi] = await Promise.all([browser.newPage(), browser.newPage()]);
-	await ada.goto("/");
-	const invite = ada.getByRole("link", { name: "Battle a friend" });
+	await ada.goto("/play/battle/easy");
+	await expect(ada.getByRole("button", { name: "Computer" })).toBeVisible();
+	const invite = ada.getByRole("link", { name: "Online" });
 	test.skip((await invite.count()) === 0, "Needs a Convex deployment: set NEXT_PUBLIC_CONVEX_URL");
 
 	await invite.click();

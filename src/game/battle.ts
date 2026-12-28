@@ -3,8 +3,7 @@ import { getComboPitch, playEffect, playIncoming, playRivalCombo } from "./audio
 import type { BeamShare } from "./beam";
 import { Board } from "./board";
 import type { DiskData, Point } from "./deal";
-import { celebrate, getEffectsLayer, showPoints } from "./effects";
-import styles from "./effects.module.scss";
+import { celebrate, flyBadge, getEffectsLayer, showPoints } from "./effects";
 import { boo, cheer } from "./feedback";
 import type { Game, GameView } from "./game";
 import { between } from "./random";
@@ -90,7 +89,7 @@ export const createInitialBattleView = (teams: readonly number[], me = 0): Battl
 	};
 };
 
-const toShown = ({ kind, level, from, landsAt, endsAt }: IncomingAttack): ShownAttack => ({
+export const toShown = ({ kind, level, from, landsAt, endsAt }: IncomingAttack): ShownAttack => ({
 	kind,
 	level,
 	from,
@@ -146,29 +145,16 @@ function createTable(options: TableOptions) {
 	const mine = getBoard(me);
 
 	function fly(target: number, { kind, level, from: sender, landsAt }: IncomingAttack, now: number) {
-		const from = getBoard(sender).element.getBoundingClientRect();
-		const to = getBoard(target).element.getBoundingClientRect();
-		const badge = document.createElement("div");
-		badge.className = styles.shot ?? "";
-		badge.dataset.level = String(level);
-		badge.innerHTML = getBadgeSvg(kind, level);
-		getEffectsLayer().append(badge);
-		const middle = ({ x, y, width, height }: DOMRect) => ({ x: x + width / 2, y: y + height / 2 });
-		const [start, end] = [middle(from), middle(to)];
 		// Attacks between two other players stay small, so they never cover the player's own disks
 		const size = sender === me || target === me ? 1 : 0.5;
-		const frames = Array.from({ length: 13 }, (_, index) => {
-			const progress = index / 12;
-			const arc = Math.sin(progress * Math.PI);
-			const x = start.x + (end.x - start.x) * progress;
-			const y = start.y + (end.y - start.y) * progress - arc * 90 * size;
-			return {
-				transform: `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${progress * 360}deg) scale(${(0.8 + arc * 0.8) * size})`,
-			};
+		flyBadge(getBadgeSvg(kind, level), {
+			level,
+			size,
+			from: getBoard(sender).element.getBoundingClientRect(),
+			to: getBoard(target).element.getBoundingClientRect(),
+			duration: FLIGHT_MS,
+			elapsed: Math.max(0, FLIGHT_MS - (landsAt - now)),
 		});
-		const animation = badge.animate(frames, { duration: FLIGHT_MS });
-		animation.currentTime = Math.max(0, FLIGHT_MS - (landsAt - now));
-		animation.onfinish = () => badge.remove();
 		if (target === me) playIncoming(level);
 		else if (getSide(options.battle, sender).team === myTeam) playEffect("levelUp", (level - 1) * 3);
 	}

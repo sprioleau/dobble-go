@@ -33,7 +33,10 @@ export async function startGame(page: Page, path = "timed/easy", format: Format 
 		localStorage.setItem("dobble-go:format", value);
 	}, format);
 	await page.goto(`/play/${path}`);
-	if (path.startsWith("battle")) await page.getByRole("button", { name: "Battle!" }).click();
+	if (path.startsWith("battle")) {
+		await page.getByRole("button", { name: "Computer" }).click();
+		await page.getByRole("button", { name: "Battle!" }).click();
+	}
 	await expect(page.getByTestId("card").first()).toBeVisible();
 }
 
@@ -49,3 +52,33 @@ export async function winTimedGame(page: Page) {
 	}
 	await expect(page.getByRole("heading", { name: "You win!" })).toBeVisible();
 }
+
+/** Opens a battle for two people at this screen. `onStep` runs on each screen on the way. */
+export async function startSharedBattle(page: Page, difficulty = "easy", onStep = async () => {}) {
+	await page.goto(`/play/battle/${difficulty}`);
+	await page.getByRole("button", { name: "Same screen" }).click();
+	const ready = page.getByRole("button", { name: "Ready" });
+	await expect(ready).toHaveCount(2);
+	await onStep();
+	await ready.first().click();
+	await ready.click();
+	await expect(page.getByTitle("Pause")).toBeVisible();
+}
+
+/** Player `seat` taps the symbol that is on both disks, or one that isn't. Attacks keep symbols moving, so this doesn't aim. */
+export const tapMatch = (page: Page, seat: number, isWrong = false) =>
+	page.evaluate(
+		([player, isMiss]) => {
+			const getSymbols = (owner: number) =>
+				[...document.querySelectorAll<HTMLElement>(`[data-seat="${owner}"] button[data-symbol]`)].filter(
+					({ dataset }) => dataset.symbol,
+				);
+			const rival = getSymbols(player === 0 ? 1 : 0).map(({ dataset }) => dataset.symbol);
+			const target = getSymbols(player as number).find(({ dataset }) => rival.includes(dataset.symbol) !== isMiss);
+			const { x, y, width, height } = (target as HTMLElement).getBoundingClientRect();
+			target?.dispatchEvent(
+				new PointerEvent("pointerdown", { bubbles: true, clientX: x + width / 2, clientY: y + height / 2 }),
+			);
+		},
+		[seat, isWrong] as const,
+	);

@@ -41,7 +41,27 @@ export function subscribeToPreferences(listener: () => void) {
 export const DEFAULT_DIFFICULTY: Difficulty = "easy";
 
 export const DEFAULT_CHARACTER: Character = { animal: "panda", look: "classic" };
-let character = { saved: "", value: DEFAULT_CHARACTER };
+/** Whoever sits across from the player on a shared screen. */
+export const DEFAULT_GUEST: Character = { animal: "fox", look: "classic" };
+
+/** Reads a saved character. Gives back the same object until the choice changes, so React can compare it. */
+function createCharacterReader(key: string, fallback: Character) {
+	let known = { saved: "", value: fallback };
+	return () => {
+		const saved = read(key) ?? "";
+		if (saved !== known.saved) {
+			const [animal, look] = saved.split("-");
+			known = {
+				saved,
+				value: {
+					animal: isAnimal(animal) ? animal : fallback.animal,
+					look: isLook(look) ? look : fallback.look,
+				},
+			};
+		}
+		return known.value;
+	};
+}
 
 export const preferences = {
 	getDifficulty(): Difficulty {
@@ -55,19 +75,10 @@ export const preferences = {
 	setRotationOn: (value: boolean) => write("rotation", value ? "on" : "off"),
 	getName: () => read("name") ?? "",
 	setName: (value: string) => write("name", value),
-	/** The same object until the choice changes, so React can compare it. */
-	getCharacter(): Character {
-		const saved = read("character") ?? "";
-		if (saved !== character.saved) {
-			const [animal, look] = saved.split("-");
-			character = {
-				saved,
-				value: { animal: isAnimal(animal) ? animal : "panda", look: isLook(look) ? look : "classic" },
-			};
-		}
-		return character.value;
-	},
+	getCharacter: createCharacterReader("character", DEFAULT_CHARACTER),
 	setCharacter: ({ animal, look }: Character) => write("character", `${animal}-${look}`),
+	getGuest: createCharacterReader("guest", DEFAULT_GUEST),
+	setGuest: ({ animal, look }: Character) => write("guest", `${animal}-${look}`),
 	getFormat(): Format {
 		const value = read("format");
 		return isFormat(value) ? value : "duel";

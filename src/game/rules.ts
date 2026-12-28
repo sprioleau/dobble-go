@@ -22,6 +22,8 @@ const SOLO_GOAL = 15;
 const TEAM_GOAL = 22;
 /** The part of a winning lead that puts the others in their last stand. */
 const LAST_STAND_AT = 2 / 3;
+/** The most that being behind adds to a match, so one tap never turns a whole battle around. */
+const MAX_CATCH_UP = 3;
 const MATCHES_PER_ATTACK = 3;
 const ATTACK_MS = 8_000;
 const MORE_MS_PER_LEVEL = 2_000;
@@ -59,6 +61,10 @@ export type Battle = {
 	endsAt: number;
 	/** How long a combo lasts without another match. */
 	comboMs: number;
+	/** The lead that wins at once, if it isn't the usual one. */
+	goal?: number;
+	/** If set, a match is worth one more for every so many points its player is behind. */
+	catchUp?: number;
 	/** The winning team. */
 	winner: number | null;
 };
@@ -77,8 +83,14 @@ const createSide = (team: number): Side => ({
 });
 
 /** `teams` has one entry for each player: the team they are on. */
-export function createBattle(startsAt: number, comboMs: number, teams: number[]): Battle {
+export function createBattle(
+	startsAt: number,
+	comboMs: number,
+	teams: number[],
+	options: Pick<Battle, "goal" | "catchUp"> = {},
+): Battle {
 	return {
+		...options,
 		sides: teams.map(createSide),
 		combos: [...new Set(teams)].map((team) => ({ team, count: 0, lastAt: 0, players: [] })),
 		startsAt,
@@ -105,7 +117,7 @@ const getStandings = (battle: Battle) =>
 const getBiggestTeam = (battle: Battle) => Math.max(...getTeams(battle).map((team) => getTeamSize(battle, team)));
 export const isTeamBattle = (battle: Battle) => getBiggestTeam(battle) > 1;
 /** How far ahead of everyone else a team must be to win before the time is up. */
-export const getGoal = (battle: Battle) => (isTeamBattle(battle) ? TEAM_GOAL : SOLO_GOAL);
+export const getGoal = (battle: Battle) => battle.goal ?? (isTeamBattle(battle) ? TEAM_GOAL : SOLO_GOAL);
 
 /** How much of the bar each team holds. A full bar is a win. */
 export function getShares(battle: Battle) {
@@ -157,7 +169,9 @@ export function getMatchValue(battle: Battle, player: number, now: number) {
 	const bonus = getActiveAttacks(side, now).length === 0 ? 0 : side.grit < 2 ? 1 : 2;
 	const handicap = Math.round(getBiggestTeam(battle) / getTeamSize(battle, side.team));
 	const isDouble = now >= battle.endsAt - DOUBLE_POINTS_MS || isLastStand(battle, player);
-	return (1 + bonus) * (isDouble ? 2 : 1) * handicap;
+	const behind = (getStandings(battle)[0]?.score ?? 0) - getTeamScore(battle, side.team);
+	const catchUp = battle.catchUp ? Math.min(MAX_CATCH_UP, Math.floor(behind / battle.catchUp)) : 0;
+	return (1 + bonus) * (isDouble ? 2 : 1) * handicap + catchUp;
 }
 
 function copy(battle: Battle): Battle {
@@ -190,7 +204,13 @@ export function settle(previous: Battle, now: number): Battle {
 }
 
 /** The player found the matching symbol. Enough of them in one combo launch an attack, and longer combos launch bigger ones. */
-export function applyMatch(previous: Battle, player: number, now: number, random: Random = Math.random) {
+export function applyMatch(
+	previous: Battle,
+	player: number,
+	now: number,
+	random: Random = Math.random,
+	kinds: readonly AttackKind[] = ATTACK_KINDS,
+) {
 	const battle = settle(previous, now);
 	const side = getSide(battle, player);
 	if (battle.winner !== null || side.isOut) return { battle, points: 0 };
@@ -222,6 +242,7 @@ export function applyMatch(previous: Battle, player: number, now: number, random
 			hitsEveryone: combo.players.length > 1,
 			now,
 			random,
+			kinds,
 		});
 		combo.players = [];
 	}
@@ -265,9 +286,17 @@ function pickTarget(battle: Battle, rivals: Side[], random: Random) {
 	});
 }
 
-type Launch = { from: number; level: number; hitsEveryone: boolean; now: number; random: Random };
+type Launch = {
+	from: number;
+	level: number;
+	hitsEveryone: boolean;
+	now: number;
+	random: Random;
+	/** The attacks to pick from. */
+	kinds: readonly AttackKind[];
+};
 
-function launchAttack(battle: Battle, { from, level, hitsEveryone, now, random }: Launch) {
+function launchAttack(battle: Battle, { from, level, hitsEveryone, now, random, kinds }: Launch) {
 	const side = getSide(battle, from);
 	const rivals = battle.sides.filter(({ team, isOut }) => team !== side.team && !isOut);
 	const target = pickTarget(battle, rivals, random) ?? rivals[0];
@@ -280,8 +309,8 @@ function launchAttack(battle: Battle, { from, level, hitsEveryone, now, random }
 		for (const attack of rival.attacks) {
 			levels.set(attack.kind, Math.max(attack.level, levels.get(attack.kind) ?? 0));
 		}
-		const isFull = levels.size >= MAX_ATTACKS_AT_ONCE;
-		const kind = pick(isFull ? [...levels.keys()] : ATTACK_KINDS.filter((candidate) => !levels.has(candidate)), random);
+		const isFull = levels.size >= Math.min(MAX_ATTACKS_AT_ONCE, kinds.length);
+		const kind = pick(isFull ? [...levels.keys()] : kinds.filter((candidate) => !levels.has(candidate)), random);
 		const nextLevel = Math.min(MAX_LEVEL, (levels.get(kind) ?? 0) + level);
 		rival.attacks.push({
 			kind,

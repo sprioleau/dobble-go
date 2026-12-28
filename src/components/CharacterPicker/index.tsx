@@ -3,17 +3,25 @@ import { ANIMAL_NAMES, ANIMALS, type Character, LOOK_NAMES, LOOKS } from "@/game
 import Face from "../Face";
 import styles from "./index.module.scss";
 
-type Props = { character: Character; onChange: (character: Character) => void };
+type Props = {
+	character: Character;
+	onChange: (character: Character) => void;
+	/** Puts all the animals in one row, for half a screen. */
+	isCompact?: boolean;
+};
 
 /** Pick an animal, then one of its looks. */
-export default function CharacterPicker({ character, onChange }: Props) {
+export default function CharacterPicker({ character, onChange, isCompact = false }: Props) {
 	function choose(next: Partial<Character>) {
 		playEffect("navigate");
 		onChange({ ...character, ...next });
 	}
 
 	return (
-		<div className={styles.picker}>
+		<div
+			className={styles.picker}
+			data-is-compact={isCompact}
+		>
 			<fieldset className={styles.animals}>
 				<legend className="sr-only">Character</legend>
 				{ANIMALS.map((animal) => (
