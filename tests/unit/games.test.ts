@@ -199,6 +199,30 @@ describe("online battles", () => {
 		await expect(server.mutation(api.games.deal, { ...player.seat, disks })).rejects.toThrow("aren't valid");
 	});
 
+	it("accepts bigger and smaller disks only while a power-up changes them", async () => {
+		const server = convexTest(schema, modules);
+		const code = await startBattle(server);
+		const [ada, femi] = [await createPlayer(server, code, 0), await createPlayer(server, code, 1)];
+		const deal = ({ seat }: typeof ada, symbolsPerDisk: number) =>
+			server.mutation(api.games.deal, { ...seat, disks: dealTable({ symbolsPerDisk }).disks });
+		vi.advanceTimersByTime(4_000);
+		await expect(deal(femi, 6)).rejects.toThrow("aren't valid");
+
+		for (let match = 0; match < 3; match++) {
+			// The last attack on the list is Pile on
+			if (match === 2) vi.spyOn(Math, "random").mockReturnValue(0.99);
+			await ada.match();
+			vi.advanceTimersByTime(500);
+		}
+		vi.restoreAllMocks();
+		expect((await getBattle(server, code)).sides[1]?.attacks[0]?.kind).toBe("crowd");
+		vi.advanceTimersByTime(1_500);
+		await deal(femi, 6);
+		await deal(ada, 4);
+		await expect(deal(femi, 7)).rejects.toThrow("aren't valid");
+		await expect(deal(ada, 3)).rejects.toThrow("aren't valid");
+	});
+
 	it("plays on when one of three leaves, and ends when one is left", async () => {
 		const server = convexTest(schema, modules);
 		const code = await startBattle(server, 3);
