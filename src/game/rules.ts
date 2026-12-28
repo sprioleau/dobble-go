@@ -27,6 +27,13 @@ const MAX_CATCH_UP = 3;
 const MATCHES_PER_ATTACK = 3;
 const ATTACK_MS = 8_000;
 const MORE_MS_PER_LEVEL = 2_000;
+/** Matches while under attack that earn a clear-out, how long it lasts, and the part of the wrong symbols it takes. */
+const MATCHES_PER_CLEAR = 2;
+const CLEAR_MS = 8_000;
+const CLEAR_PART = 0.2;
+/** Fewer symbols than this is no search, and more don't fit. */
+export const MIN_DISK_SIZE = 3;
+export const MAX_DISK_SIZE = 10;
 /** How many points of lead double a player's chance of being the target. */
 const LEAD_THAT_DRAWS_FIRE = 4;
 
@@ -51,6 +58,8 @@ export type Side = {
 	/** Left the battle. Their points stay with their team. */
 	isOut: boolean;
 	attacks: IncomingAttack[];
+	/** While this lasts, some of the wrong symbols are gone from the player's disks. */
+	clearUntil?: number;
 };
 /** A team's run of quick matches. It ends when nobody matches in time, or with a wrong tap. */
 export type Combo = { team: number; count: number; lastAt: number; players: number[] };
@@ -146,6 +155,20 @@ export function getActiveAttacks(side: Side, now: number) {
 	return [...active.values()];
 }
 
+export const isCleared = (side: Side, now: number) => now < (side.clearUntil ?? 0);
+
+/** How many symbols a player's disks have now, in a battle that is played with `symbols` on each. */
+export function getDiskSize(battle: Battle, player: number, now: number, symbols: number) {
+	const getCrowd = (side: Side, isMine: (attack: IncomingAttack) => boolean) =>
+		getActiveAttacks(side, now).find((attack) => attack.kind === "crowd" && isMine(attack))?.level ?? 0;
+	const side = getSide(battle, player);
+	const received = getCrowd(side, () => true);
+	const given = Math.max(...battle.sides.map((other) => getCrowd(other, ({ from }) => from === player)));
+	const size = Math.min(MAX_DISK_SIZE, symbols + received) - given;
+	const cleared = isCleared(side, now) ? Math.ceil((size - 1) * CLEAR_PART) : 0;
+	return Math.max(MIN_DISK_SIZE, size - cleared);
+}
+
 /** The combo that is still running for a player's team. */
 export function getCombo(battle: Battle, player: number, now: number) {
 	const combo = battle.combos.find(({ team }) => team === getSide(battle, player).team) as Combo;
@@ -219,6 +242,7 @@ export function applyMatch(
 	if (getActiveAttacks(side, now).length > 0) {
 		side.grit += 1;
 		side.foughtBack += 1;
+		if (side.grit % MATCHES_PER_CLEAR === 0) side.clearUntil = now + CLEAR_MS;
 	} else {
 		side.grit = 0;
 	}

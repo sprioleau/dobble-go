@@ -16,11 +16,13 @@ import {
 	FLIGHT_MS,
 	getActiveAttacks,
 	getCombo,
+	getDiskSize,
 	getMatchesPerAttack,
 	getMatchValue,
 	getShares,
 	getSide,
 	type IncomingAttack,
+	isCleared,
 	isLastStand,
 	settle,
 } from "./rules";
@@ -44,6 +46,8 @@ export type PlayerView = {
 	/** What is on them, and how long their team's combo is. */
 	attacks: ShownAttack[];
 	combo: number;
+	/** A clear-out is keeping some wrong symbols off their disks. */
+	isCleared: boolean;
 };
 export type BattleView = GameView & {
 	count: number;
@@ -77,7 +81,7 @@ export const createInitialBattleView = (teams: readonly number[], me = 0): Battl
 		isLastStand: false,
 		isSuddenDeath: false,
 		me,
-		players: battle.sides.map((side) => ({ ...side, attacks: [], combo: 0 })),
+		players: battle.sides.map((side) => ({ ...side, attacks: [], combo: 0, isCleared: false })),
 		shares: getBeamShares(battle, me),
 		value: getMatchValue(battle, me, 0),
 		combo: { count: 0, perAttack: getMatchesPerAttack(battle, me), lastAt: 0, ms: 1 },
@@ -183,6 +187,7 @@ function createTable(options: TableOptions) {
 					land(player, attack);
 				}
 			}
+			getBoard(player).setSize(getDiskSize(battle, player, now, symbolsPerDisk));
 			getBoard(player).setAttacks(getActiveAttacks(side, now));
 		}
 	}
@@ -250,6 +255,7 @@ function createTable(options: TableOptions) {
 					isOut: side.isOut,
 					attacks: getActiveAttacks(side, now).map(toShown),
 					combo: getCombo(battle, player, now).count,
+					isCleared: isCleared(side, now),
 				})),
 				shares: getBeamShares(battle, me),
 				value: getMatchValue(battle, me, now),
@@ -332,7 +338,9 @@ export function createComputerBattle(
 			(slow, { kind, level }) => slow * (1 + (ATTACKS[kind].slow - 1) * (0.6 + level * 0.4)),
 			1,
 		);
-		computer.nextMoveIn -= seconds / slowed;
+		// Fewer symbols are quicker to search
+		const ease = Math.min(1, getDiskSize(battle, computer.player, now, symbols) / symbols);
+		computer.nextMoveIn -= seconds / (slowed * ease);
 		if (computer.nextMoveIn > 0) return;
 		computer.nextMoveIn = computer.pace * between(0.45, 1.55);
 		if (Math.random() >= computer.miss) {

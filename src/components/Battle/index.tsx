@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { ATTACKS } from "@/game/attacks";
+import { ATTACKS, CLEAR_OUT } from "@/game/attacks";
 import { type BattleView, getViewTeamScore, type PlayerView, type ShownAttack } from "@/game/battle";
 import { SIDE_COLORS } from "@/game/beam";
 import type { Character, Mood } from "@/game/characters";
@@ -257,6 +257,17 @@ function Message({ view, people }: { view: BattleView; people: Person[] }) {
 				isBad
 			>
 				{isCrowded ? `${people[first.from]?.name} sent` : "Incoming"} <Names attacks={incoming.slice(0, 1)} />
+			</Bubble>
+		);
+	}
+	if (players[me]?.isCleared) {
+		return (
+			<Bubble key="clear">
+				<AttackBadge
+					kind="clear"
+					size={30}
+				/>
+				<b>{CLEAR_OUT.name}!</b> Fewer wrong symbols
 			</Bubble>
 		);
 	}

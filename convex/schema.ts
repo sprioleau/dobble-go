@@ -35,6 +35,7 @@ const attackKindValidator = v.union(
 	v.literal("shuffle"),
 	v.literal("swap"),
 	v.literal("spotlight"),
+	v.literal("crowd"),
 );
 
 const sideValidator = v.object({
@@ -57,6 +58,7 @@ const sideValidator = v.object({
 			isScored: v.boolean(),
 		}),
 	),
+	clearUntil: v.optional(v.number()),
 });
 
 export default defineSchema({

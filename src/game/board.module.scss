@@ -208,7 +208,8 @@
 		blink var(--blink-time) var(--delay) infinite;
 }
 
-[data-attacks~="swap"] .symbol {
+[data-attacks~="swap"] .symbol,
+.symbol[data-is-moving="true"] {
 	transition:
 		left 0.55s ease-in-out,
 		top 0.55s ease-in-out,

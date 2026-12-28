@@ -1,4 +1,4 @@
-import { ATTACK_KINDS, ATTACKS } from "@/game/attacks";
+import { ATTACK_KINDS, ATTACKS, CLEAR_OUT } from "@/game/attacks";
 import AttackBadge from "../AttackBadge";
 import styles from "./index.module.scss";
 
@@ -17,6 +17,16 @@ export default function AttackList() {
 					</div>
 				</li>
 			))}
+			<li>
+				<AttackBadge
+					kind="clear"
+					size={48}
+				/>
+				<div>
+					<b>{CLEAR_OUT.name}</b>
+					{CLEAR_OUT.description} <i>This one helps you.</i>
+				</div>
+			</li>
 		</ul>
 	);
 }

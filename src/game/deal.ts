@@ -159,10 +159,10 @@ export function dealTable({ symbolsPerDisk, realDisks = 2, decoys = 0 }: TableOp
 }
 
 /** Deals one new disk that shares exactly one symbol with the disk that stays, like turning over the next card. */
-export function dealNextDisk(kept: DiskData, previousMatch: number) {
+export function dealNextDisk(kept: DiskData, previousMatch: number, symbolsPerDisk = kept.symbols.length) {
 	const draw = createDrawer(kept.symbols);
 	const match = pick(kept.symbols.filter((symbol) => symbol !== previousMatch));
-	return { match, disk: createDisk({ have: [match], symbolsPerDisk: kept.symbols.length, isReal: true }, draw) };
+	return { match, disk: createDisk({ have: [match], symbolsPerDisk, isReal: true }, draw) };
 }
 
 /** The one symbol on more than one disk, or undefined if the table isn't valid. */

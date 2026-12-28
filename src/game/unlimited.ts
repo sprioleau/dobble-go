@@ -1,4 +1,4 @@
-import { ATTACK_KINDS, ATTACKS, type AttackKind } from "./attacks";
+import { ATTACK_KINDS, ATTACKS, type AttackKind, RIVAL_ATTACKS } from "./attacks";
 import { playEffect } from "./audio";
 import { Board } from "./board";
 import { celebrate } from "./effects";
@@ -42,7 +42,7 @@ export function getStage(stage: number, more = 0, random: Random = Math.random):
 		return { symbolsPerDisk: Math.min(MAX_SYMBOLS, symbols + more), decoys, speed, attacks: [], note };
 	}
 	const { symbols, decoys } = LATER_SHAPES[stage % LATER_SHAPES.length] ?? { symbols: 7, decoys: 0 };
-	const kinds = ATTACK_KINDS.filter((kind) => kind !== "decoy");
+	const kinds = ATTACK_KINDS.filter((kind) => !RIVAL_ATTACKS.includes(kind));
 	const count = stage < FIRST_DOUBLE_ATTACK_STAGE ? 1 : 2;
 	const attacks = stage < FIRST_ATTACK_STAGE ? [] : shuffled(kinds, random).slice(0, count);
 	return {
