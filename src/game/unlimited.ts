@@ -113,7 +113,7 @@ export function createUnlimitedGame(parent: HTMLElement, difficulty: Difficulty)
 				boo(point, `-${MISS_SECONDS}s`);
 			},
 		});
-		next.setAttacks(attacks);
+		next.setAttacks(attacks.map((kind) => ({ kind, level: 1 })));
 		return next;
 	}
 

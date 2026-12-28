@@ -3,7 +3,6 @@ import AttackList from "@/components/AttackList";
 import { ButtonLink } from "@/components/Button";
 import OutlinedText from "@/components/OutlinedText";
 import PageHeader from "@/components/PageHeader";
-import { POINTS_AHEAD_TO_WIN } from "@/game/rules";
 import styles from "./page.module.scss";
 
 export const metadata: Metadata = { title: "How to Play - Dobble Go" };
@@ -19,7 +18,7 @@ const MODES = [
 	},
 	{
 		name: "Battle",
-		text: `Three fast matches launch an attack at your rival. Matches you make while under attack are worth extra. Get ${POINTS_AHEAD_TO_WIN} points ahead, or lead when the clock runs out.`,
+		text: "Two to four players, solo or in teams. Three fast matches launch an attack, and longer combos launch stronger ones. Matches you make while under attack are worth extra. Teammates share points and combos, and an attack they build together hits every rival. Push your beam all the way across, or lead when the clock runs out. About to lose? Matches in your last stand count double.",
 	},
 ];
 

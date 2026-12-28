@@ -23,12 +23,17 @@ test("two people can battle, see each other's disks and have a rematch", async (
 
 	await invite.click();
 	await ada.getByLabel("Your name").fill("Ada");
-	await ada.getByRole("button", { name: "Get an invite" }).click();
+	await ada.getByRole("button", { name: "Open a room" }).click();
 	const code = await ada.getByTestId("room-code").textContent();
 
 	await femi.goto(`/battle?room=${code}`);
 	await femi.getByLabel("Your name").fill("Femi");
 	await femi.getByRole("button", { name: `Join ${code}` }).click();
+	await expect(ada.getByText("Femi", { exact: true })).toBeVisible();
+	await ada.getByRole("button", { name: "I'm ready" }).click();
+	await expect(ada.getByText("The battle starts when Femi presses start.")).toBeVisible();
+	await expect(femi.getByText("Ada is ready. The battle starts when you press Start battle.")).toBeVisible();
+	await femi.getByRole("button", { name: "Start battle" }).click();
 	for (const page of [ada, femi]) await expect(page.getByTestId("card").first()).toBeVisible({ timeout: 10_000 });
 
 	for (let turn = 0; turn < 3; turn++) {
@@ -48,12 +53,12 @@ test("two people can battle, see each other's disks and have a rematch", async (
 	}).toPass({ timeout: 15_000, intervals: [50] });
 	await expect(femi.getByRole("heading", { name: "Ada wins" })).toBeVisible();
 
-	await ada.getByRole("button", { name: "Rematch" }).click();
-	await expect(femi.getByText("Ada wants a rematch!")).toBeVisible();
-	await femi.getByRole("button", { name: "Rematch" }).click();
+	await ada.getByRole("button", { name: "I'm ready" }).click();
+	await expect(femi.getByText("Ada is ready. The rematch starts when you press Start rematch.")).toBeVisible();
+	await femi.getByRole("button", { name: "Start rematch" }).click();
 	await expect(ada.getByTestId("card").first()).toBeVisible({ timeout: 10_000 });
 	await expect(ada.getByTestId("score")).toHaveText("0");
 
 	await femi.getByRole("link", { name: "Main menu" }).click();
-	await expect(ada.getByText("Femi left the battle.")).toBeVisible();
+	await expect(ada.getByRole("heading", { name: "You win!" })).toBeVisible();
 });

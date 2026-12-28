@@ -1,93 +1,102 @@
 import Image from "next/image";
 import { ATTACKS } from "@/game/attacks";
-import type { BattleView, ShownAttack } from "@/game/battle";
-import { POINTS_AHEAD_TO_WIN } from "@/game/rules";
+import { type BattleView, getViewTeamScore, type PlayerView, type ShownAttack } from "@/game/battle";
+import { SIDE_COLORS } from "@/game/beam";
+import type { Character, Mood } from "@/game/characters";
 import AttackBadge from "../AttackBadge";
+import BeamBar from "../BeamBar";
+import Face from "../Face";
 import OutlinedText from "../OutlinedText";
 import Sheet from "../Sheet";
 import styles from "./index.module.scss";
 
-const MY_FACE = 0;
-export type RivalInfo = { name: string; face: number };
-
-export function Face({ face, size = 44, alt = "" }: { face: number; size?: number; alt?: string }) {
-	return (
-		<Image
-			src={`/images/symbols/${face + 1}.svg`}
-			alt={alt}
-			width={size}
-			height={size}
-			loading="eager"
-		/>
-	);
-}
+export type Person = { name: string; character: Character };
 
 type Props = {
 	view: BattleView;
-	rival: RivalInfo;
-	boardRef: React.Ref<HTMLDivElement>;
-	rivalBoardRef: React.Ref<HTMLDivElement>;
+	/** Everyone in the battle, in the order of `view.players`. */
+	people: Person[];
+	/** Filled in with the element each player's disks go in. */
+	stagesRef: React.RefObject<HTMLElement[]>;
 	isPlaying: boolean;
 	/** The paused or results sheet. */
 	children?: React.ReactNode;
 };
 
-export default function Battle({ view, rival, boardRef, rivalBoardRef, isPlaying, children }: Props) {
-	const { me, count, seconds, isDouble, value, quickMatches, quickMs, onRival } = view;
-	const lead = (me.score - view.rival.score) / POINTS_AHEAD_TO_WIN;
-	const flag = Math.min(100, Math.max(0, 50 + lead * 50));
+const getMood = ({ team, attacks, isOut }: PlayerView, winner: number | null): Mood => {
+	if (winner !== null) return team === winner ? "happy" : "hurt";
+	return isOut || attacks.length > 0 ? "hurt" : "calm";
+};
+
+/** Why the next match is worth what it is. */
+function getValueReason({ me, players, value, isLastStand, isDouble }: BattleView) {
+	if (players[me]?.attacks.length) return "fight back";
+	if (isLastStand) return "last stand";
+	if (isDouble) return "double";
+	return value > 1 ? "outnumbered" : "next match";
+}
+
+export default function Battle({ view, people, stagesRef, isPlaying, children }: Props) {
+	const { me, players, shares, count, seconds, isDouble, value } = view;
+	const myTeam = players[me]?.team ?? 0;
+	const others = players
+		.map((player, index) => ({ player, index }))
+		.filter(({ index }) => index !== me)
+		// Teammates come first
+		.sort((a, b) => Number(b.player.team === myTeam) - Number(a.player.team === myTeam));
+	const setStage = (index: number) => (element: HTMLElement | null) => {
+		if (element) stagesRef.current[index] = element;
+	};
+	const teams = [...new Set(players.map(({ team }) => team))];
+	const leader = shares.reduce((best, each) => (each.share > best.share ? each : best), {
+		color: myTeam,
+		share: 0,
+	}).color;
+	const rivalTeam = teams.length === 2 ? teams.find((team) => team !== myTeam) : undefined;
 
 	return (
 		<div
 			className={styles.battle}
 			data-state={view.isOver ? "over" : isPlaying ? "playing" : "paused"}
+			data-others={others.length}
+			data-is-last-stand={isPlaying && view.isLastStand}
+			style={{ "--rival": SIDE_COLORS[leader]?.light } as React.CSSProperties}
 		>
 			<div className={styles.rope}>
-				<div className={styles.player}>
-					<Face
-						face={MY_FACE}
-						alt="You"
+				<TeamScore
+					view={view}
+					people={people}
+					team={myTeam}
+				/>
+				<BeamBar
+					shares={shares}
+					isMoving={isPlaying}
+				/>
+				{rivalTeam !== undefined && (
+					<TeamScore
+						view={view}
+						people={people}
+						team={rivalTeam}
+						isRival
 					/>
-					<span data-testid="score">
-						<OutlinedText>{me.score}</OutlinedText>
-					</span>
-				</div>
-				<div className={styles.track}>
-					<div
-						className={styles.lead}
-						style={{ transform: `scaleX(${flag / 100})` }}
-					/>
-					<div
-						className={styles.flag}
-						style={{ left: `${flag}%` }}
-					>
-						<Face
-							face={59}
-							size={46}
-						/>
-					</div>
-				</div>
-				<div className={styles.player}>
-					<span data-testid="rival-score">
-						<OutlinedText>{view.rival.score}</OutlinedText>
-					</span>
-					<Face
-						face={rival.face}
-						alt={rival.name}
-					/>
-				</div>
+				)}
 			</div>
 
 			<div
 				className={styles.strip}
 				aria-live="polite"
 			>
-				{isPlaying && <Message view={view} />}
+				{isPlaying && (
+					<Message
+						view={view}
+						people={people}
+					/>
+				)}
 			</div>
 
 			<div className={styles.stage}>
 				<div
-					ref={boardRef}
+					ref={setStage(me)}
 					className={styles.board}
 				/>
 				{isPlaying && count > 0 && (
@@ -101,28 +110,54 @@ export default function Battle({ view, rival, boardRef, rivalBoardRef, isPlaying
 				{children}
 			</div>
 
-			<aside className={styles.rival}>
-				<div className={styles.panel}>
-					<h2 className="text">
-						<Face
-							face={rival.face}
-							size={40}
-						/>
-						<span className={styles.name}>{rival.name}</span>
-						<span className={styles.suffering}>
-							{onRival.map(({ kind }) => (
-								<AttackBadge
-									key={kind}
-									kind={kind}
-								/>
-							))}
-						</span>
-					</h2>
+			<aside className={styles.others}>
+				{others.map(({ player, index }) => (
 					<div
-						ref={rivalBoardRef}
-						className={styles.mini}
-					/>
-				</div>
+						key={index}
+						className={styles.seat}
+						data-room
+						data-is-out={player.isOut}
+					>
+						<div
+							className={styles.panel}
+							data-team={player.team}
+							data-is-charging={player.combo > 1 && player.team !== myTeam}
+						>
+							<h2 className="text">
+								{people[index] && (
+									<Face
+										character={people[index].character}
+										mood={getMood(player, view.winner)}
+										className={styles.face}
+									/>
+								)}
+								<span className={styles.name}>{people[index]?.name}</span>
+								{others.length > 1 && <b className={styles.score}>{player.score}</b>}
+								<span className={styles.suffering}>
+									{player.attacks.map(({ kind, level }) => (
+										<AttackBadge
+											key={kind}
+											kind={kind}
+											level={level}
+										/>
+									))}
+								</span>
+							</h2>
+							<div
+								ref={setStage(index)}
+								className={styles.mini}
+							/>
+							{player.combo > 1 && player.team !== myTeam && (
+								<span
+									key={player.combo}
+									className={styles.charge}
+								>
+									<OutlinedText>x{player.combo}</OutlinedText>
+								</span>
+							)}
+						</div>
+					</div>
+				))}
 			</aside>
 
 			<footer className={styles.dock}>
@@ -141,48 +176,94 @@ export default function Battle({ view, rival, boardRef, rivalBoardRef, isPlaying
 						<OutlinedText>{seconds}</OutlinedText>
 					</span>
 				</div>
-				<div className={styles.quick}>
-					<div className={styles.pips}>
-						{[0, 1, 2].map((index) => {
-							const time = quickMatches[index];
-							return (
-								<div
-									key={time ?? `empty-${index}`}
-									className={styles.pip}
-									data-is-lit={time !== undefined}
-									style={{ animationDuration: `${quickMs}ms` }}
-								/>
-							);
-						})}
-					</div>
-					<small className="text">3 fast matches attack</small>
-				</div>
+				<ComboMeter combo={view.combo} />
 				<div
 					className={styles.value}
 					data-is-bonus={value > 1}
 				>
 					<OutlinedText>+{value}</OutlinedText>
-					<small className="text">next match</small>
+					<small className="text">{getValueReason(view)}</small>
 				</div>
 			</footer>
 		</div>
 	);
 }
 
-function Message({ view }: { view: BattleView }) {
-	const { incoming, active, sent, isSuddenDeath, isDouble } = view;
+type TeamScoreProps = { view: BattleView; people: Person[]; team: number; isRival?: boolean };
+function TeamScore({ view, people, team, isRival = false }: TeamScoreProps) {
+	return (
+		<div
+			className={styles.player}
+			data-is-rival={isRival}
+		>
+			<span className={styles.faces}>
+				{view.players.map((player, index) => {
+					const person = people[index];
+					if (player.team !== team || !person) return null;
+					return (
+						<Face
+							// biome-ignore lint/suspicious/noArrayIndexKey: players never change places during a battle
+							key={index}
+							character={person.character}
+							mood={getMood(player, view.winner)}
+							label={index === view.me ? "You" : person.name}
+						/>
+					);
+				})}
+			</span>
+			<span data-testid={isRival ? "rival-score" : "score"}>
+				<OutlinedText>{getViewTeamScore(view, team)}</OutlinedText>
+			</span>
+		</div>
+	);
+}
 
-	if (incoming.length > 0) {
+/** Lit rings count towards the next attack, and drain until the combo runs out. */
+function ComboMeter({ combo: { count, perAttack, lastAt, ms } }: { combo: BattleView["combo"] }) {
+	const lit = count % perAttack;
+	const level = Math.min(3, Math.floor(count / perAttack) + 1);
+	return (
+		<div
+			className={styles.quick}
+			data-level={count > 0 ? level : 1}
+		>
+			<div className={styles.pips}>
+				{Array.from({ length: perAttack }, (_, index) => (
+					<div
+						key={index < lit ? `${lastAt}-${index}` : `empty-${index}`}
+						className={styles.pip}
+						data-is-lit={index < lit}
+						style={{ animationDuration: `${ms}ms` }}
+					/>
+				))}
+			</div>
+			<small className="text">
+				{count === 0 ? `Match ${perAttack} fast to attack` : `Combo ${count}: level ${level} next`}
+			</small>
+		</div>
+	);
+}
+
+function Message({ view, people }: { view: BattleView; people: Person[] }) {
+	const { incoming, players, me, sent, isSuddenDeath, isDouble, isLastStand } = view;
+	const active = players[me]?.attacks ?? [];
+	const isCrowded = players.length > 2;
+
+	const [first] = incoming;
+	if (first) {
 		return (
 			<Bubble
-				key={`incoming-${incoming[0]?.endsAt}`}
+				key={`incoming-${first.endsAt}`}
 				isBad
 			>
-				Incoming <Names attacks={incoming} />
+				{isCrowded ? `${people[first.from]?.name} sent` : "Incoming"} <Names attacks={incoming.slice(0, 1)} />
 			</Bubble>
 		);
 	}
-	const last = active.at(-1);
+	const last = active.reduce<ShownAttack | undefined>(
+		(latest, attack) => (latest && latest.endsAt > attack.endsAt ? latest : attack),
+		undefined,
+	);
 	if (last) {
 		return (
 			<Bubble
@@ -190,16 +271,29 @@ function Message({ view }: { view: BattleView }) {
 				isBad
 			>
 				<Names attacks={active} />
-				<span className={styles.remaining}>
-					<i style={{ animationDuration: `${last.duration}ms` }} />
-				</span>
+				{active.length === 1 && (
+					<span className={styles.remaining}>
+						<i style={{ animationDuration: `${last.duration}ms` }} />
+					</span>
+				)}
 			</Bubble>
 		);
 	}
-	if (sent.length > 0) {
+	const [launched] = sent;
+	if (launched) {
+		const isForEveryone = sent.length > 1;
 		return (
-			<Bubble key={`sent-${sent[0]?.endsAt}`}>
-				You sent <Names attacks={sent} />
+			<Bubble key={`sent-${launched.endsAt}`}>
+				{isForEveryone ? (
+					<>
+						<b>Team attack!</b> <Names attacks={sent} />
+					</>
+				) : (
+					<>
+						{launched.from === me ? "You" : people[launched.from]?.name} sent <Names attacks={sent} />
+						{isCrowded && ` to ${people[launched.target]?.name}`}
+					</>
+				)}
 			</Bubble>
 		);
 	}
@@ -207,6 +301,16 @@ function Message({ view }: { view: BattleView }) {
 		return (
 			<Bubble key="sudden-death">
 				<b>Sudden death:</b> next point wins
+			</Bubble>
+		);
+	}
+	if (isLastStand) {
+		return (
+			<Bubble
+				key="last-stand"
+				isBad
+			>
+				<b>Last stand!</b> Matches count double
 			</Bubble>
 		);
 	}
@@ -231,19 +335,26 @@ function Bubble({ isBad = false, children }: { isBad?: boolean; children: React.
 	);
 }
 
+/** Three names only fit without their badges. */
+const MOST_BADGES = 2;
+
 function Names({ attacks }: { attacks: ShownAttack[] }) {
-	return attacks.map(({ kind, isMega, endsAt }) => (
+	return attacks.map(({ kind, level, endsAt }, index) => (
 		<span
 			key={`${kind}-${endsAt}`}
-			style={{ display: "flex", alignItems: "center", gap: 6 }}
+			className={styles.attack}
 		>
-			<AttackBadge
-				kind={kind}
-				size={28}
-			/>
+			{index > 0 && "+"}
+			{attacks.length <= MOST_BADGES && (
+				<AttackBadge
+					kind={kind}
+					level={level}
+					size={30}
+				/>
+			)}
 			<b>
-				{isMega && "Mega "}
 				{ATTACKS[kind].name}
+				{level > 1 && ` ${level}`}
 			</b>
 		</span>
 	));
@@ -251,52 +362,91 @@ function Names({ attacks }: { attacks: ShownAttack[] }) {
 
 type ResultsProps = {
 	view: BattleView;
-	rival: RivalInfo;
-	note?: string;
+	people: Person[];
 	actions: React.ReactNode;
 	onLeave?: () => void;
 };
 
-export function BattleResults({ view: { me, rival: them, hasWon }, rival, note, actions, onLeave }: ResultsProps) {
-	const rows = [
-		["Points", me.score, them.score],
-		["Best streak", me.bestStreak, them.bestStreak],
-		["Attacks sent", me.attacksSent, them.attacksSent],
-		["Fought back", me.foughtBack, them.foughtBack],
-		["Wrong taps", me.wrong, them.wrong],
-	] as const;
+const STATS = [
+	["Points", "score"],
+	["Best streak", "bestStreak"],
+	["Attacks sent", "attacksSent"],
+	["Fought back", "foughtBack"],
+	["Wrong taps", "wrong"],
+] as const satisfies [string, keyof PlayerView][];
+
+const PLACES = ["first", "second", "third", "last"];
+
+export function BattleResults({ view, people, actions, onLeave }: ResultsProps) {
+	const { players, me, hasWon, winner } = view;
+	const winners = players.flatMap(({ team }, index) => (team === winner ? [people[index]?.name] : []));
+	const isTeam = new Set(players.map(({ team }) => team)).size < players.length;
+	// The player first, then their teammates, then everyone else
+	const order = players
+		.map((_, index) => index)
+		.sort((a, b) => {
+			const rank = (index: number) => (index === me ? 2 : Number(players[index]?.team === players[me]?.team));
+			return rank(b) - rank(a);
+		});
+	const teams = [...new Set(players.map(({ team }) => team))];
+	const myTeam = players[me]?.team ?? 0;
+	const myScore = getViewTeamScore(view, myTeam);
+	const place = teams.filter((team) => team === winner || getViewTeamScore(view, team) > myScore).length;
+	const title = hasWon
+		? isTeam && winners.length > 1
+			? "Your team wins!"
+			: "You win!"
+		: `${winners.join(" & ")} ${winners.length > 1 ? "win" : "wins"}`;
 
 	return (
 		<Sheet
-			title={hasWon ? "You win!" : `${rival.name} wins`}
+			title={title}
+			isLinkOptional
 			actions={actions}
 			onLeave={onLeave}
 		>
-			{note && <p className="text">{note}</p>}
-			<table className={`text ${styles.results}`}>
+			{!hasWon && teams.length > 2 && <p className={`text ${styles.place}`}>You came {PLACES[place]}</p>}
+			<table
+				className={`text ${styles.results}`}
+				data-players={players.length}
+			>
 				<thead>
 					<tr>
-						<th scope="col">
-							<Face
-								face={MY_FACE}
-								alt="You"
-							/>
-						</th>
 						<td />
-						<th scope="col">
-							<Face
-								face={rival.face}
-								alt={rival.name}
-							/>
-						</th>
+						{order.map((index) => (
+							<th
+								key={index}
+								scope="col"
+								data-is-winner={players[index]?.team === winner}
+							>
+								{people[index] && (
+									<Face
+										character={people[index].character}
+										mood={players[index]?.team === winner ? "happy" : "hurt"}
+										label={index === me ? "You" : people[index].name}
+									/>
+								)}
+								<span>{index === me ? "You" : people[index]?.name}</span>
+							</th>
+						))}
 					</tr>
 				</thead>
 				<tbody>
-					{rows.map(([label, mine, theirs]) => (
-						<tr key={label}>
-							<td>{mine}</td>
+					{STATS.map(([label, stat]) => (
+						<tr
+							key={stat}
+							data-is-optional={stat === "foughtBack"}
+							data-is-spare={stat === "wrong"}
+						>
 							<th scope="row">{label}</th>
-							<td>{theirs}</td>
+							{order.map((index) => (
+								<td
+									key={index}
+									data-is-winner={players[index]?.team === winner}
+								>
+									{players[index]?.[stat]}
+								</td>
+							))}
 						</tr>
 					))}
 				</tbody>

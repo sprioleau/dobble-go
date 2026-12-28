@@ -1,5 +1,5 @@
 import { arrange } from "./arrange";
-import type { AttackKind } from "./attacks";
+import { ATTACK_KINDS, type AttackKind } from "./attacks";
 import styles from "./board.module.scss";
 import {
 	createDisk,
@@ -19,9 +19,24 @@ import { createSymbolImage } from "./symbols";
 
 const TURN_SPEED = 9; // degrees per second
 const WRONG_PAUSE_SECONDS = 0.6;
-const SHUFFLE_SECONDS = 4.5;
 const MINI_GAP = 12;
 const BOARD_EDGE = 16;
+
+/** How each attack gets worse, from level 1 to level 3. */
+const SPIN = [
+	{ start: 25, more: 30, top: 160 },
+	{ start: 40, more: 50, top: 235 },
+	{ start: 60, more: 75, top: 320 },
+];
+const JITTER = [
+	{ push: 190, wait: 0.55, jump: 0 },
+	{ push: 280, wait: 0.42, jump: 7 },
+	{ push: 380, wait: 0.3, jump: 13 },
+];
+const SHUFFLE_SECONDS = [4.5, 3.2, 2.2];
+const SWAP_SECONDS = [1.2, 0.85, 0.6];
+
+type Levels = ReadonlyMap<AttackKind, number>;
 
 type Disk = DiskData & {
 	element: HTMLDivElement;
@@ -76,8 +91,8 @@ export class Board {
 	private diskSize = 0;
 	private lockedFor = 0;
 	private isStopped = false;
-	private attacks = new Set<AttackKind>();
-	private shuffleIn = SHUFFLE_SECONDS;
+	private attacks: Levels = new Map();
+	private shuffleIn = 0;
 	private swapIn = 0;
 	private spunFor = 0;
 
@@ -89,7 +104,7 @@ export class Board {
 		this.element.append(this.table);
 		parent.append(this.element);
 		// The rival's panel hugs its disks, so measure the room around the panel instead
-		this.space = (options.isMini && parent.closest("aside")) || this.element;
+		this.space = (options.isMini && parent.closest("[data-room]")) || this.element;
 		this.resizer = new ResizeObserver(([entry]) => {
 			if (!entry) return;
 			this.room = entry.contentRect;
@@ -109,7 +124,15 @@ export class Board {
 	}
 
 	private get decoys() {
-		return (this.options.decoys ?? 0) + (this.attacks.has("decoy") ? 2 : 0);
+		return (this.options.decoys ?? 0) + this.attackDecoys;
+	}
+	/** The decoys an attack adds: two, and one more for each level. */
+	private get attackDecoys() {
+		const level = this.attacks.get("decoy") ?? 0;
+		return level > 0 ? level + 1 : 0;
+	}
+	private pickByLevel<T>(kind: AttackKind, levels: readonly T[]) {
+		return levels[Math.min(levels.length, this.attacks.get(kind) ?? 1) - 1] as T;
 	}
 	private get realDisks() {
 		return this.options.realDisks ?? 2;
@@ -298,25 +321,28 @@ export class Board {
 
 	/* Attacks */
 
-	setAttacks(kinds: Iterable<AttackKind>) {
-		const next = new Set(kinds);
-		const started = [...next].filter((kind) => !this.attacks.has(kind));
-		const ended = [...this.attacks].filter((kind) => !next.has(kind));
-		if (started.length === 0 && ended.length === 0) return;
+	setAttacks(attacks: Iterable<{ kind: AttackKind; level: number }>) {
+		const next: Levels = new Map([...attacks].map(({ kind, level }) => [kind, level]));
+		const changed = ATTACK_KINDS.filter((kind) => next.get(kind) !== this.attacks.get(kind));
+		if (changed.length === 0) return;
+		const started = changed.filter((kind) => !this.attacks.has(kind));
 		this.attacks = next;
-		this.element.dataset.attacks = [...next].join(" ");
+		this.element.dataset.attacks = [...next.keys()].join(" ");
+		for (const kind of changed) this.element.dataset[kind] = String(next.get(kind) ?? 0);
 		if (started.includes("spin")) this.spunFor = 0;
-		if (started.includes("shuffle")) this.shuffleIn = SHUFFLE_SECONDS;
+		if (changed.includes("shuffle")) this.shuffleIn = this.pickByLevel("shuffle", SHUFFLE_SECONDS);
 		if (started.includes("swap")) this.swapIn = 0.4;
-		if (this.options.isRemote) return;
-		if (started.includes("decoy")) this.addDecoys();
-		if (ended.includes("decoy")) this.removeDecoys();
+		if (!next.has("jitter")) for (const { element } of this.disks) element.style.translate = "";
+		if (this.options.isRemote || !changed.includes("decoy")) return;
+		const missing = this.decoys - this.disks.filter(({ isReal }) => !isReal).length;
+		if (missing > 0) this.addDecoys(missing);
+		if (missing < 0) this.removeDecoys(-missing);
 	}
 
 	/** Decoys join and leave without touching the two disks the player is studying. */
-	private addDecoys() {
+	private addDecoys(count: number) {
 		const draw = createDrawer(this.disks.flatMap(({ symbols }) => symbols));
-		for (let i = 0; i < 2; i++) {
+		for (let i = 0; i < count; i++) {
 			const disk = createDisk({ symbolsPerDisk: this.options.symbolsPerDisk, isReal: false }, draw);
 			this.disks.splice(Math.floor(between(0, this.disks.length + 1)), 0, this.createDisk(disk, i));
 		}
@@ -324,8 +350,8 @@ export class Board {
 		this.fit();
 		this.options.onDeal?.();
 	}
-	private removeDecoys() {
-		let toRemove = 2;
+	private removeDecoys(count: number) {
+		let toRemove = count;
 		this.disks = this.disks.filter(({ isReal, element }) => {
 			if (isReal || toRemove === 0) return true;
 			toRemove--;
@@ -338,8 +364,8 @@ export class Board {
 
 	/** New symbols on the same disks, without moving the disks themselves. */
 	private shuffleSymbols() {
-		this.shuffleIn = SHUFFLE_SECONDS;
-		shoutShuffle(this.element);
+		this.shuffleIn = this.pickByLevel("shuffle", SHUFFLE_SECONDS);
+		if (!this.options.isMini) shoutShuffle(this.element);
 		if (this.options.isRemote) return;
 		const { match, disks } = dealTable(
 			{ symbolsPerDisk: this.options.symbolsPerDisk, realDisks: this.realDisks, decoys: this.decoys },
@@ -383,12 +409,16 @@ export class Board {
 	}
 
 	private getTurnSpeed(disk: Disk, seconds: number) {
-		const spin = this.attacks.has("spin") ? Math.min(160, 25 + this.spunFor * 30) : 0;
+		const { start, more, top } = this.pickByLevel("spin", SPIN);
+		const spin = this.attacks.has("spin") ? Math.min(top, start + this.spunFor * more) : 0;
 		if (this.attacks.has("jitter")) {
 			disk.joltIn -= seconds;
 			if (disk.joltIn <= 0) {
-				disk.joltIn = between(0.12, 0.55);
-				disk.push = Math.random() < 0.18 ? 0 : between(60, 190 + spin * 0.4) * pick([-1, 1]);
+				const { push, wait, jump } = this.pickByLevel("jitter", JITTER);
+				disk.joltIn = between(0.12, wait);
+				disk.push = Math.random() < 0.18 ? 0 : between(60, push + spin * 0.4) * pick([-1, 1]);
+				const distance = this.options.isMini ? jump / 4 : jump;
+				disk.element.style.translate = `${between(-distance, distance)}px ${between(-distance, distance)}px`;
 			}
 			return disk.push;
 		}
@@ -406,7 +436,7 @@ export class Board {
 		if (this.attacks.has("swap")) {
 			this.swapIn -= seconds;
 			if (this.swapIn <= 0) {
-				this.swapIn = between(0.9, 1.5);
+				this.swapIn = this.pickByLevel("swap", SWAP_SECONDS) * between(0.75, 1.25);
 				this.swapSymbols();
 			}
 		}

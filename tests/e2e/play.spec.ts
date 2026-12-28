@@ -121,6 +121,24 @@ test("battle: fast matches attack the rival and win the round", async ({ page })
 	await expect(page.getByTestId("score")).toHaveText("0");
 });
 
+test("battle: a stronger attack follows a longer combo, and four can play", async ({ page }) => {
+	await startGame(page, "battle/easy", "four");
+	await expect(page.locator("aside h2")).toHaveCount(3);
+	await playFast(page, 6, 120);
+	await expect(page.locator("b", { hasText: /^[A-Z].* 2$/ })).toBeVisible();
+});
+
+test("battle: the fighter and format are remembered", async ({ page }) => {
+	await page.goto("/play/battle/easy");
+	await page.getByRole("button", { name: "Fox" }).click();
+	await page.getByRole("button", { name: "Cool" }).click();
+	await page.getByRole("button", { name: "2 v 2" }).click();
+	await page.reload();
+	for (const name of ["Fox", "Cool", "2 v 2"]) {
+		await expect(page.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+	}
+});
+
 test("game sounds ignore an iPhone's silent switch, unless sound is off", async ({ page }) => {
 	await page.addInitScript(() => {
 		Object.defineProperty(navigator, "audioSession", { value: { type: "auto" } });

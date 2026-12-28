@@ -13,7 +13,7 @@ export default function AttackList() {
 					/>
 					<div>
 						<b>{ATTACKS[kind].name}</b>
-						{ATTACKS[kind].description}
+						{ATTACKS[kind].description} <i>{ATTACKS[kind].stronger}</i>
 					</div>
 				</li>
 			))}

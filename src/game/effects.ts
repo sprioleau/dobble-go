@@ -4,6 +4,8 @@ import { createSymbolImage } from "./symbols";
 
 const CONFETTI_COLORS = ["#f16932", "#f9d744", "#ffbcdd", "#2d76ff", "#f8ae05", "#017a71"];
 const PIECES_PER_BLAST = 18;
+const LONGEST_FALL_MS = 3_200;
+const LATEST_FALL_MS = 700;
 
 const prefersReducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -192,19 +194,31 @@ export function shoutShuffle(parent: HTMLElement) {
 
 /** Symbols rain down after a win. */
 export function celebrate() {
-	if (prefersReducedMotion()) return;
+	const frame = document.querySelector("main");
+	if (prefersReducedMotion() || !frame) return;
+	// Behind the results, so they can be read right away
+	const rain = document.createElement("div");
+	rain.className = styles.rain ?? "";
+	rain.setAttribute("aria-hidden", "true");
+	frame.append(rain);
+	setTimeout(() => rain.remove(), LONGEST_FALL_MS + LATEST_FALL_MS);
 	for (let i = 0; i < 28; i++) {
 		const image = createSymbolImage(Math.floor(between(0, 100)));
 		const width = between(26, 62);
 		image.style.cssText = `width:${width}px;left:${between(0, innerWidth - width)}px;top:-70px`;
-		getEffectsLayer().append(image);
+		rain.append(image);
 		removeWhenDone(
 			image,
 			[
 				{ transform: "none" },
 				{ transform: `translate(${between(-80, 80)}px, ${innerHeight + 140}px) rotate(${between(-500, 500)}deg)` },
 			],
-			{ duration: between(1500, 3200), delay: between(0, 700), easing: "ease-in", fill: "backwards" },
+			{
+				duration: between(1500, LONGEST_FALL_MS),
+				delay: between(0, LATEST_FALL_MS),
+				easing: "ease-in",
+				fill: "backwards",
+			},
 		);
 	}
 }

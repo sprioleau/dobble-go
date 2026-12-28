@@ -2,6 +2,9 @@ import Link from "next/link";
 import OutlinedText from "../OutlinedText";
 import styles from "./index.module.scss";
 
+/** Titles with more letters than this don't fit on one line of a phone at full size. */
+const LONG_TITLE = 16;
+
 type Props = {
 	title: string;
 	children?: React.ReactNode;
@@ -10,10 +13,19 @@ type Props = {
 	onLeave?: () => void;
 	/** Leaves "Main menu" out on short screens, where the header's back arrow has to do. */
 	isLinkOptional?: boolean;
+	/** Leaves the title to screen readers on short screens. */
+	isTitleOptional?: boolean;
 };
 
 /** The card shown over the table while paused and when a game ends. */
-export default function Sheet({ title, children, actions, onLeave, isLinkOptional = false }: Props) {
+export default function Sheet({
+	title,
+	children,
+	actions,
+	onLeave,
+	isLinkOptional = false,
+	isTitleOptional = false,
+}: Props) {
 	return (
 		<div className={styles.sheet}>
 			<div
@@ -22,7 +34,10 @@ export default function Sheet({ title, children, actions, onLeave, isLinkOptiona
 				data-is-link-optional={isLinkOptional}
 			>
 				<div className={styles.part}>
-					<h2>
+					<h2
+						data-is-long={title.length > LONG_TITLE}
+						data-is-optional={isTitleOptional}
+					>
 						<OutlinedText>{title}</OutlinedText>
 					</h2>
 					{children}

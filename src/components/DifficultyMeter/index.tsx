@@ -2,11 +2,13 @@
 
 import { playEffect } from "@/game/audio";
 import { preferences } from "@/game/preferences";
-import { BATTLE, DIFFICULTIES, type Difficulty } from "@/game/settings";
+import { DIFFICULTIES, type Difficulty } from "@/game/settings";
 import { useDifficulty } from "@/hooks/usePreferences";
 import OutlinedText from "../OutlinedText";
 import styles from "./index.module.scss";
 
+/** The symbol that stands for each level. */
+const FACES: Record<Difficulty, number> = { easy: 17, medium: 15, hard: 4, extreme: 48 };
 const CENTER = { x: 150, y: 150 };
 const RADIUS = 140;
 const FACE_RADIUS = 102;
@@ -78,7 +80,7 @@ export default function DifficultyMeter({ className = "" }: { className?: string
 							>
 								<path d={getSegmentPath(index)} />
 								<image
-									href={`/images/symbols/${BATTLE[value].rival.face + 1}.svg`}
+									href={`/images/symbols/${FACES[value]}.svg`}
 									x={x - 36}
 									y={y - 36}
 									width={72}

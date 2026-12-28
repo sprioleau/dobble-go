@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { Format } from "@/game/settings";
 import { startGame, winTimedGame } from "./helpers";
 
 async function getBox(locator: Locator) {
@@ -72,14 +73,22 @@ async function expectControlsInTheClear(page: Page, { width, height, notch }: Si
 	}
 }
 
+const GAMES: [string, Format?][] = [
+	["timed/extreme"],
+	["unlimited/extreme"],
+	["battle/extreme", "duel"],
+	["battle/extreme", "four"],
+	["battle/extreme", "outnumbered"],
+];
+
 for (const size of SIZES) {
 	test.describe(size.name, () => {
 		test.use({ viewport: { width: size.width, height: size.height } });
 		test.beforeEach(({ page }) => setNotch(page, size));
 
-		for (const game of ["timed/extreme", "unlimited/extreme", "battle/extreme"]) {
-			test(`${game} fits`, async ({ page }) => {
-				await startGame(page, game);
+		for (const [game, format] of GAMES) {
+			test(`${game} ${format ?? ""} fits`, async ({ page }) => {
+				await startGame(page, game, format);
 				await expectDisksInTheClear(page, size);
 				await expectControlsInTheClear(page, size);
 			});
@@ -105,9 +114,15 @@ for (const size of SIZES) {
 			await expectControlsInTheClear(page, size);
 		});
 
+		test("choosing a fighter fits without scrolling", async ({ page }) => {
+			await page.goto("/play/battle/easy");
+			await expect(page.getByRole("button", { name: "Battle!" })).toBeVisible();
+			await expectControlsInTheClear(page, size);
+		});
+
 		test("the end of a battle fits without scrolling", async ({ page }) => {
 			await page.clock.install();
-			await startGame(page, "battle/extreme");
+			await startGame(page, "battle/extreme", "pairs");
 			await page.clock.runFor(100_000);
 			await expect(page.getByRole("button", { name: "Rematch" })).toBeVisible();
 			await expectControlsInTheClear(page, size);

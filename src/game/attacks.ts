@@ -4,6 +4,8 @@ export type AttackKind = (typeof ATTACK_KINDS)[number];
 type Attack = {
 	name: string;
 	description: string;
+	/** What a higher level does. */
+	stronger: string;
 	/** How much this slows the computer rival down. */
 	slow: number;
 	/** Badge colour and line art (48 x 48). */
@@ -15,6 +17,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 	spin: {
 		name: "Spin cycle",
 		description: "The disks wind up faster and faster.",
+		stronger: "Reaches a wilder top speed.",
 		slow: 1.4,
 		tint: "#f16932",
 		art: '<path d="M38 20a15 15 0 00-27-3M10 28a15 15 0 0027 3M11 8v9h9M37 40v-9h-9"/>',
@@ -22,6 +25,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 	jitter: {
 		name: "Jitter",
 		description: "Disks lurch, stall and change direction at random.",
+		stronger: "Lurches harder, and the disks jump around.",
 		slow: 1.5,
 		tint: "#f9d744",
 		art: '<path d="M5 26l7-12 7 20 8-24 7 22 4-8h5"/>',
@@ -29,6 +33,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 	wiggle: {
 		name: "Wiggle",
 		description: "Every symbol does its own bumpy dance.",
+		stronger: "Bigger, faster moves.",
 		slow: 1.3,
 		tint: "#ffbcdd",
 		art: '<path d="M6 17c6-9 12 9 18 0s12 9 18 0M6 32c6-9 12 9 18 0s12 9 18 0"/>',
@@ -36,6 +41,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 	blink: {
 		name: "Blink",
 		description: "Symbols fade in and out, each on its own beat.",
+		stronger: "Symbols stay hidden for longer.",
 		slow: 1.5,
 		tint: "#8fc1ff",
 		art: '<path d="M5 20c9 13 29 13 38 0M12 28l-4 6M24 31v7M36 28l4 6"/>',
@@ -43,6 +49,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 	decoy: {
 		name: "Decoys",
 		description: "Two extra disks that match nothing.",
+		stronger: "One more decoy for each level.",
 		slow: 1.6,
 		tint: "#f8ae05",
 		art: '<path d="M5 16c6-3 12-3 19 1 7-4 13-4 19-1 0 11-5 17-11 17-4 0-6-5-8-5s-4 5-8 5c-6 0-11-6-11-17zM13 22h5M30 22h5"/>',
@@ -50,6 +57,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 	shuffle: {
 		name: "Shuffle",
 		description: "All the symbols are dealt again every few seconds.",
+		stronger: "Deals again sooner.",
 		slow: 1.4,
 		tint: "#4fb8ad",
 		art: '<path d="M5 14h7c10 0 12 20 22 20h8M5 34h7c4 0 7-3 9-7M27 20c2-4 4-6 8-6h7M37 8l6 6-6 6M37 28l6 6-6 6"/>',
@@ -57,6 +65,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 	swap: {
 		name: "Swap",
 		description: "Symbols keep trading places on each disk.",
+		stronger: "Trades faster.",
 		slow: 1.4,
 		tint: "#c9a7ff",
 		art: '<path d="M8 17h30M30 8l9 9-9 9M40 32H10M18 23l-9 9 9 9"/>',
@@ -64,6 +73,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 	spotlight: {
 		name: "Spotlight",
 		description: "The lights go out. Search with a roaming spotlight.",
+		stronger: "The light shrinks.",
 		slow: 1.7,
 		tint: "#f4f2eb",
 		art: '<path d="M6 34l13-13 8 8-13 13zM19 21l1-9 16 16-9 1M34 5v6M43 14h-6M42 6l-5 5"/>',
@@ -76,8 +86,17 @@ const BURST_POINTS = Array.from({ length: 24 }, (_, index) => {
 	return `${(50 + Math.sin(angle) * radius).toFixed(1)},${(50 - Math.cos(angle) * radius).toFixed(1)}`;
 }).join(" ");
 
+/** One chevron for each level, on a dark tab in the corner. */
+function getLevelSvg(level: number) {
+	const chevrons = Array.from({ length: level }, (_, index) => {
+		const y = 91 - index * 9 - (3 - level) * 4.5;
+		return `<path d="M72 ${y}l9 -8 9 8"/>`;
+	});
+	return `<rect x="62" y="58" width="38" height="40" rx="11" fill="#081732" stroke="#f4f2eb" stroke-width="3"/><g fill="none" stroke="#f9d744" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">${chevrons.join("")}</g>`;
+}
+
 /** The attack's badge as SVG markup. Built only from the constants above, never from user input. */
-export function getBadgeSvg(kind: AttackKind) {
+export function getBadgeSvg(kind: AttackKind, level = 1) {
 	const { tint, art } = ATTACKS[kind];
-	return `<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${BURST_POINTS}" fill="${tint}" stroke="#081732" stroke-width="4.5"/><g transform="translate(23 23) scale(1.125)" fill="none" stroke="#081732" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">${art}</g></svg>`;
+	return `<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${BURST_POINTS}" fill="${tint}" stroke="#081732" stroke-width="4.5"/><g transform="translate(23 23) scale(1.125)" fill="none" stroke="#081732" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">${art}</g>${level > 1 ? getLevelSvg(level) : ""}</svg>`;
 }
