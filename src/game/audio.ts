@@ -1,6 +1,8 @@
 /**
- * Sound effects are downloaded and decoded before anyone taps, then played through Web Audio,
- * so they start with the tap instead of after a download.
+ * Every sound plays through one Web Audio context. Mixing in <audio> elements gives iPhones two things to
+ * manage, and they can go on playing one while the other is silent.
+ *
+ * Effects are downloaded and decoded before anyone taps, so they start with the tap instead of after a download.
  */
 import { preferences } from "./preferences";
 import { createSongPlayer, type SongName } from "./songs";
@@ -20,11 +22,26 @@ const LOOPS = {
 	ended: { url: new URL("../assets/sounds/game-ended.mp3", import.meta.url), volume: 0.35 },
 } as const;
 
+/** Decoded music is large, so the files are mono at this rate and stay that way in memory. */
+const LOOP_SAMPLE_RATE = 32_000;
+type LoopName = keyof typeof LOOPS;
+
 type Clip = { buffer: AudioBuffer; start: number };
 const clips = new Map<Effect, Clip>();
 let loading: Promise<unknown> | undefined;
+const loops = new Map<LoopName, Promise<AudioBuffer>>();
+
 let context: AudioContext | undefined;
+/** The context's clock when it was last checked. A clock that stands still means the context is dead. */
+let checked = { clock: 0, at: 0 };
+let isOpenedByTap = false;
+const STARTUP_MS = 1000;
+
+/** What should be playing now, so it can carry on in a new context. */
+type Music = { type: "song"; name: SongName; rate: number } | { type: "loop"; name: LoopName };
+let music: Music | undefined;
 let songs: ReturnType<typeof createSongPlayer> | undefined;
+let loop: AudioBufferSourceNode | undefined;
 
 /** MP3s start with a sliver of silence. Skipping it makes every effect land on the tap. */
 function findStart(buffer: AudioBuffer) {
@@ -33,12 +50,16 @@ function findStart(buffer: AudioBuffer) {
 	return Math.max(0, first) / buffer.sampleRate;
 }
 
+/** An offline context can decode before the player has touched the page. A live one can't start until then. */
+async function download(url: URL, sampleRate = 44_100) {
+	const response = await fetch(url);
+	return new OfflineAudioContext(1, 1, sampleRate).decodeAudioData(await response.arrayBuffer());
+}
+
 export function loadEffects() {
 	loading ??= Promise.allSettled(
 		(Object.keys(EFFECTS) as Effect[]).map(async (name) => {
-			const response = await fetch(EFFECTS[name].url);
-			// An offline context can decode before the player has touched the page. A live one can't start until then.
-			const buffer = await new OfflineAudioContext(1, 1, 44_100).decodeAudioData(await response.arrayBuffer());
+			const buffer = await download(EFFECTS[name].url);
 			clips.set(name, { buffer, start: findStart(buffer) });
 		}),
 	);
@@ -46,20 +67,68 @@ export function loadEffects() {
 }
 
 /**
- * iPhones treat Web Audio like a ringtone and mute it with the silent switch, while the menu music plays on.
- * As "playback", games are heard whenever the volume is up. Turning sound off gives the phone back to other apps.
+ * iPhones treat Web Audio like a ringtone and mute it with the silent switch, even with the volume up.
+ * As "playback", games are heard anyway. Turning sound off gives the phone back to other apps.
  */
 function claimSpeaker() {
 	const { audioSession } = navigator as Navigator & { audioSession?: { type: string } };
 	if (audioSession) audioSession.type = preferences.isSoundOn() ? "playback" : "auto";
 }
 
-/** Browsers only allow sound after a tap or key press. Called on each one, because phones can suspend sound again. */
+function closeContext() {
+	songs?.stop();
+	songs = undefined;
+	loop = undefined;
+	context?.close().catch(() => {
+		// Already closed
+	});
+	context = undefined;
+}
+
+function openContext() {
+	closeContext();
+	context = new AudioContext({ latencyHint: "interactive" });
+	checked = { clock: 0, at: performance.now() };
+	playMusic();
+}
+
+/**
+ * After a call, a locked screen or a visit to another app, iPhones can leave a context that says it's running
+ * but never makes another sound, and resuming it does nothing. Its clock gives it away.
+ */
+function isDead({ state, currentTime }: AudioContext) {
+	if (!isOpenedByTap) return state !== "running" || currentTime === 0;
+	return currentTime === checked.clock && performance.now() - checked.at > STARTUP_MS;
+}
+
+/** Browsers only allow sound after a tap or key press. Called on each one, because phones can stop sound again. */
 export function unlockAudio() {
 	claimSpeaker();
-	context ??= new AudioContext({ latencyHint: "interactive" });
-	if (context.state !== "running") void context.resume();
-	return context;
+	if (!context || isDead(context)) {
+		isOpenedByTap = true;
+		openContext();
+	} else if (context.currentTime !== checked.clock) {
+		checked = { clock: context.currentTime, at: performance.now() };
+	}
+	if (context?.state !== "running") resume();
+}
+
+function resume() {
+	context?.resume().catch(() => {
+		// Not allowed yet, or closed since. The next tap tries again
+	});
+}
+
+/** Phones keep playing sound from a page nobody can see, so it stops here and starts afresh on the way back. */
+export function handleVisibility() {
+	if (document.hidden) {
+		closeContext();
+		return;
+	}
+	if (context || !music) return;
+	isOpenedByTap = false;
+	openContext();
+	resume();
 }
 
 const toRate = (semitones: number) => 2 ** (semitones / 12);
@@ -111,26 +180,63 @@ export function playIncoming(level: number) {
 	playSweep({ type: "sawtooth", from, to: from * toRate(7 + level * 5), seconds: 1.1, volume: 0.07 });
 }
 
-export function playSong(name: SongName, rate = 1) {
-	if (!preferences.isSoundOn()) return;
-	songs ??= createSongPlayer(unlockAudio());
-	songs.play(name, rate);
+function loadLoop(name: LoopName) {
+	const loading = loops.get(name) ?? download(LOOPS[name].url, LOOP_SAMPLE_RATE);
+	loops.set(name, loading);
+	loading.catch(() => loops.delete(name));
+	return loading;
 }
-export const stopSong = () => songs?.stop();
 
-/** Longer background tracks are streamed, since nobody is waiting on them. */
-let loop: HTMLAudioElement | undefined;
-export function playLoop(name: keyof typeof LOOPS) {
-	stopLoop();
-	if (!preferences.isSoundOn()) return;
-	loop = new Audio(LOOPS[name].url.href);
+async function startLoop(name: LoopName) {
+	const target = context;
+	const buffer = await loadLoop(name).catch(() => undefined);
+	// The player may have moved on while it downloaded
+	if (!buffer || !target || target !== context || loop || music?.name !== name) return;
+	loop = target.createBufferSource();
+	const gain = target.createGain();
+	loop.buffer = buffer;
 	loop.loop = true;
-	loop.volume = LOOPS[name].volume;
-	loop.play().catch(() => {
-		// Blocked until the first tap; the page tries again then
-	});
+	gain.gain.value = LOOPS[name].volume;
+	loop.connect(gain).connect(target.destination);
+	loop.start();
+}
+
+function playMusic() {
+	if (!context || !music || !preferences.isSoundOn()) return;
+	if (music.type === "loop") {
+		void startLoop(music.name);
+		return;
+	}
+	songs ??= createSongPlayer(context);
+	songs.play(music.name, music.rate);
+}
+
+function setMusic(next: Music) {
+	music = next;
+	if (document.hidden) return;
+	if (context) playMusic();
+	else {
+		isOpenedByTap = false;
+		openContext();
+	}
+}
+
+export function playSong(name: SongName, rate = 1) {
+	stopLoop();
+	setMusic({ type: "song", name, rate });
+}
+export function stopSong() {
+	if (music?.type === "song") music = undefined;
+	songs?.stop();
+}
+
+export function playLoop(name: LoopName) {
+	stopLoop();
+	stopSong();
+	setMusic({ type: "loop", name });
 }
 export function stopLoop() {
-	loop?.pause();
+	if (music?.type === "loop") music = undefined;
+	loop?.stop();
 	loop = undefined;
 }
