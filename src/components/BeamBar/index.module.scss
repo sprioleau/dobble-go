@@ -1,17 +1,17 @@
-/* The canvas is taller than the bar, so the clash and its sparks can burst out of it */
+/* The drawing is taller than the bar, so the swollen fronts of the beams fit */
 .bar {
 	position: relative;
 	flex: 1;
 	min-width: 0;
 	height: 30px;
 
-	canvas {
+	svg {
 		position: absolute;
 		z-index: 1;
 		left: 0;
 		top: 50%;
 		width: 100%;
-		height: 78px;
+		height: 62px;
 		translate: 0 -50%;
 		pointer-events: none;
 	}
