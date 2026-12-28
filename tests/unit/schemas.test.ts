@@ -22,14 +22,14 @@ describe("scoreFormDataSchema", () => {
 	it("caps the score at what the difficulty allows", () => {
 		// Easy: 11 matches + 45 seconds
 		expect(getMaxScore("easy")).toBe(56);
-		// Medium: 29 matches + 120 seconds
-		expect(getMaxScore("medium")).toBe(149);
+		// Medium: 20 matches + 100 seconds
+		expect(getMaxScore("medium")).toBe(120);
 
 		expect(parse({ name: "Ada", score: "56", difficulty: "easy" }).success).toBe(true);
 		expect(parse({ name: "Ada", score: "57", difficulty: "easy" }).error?.issues[0]?.message).toBe(
 			"That score isn't possible.",
 		);
-		expect(parse({ name: "Ada", score: "149", difficulty: "medium" }).success).toBe(true);
+		expect(parse({ name: "Ada", score: "120", difficulty: "medium" }).success).toBe(true);
 	});
 
 	it("rejects negative, fractional and missing scores or difficulties", () => {
