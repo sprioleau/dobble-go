@@ -551,8 +551,15 @@
 			line-height: 1.15;
 		}
 
+		/* The score sits by the face, with the name on its own line below */
 		.name {
-			max-width: 44px;
+			order: 1;
+			flex-basis: 100%;
+			font-size: 0.6875rem;
+		}
+
+		.suffering {
+			order: 2;
 		}
 
 		.suffering {
@@ -868,6 +875,10 @@
 
 	&[data-players="4"] {
 		font-size: 0.9375rem;
+
+		@media (max-width: 420px) {
+			font-size: 0.8125rem;
+		}
 
 		thead th {
 			width: 17.5%;
