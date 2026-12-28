@@ -72,7 +72,7 @@ export function loadEffects() {
  */
 function claimSpeaker() {
 	const { audioSession } = navigator as Navigator & { audioSession?: { type: string } };
-	if (audioSession) audioSession.type = preferences.isSoundOn() ? "playback" : "auto";
+	if (audioSession) audioSession.type = preferences.isSoundOn() && !document.hidden ? "playback" : "auto";
 }
 
 function closeContext() {
@@ -121,6 +121,7 @@ function resume() {
 
 /** Phones keep playing sound from a page nobody can see, so it stops here and starts afresh on the way back. */
 export function handleVisibility() {
+	claimSpeaker();
 	if (document.hidden) {
 		closeContext();
 		return;

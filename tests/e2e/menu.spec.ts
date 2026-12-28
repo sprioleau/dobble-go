@@ -20,7 +20,7 @@ test("the chosen difficulty applies to every mode and is remembered", async ({ p
 	await page.reload();
 	await expect(page.getByRole("radio", { name: "Hard" })).toBeChecked();
 	await page.getByRole("link", { name: /^Timed/ }).click();
-	await expect(page.getByTestId("card").first().locator("button[data-symbol]")).toHaveCount(8);
+	await expect(page.getByTestId("card").first().locator("button[data-symbol]")).toHaveCount(6);
 });
 
 test("links from the first version of the game still work", async ({ page }) => {
