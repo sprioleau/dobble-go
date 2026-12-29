@@ -26,7 +26,7 @@ const MOVE_MS = 450;
 const MINI_GAP = 14;
 const BOARD_EDGE = 16;
 /** Just enough for the outline and its ring, because two disks share the height of one screen. */
-const SHARED_EDGE = 14;
+const SHARED_EDGE = { part: 0.035, most: 14 };
 const THINNEST_LINE = 3;
 /** Between the arcs of a ring that several attacks share. */
 const ARC_GAP_DEGREES = 6;
@@ -105,6 +105,8 @@ export class Board {
 	readonly element = document.createElement("div");
 	disks: Disk[] = [];
 	private readonly options: BoardOptions;
+	/** The disk that joined the table last. */
+	private newest: Disk | undefined;
 	private readonly table = document.createElement("ul");
 	private readonly space: Element;
 	private readonly resizer: ResizeObserver;
@@ -186,17 +188,20 @@ export class Board {
 	}
 
 	private dealNext(tapped: Disk) {
-		const kept = this.disks.find((disk) => disk !== tapped);
+		// The older disk always leaves, whichever was tapped. Otherwise a player could keep one disk and learn it by heart
+		const kept = this.disks.find((disk) => disk === this.newest) ?? this.disks.find((disk) => disk !== tapped);
+		const leaving = this.disks.find((disk) => disk !== kept);
 		// With decoys or three real disks everything changes, or the disk that stayed would give it away
-		if (this.decoys > 0 || this.realDisks > 2 || !kept) {
+		if (this.decoys > 0 || this.realDisks > 2 || !kept || !leaving) {
 			this.deal();
 			return;
 		}
 		const { match, disk: data } = dealNextDisk(kept, this.match, this.size);
 		this.match = match;
-		const next = this.createDisk(data, this.disks.indexOf(tapped));
-		tapped.element.replaceWith(next.element);
-		this.disks = this.disks.map((disk) => (disk === tapped ? next : disk));
+		const next = this.createDisk(data, this.disks.indexOf(leaving));
+		this.newest = next;
+		leaving.element.replaceWith(next.element);
+		this.disks = this.disks.map((disk) => (disk === leaving ? next : disk));
 		this.keepClearOfFinger();
 	}
 
@@ -641,7 +646,8 @@ export class Board {
 		if (!width || !height || !this.disks.length) return;
 		const { isMini = false } = this.options;
 		const gap = isMini ? MINI_GAP : Math.min(40, Math.max(26, Math.min(width, height) * 0.06));
-		const edge = isMini ? gap : this.options.shared ? SHARED_EDGE : BOARD_EDGE;
+		const sharedEdge = Math.min(SHARED_EDGE.most, Math.min(width, height) * SHARED_EDGE.part);
+		const edge = isMini ? gap : this.options.shared ? sharedEdge : BOARD_EDGE;
 		const decoys = this.disks.filter(({ isReal }) => !isReal).length;
 		const count = this.disks.length - (isMini ? decoys : 0);
 		if (isMini) this.showDecoyCount(decoys);

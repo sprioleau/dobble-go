@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { clickSymbol, getMatch, readNumber, startGame, winTimedGame } from "./helpers";
+import { clickSymbol, getDiskSymbols, getMatch, readNumber, startGame, winTimedGame } from "./helpers";
 
 test.describe("timed", () => {
 	test("a correct pick scores a point, blasts confetti and deals a new disk", async ({ page }) => {
@@ -10,6 +10,19 @@ test.describe("timed", () => {
 		await expect(page.locator("canvas")).toBeAttached();
 		await expect(page.getByTestId("score")).toHaveText("1");
 		await expect(page.getByTestId("remaining-cards")).toHaveText("10");
+	});
+
+	test("no disk stays for more than two matches, even for somebody who always taps the same one", async ({ page }) => {
+		await startGame(page);
+		const seen: string[][] = [];
+		for (let match = 0; match < 7; match++) {
+			seen.push((await getDiskSymbols(page)).map((symbols) => [...symbols].sort((a, b) => a - b).join()));
+			await clickSymbol(page, (await getMatch(page)).match, 1);
+			await expect(page.getByTestId("score")).toHaveText(String(match + 1));
+		}
+		for (const [index, disks] of seen.entries()) {
+			for (const disk of disks) expect(seen[index + 2] ?? []).not.toContain(disk);
+		}
 	});
 
 	for (const [difficulty, scoreAfterMiss] of [

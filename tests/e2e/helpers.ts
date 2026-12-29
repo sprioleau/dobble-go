@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { type Format, SHARED_FORMATS, type SharedFormat } from "@/game/settings";
 
-const getDiskSymbols = (page: Page) =>
+export const getDiskSymbols = (page: Page) =>
 	page
 		.getByTestId("card")
 		.evaluateAll((disks) =>
