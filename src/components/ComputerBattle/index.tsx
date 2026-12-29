@@ -55,7 +55,7 @@ type RoundProps = { difficulty: Difficulty; choices: Choices; onRestart: () => v
 function Round({ difficulty, choices: { character, format }, onRestart, onChange }: RoundProps) {
 	const stagesRef = useRef<HTMLElement[]>([]);
 	const { teams } = FORMATS[format];
-	const [rivals] = useState(() => getComputerPlayers(difficulty, teams.length - 1, character));
+	const [rivals] = useState(() => getComputerPlayers(difficulty, teams.length - 1, [character]));
 	const [initialView] = useState(() => createInitialBattleView(teams));
 	const people = [{ name: "You", character }, ...rivals];
 	const { view, isPaused, isPlaying, togglePause } = useGame({

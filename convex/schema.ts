@@ -59,6 +59,7 @@ const sideValidator = v.object({
 		}),
 	),
 	clearUntil: v.optional(v.number()),
+	screen: v.optional(v.number()),
 });
 
 export default defineSchema({
@@ -74,6 +75,8 @@ export default defineSchema({
 		players: v.array(
 			v.object({
 				token: v.string(),
+				/** 1 for the second person at a screen. They share its token. */
+				seat: v.optional(v.number()),
 				name: v.string(),
 				character: characterValidator,
 				/** Only used in team games: 0 or 1. */

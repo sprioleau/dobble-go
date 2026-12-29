@@ -70,6 +70,8 @@ export type BoardOptions = {
 		getTurn: () => number;
 		/** A key for each symbol, for two people at one keyboard. */
 		keys: string;
+		/** The other player is a teammate, so a wrong tap costs less time. */
+		isTogether?: boolean;
 	};
 	onMatch?: (point: Point, symbol: number) => void;
 	onMiss?: (point: Point) => void;
@@ -220,6 +222,16 @@ export class Board {
 		const elements = this.disks.flatMap((disk) => this.getSymbolElement(disk, this.match) ?? []);
 		for (const element of elements) element.dataset.isMatch = "true";
 		return elements.map((element) => element.getBoundingClientRect());
+	}
+
+	/** Makes the match wiggle, for somebody whose teammate has been waiting. */
+	hint() {
+		for (const disk of this.disks) {
+			this.getSymbolElement(disk, this.match)?.animate(
+				[1, 1.35, 1, 1.35, 1].map((scale) => ({ scale })),
+				900,
+			);
+		}
 	}
 
 	private replaceAll(disks: DiskData[]) {
@@ -419,7 +431,8 @@ export class Board {
 
 	/** A wrong pick: the board shakes and ignores taps for a moment. */
 	shake(isPenalty = true) {
-		if (isPenalty) this.lockedFor = this.options.shared ? SHARED_WRONG_PAUSE_SECONDS : WRONG_PAUSE_SECONDS;
+		const isRace = this.options.shared && !this.options.shared.isTogether;
+		if (isPenalty) this.lockedFor = isRace ? SHARED_WRONG_PAUSE_SECONDS : WRONG_PAUSE_SECONDS;
 		this.showLock();
 		this.element.animate(
 			[0, -10, 9, -6, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })),

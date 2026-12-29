@@ -84,7 +84,7 @@
 	position: absolute;
 	inset: 0;
 	overflow: hidden;
-	background: linear-gradient(#ff7a45 50%, #3a7dff 0);
+	background: linear-gradient(var(--half-1) 50%, var(--half-0) 0);
 
 	&::before,
 	&::after {
@@ -115,7 +115,7 @@
 	}
 
 	[data-seating="beside"] > & {
-		background: linear-gradient(to right, #3a7dff 50%, #ff7a45 0);
+		background: linear-gradient(to right, var(--half-0) 50%, var(--half-1) 0);
 
 		&::before {
 			inset: -100px 0;
@@ -267,7 +267,7 @@
 	zoom: var(--zoom);
 }
 
-.pause {
+.clock {
 	display: grid;
 	place-items: center;
 	width: 50px;
@@ -295,6 +295,7 @@
 .count,
 .panel {
 	position: absolute;
+	/* Over the symbols that rain down after a win */
 	z-index: 5;
 	left: var(--edge-left);
 	right: var(--edge-right);
@@ -385,7 +386,7 @@
 
 	> button {
 		padding-inline: 0.8em;
-		font-size: clamp(1rem, 5.6cqmin, 1.375rem);
+		font-size: clamp(0.9375rem, 5cqmin, 1.375rem);
 	}
 }
 
@@ -572,5 +573,269 @@
 		.value {
 			zoom: 1;
 		}
+	}
+}
+
+/* The ways two people can play */
+.formats {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.75rem;
+	width: 100%;
+
+	button {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.25rem;
+		padding: 0.625rem 0;
+		text-align: center;
+		background-color: var(--color-yellow);
+		border: var(--border-width) solid var(--color-black);
+		border-radius: 1rem;
+		box-shadow: var(--small-drop-shadow);
+
+		&:active {
+			translate: 4px 4px;
+			box-shadow: none;
+		}
+	}
+
+	b {
+		font-size: clamp(0.875rem, 4.2cqw, 1rem);
+		line-height: 1.2;
+		white-space: nowrap;
+	}
+
+	small {
+		font-size: 0.8125rem;
+		line-height: 1.2;
+	}
+
+	/* A phone held sideways */
+	@media (max-height: 480px) {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+
+		small {
+			display: none;
+		}
+	}
+}
+
+.sides {
+	display: flex;
+	justify-content: center;
+	gap: 3px;
+	margin-bottom: 0.25rem;
+
+	> span {
+		display: flex;
+		flex: none;
+		padding: 3px 2px;
+		border: 3px solid var(--color-black);
+		border-radius: 0.625rem;
+		background-color: #4f93ff;
+
+		&[data-team="1"] {
+			background-color: #ff7a45;
+		}
+	}
+}
+
+.member {
+	display: grid;
+	justify-items: center;
+	flex: none;
+	width: clamp(17px, 9.6vw - 14px, 34px);
+
+	@media (max-height: 480px) {
+		width: 22px;
+	}
+
+	> span {
+		width: 100%;
+	}
+
+	i {
+		font-size: 0.75rem;
+		font-style: normal;
+		font-weight: 700;
+		line-height: 1.1;
+	}
+}
+
+/* Everyone who isn't at this screen */
+.faces {
+	position: relative;
+	display: block;
+}
+
+.other {
+	position: relative;
+	display: block;
+	width: 44px;
+
+	&[data-is-out="true"] {
+		opacity: 0.35;
+	}
+
+	.attacks {
+		inset: auto auto -8px 50%;
+		translate: -50% 0;
+		zoom: 0.5;
+	}
+}
+
+.hop {
+	display: block;
+	animation: hop 0.35s ease-out;
+}
+
+@keyframes hop {
+	40% {
+		translate: 0 -7px;
+		scale: 1.12;
+	}
+}
+
+/* A teammate somewhere else peeks out from behind the player */
+.player .other {
+	position: absolute;
+	bottom: 34px;
+	left: -14px;
+	width: 32px;
+}
+
+/* Teammates: one color on both halves, and their rivals on the line between them */
+.arena[data-sides="together"] .floor {
+	background: var(--half-0);
+
+	&::after {
+		display: none;
+	}
+}
+
+.arena[data-sides="together"][data-seating="facing"] {
+	/* The same room on both sides, although only one of them has the notch */
+	--edge-top: calc(max(var(--top), var(--bottom)) + 6px);
+	--edge-bottom: var(--edge-top);
+	--strip: calc(62px * var(--zoom));
+
+	.stage {
+		right: var(--edge-right);
+
+		&[data-seat="0"] {
+			top: calc(50% + var(--strip) / 2);
+		}
+
+		&[data-seat="1"] {
+			bottom: calc(50% + var(--strip) / 2);
+		}
+	}
+
+	.beam {
+		top: calc(50% - var(--strip) / 2);
+		bottom: auto;
+		height: var(--strip);
+		left: calc(var(--edge-left) + 60px * var(--zoom));
+		right: calc(var(--edge-right) + (50px + 46px * var(--others)) * var(--zoom));
+		width: auto;
+
+		> div {
+			width: calc(100cqw / var(--zoom));
+			rotate: none;
+		}
+	}
+
+	/* Each half's corners, which a round disk leaves free */
+	.player {
+		left: var(--edge-left);
+		right: var(--edge-right);
+		width: auto;
+		height: auto;
+		display: block;
+		pointer-events: none;
+
+		&[data-seat="0"] {
+			top: calc(50% + var(--strip) / 2 / var(--zoom));
+		}
+
+		&[data-seat="1"] {
+			bottom: calc(50% + var(--strip) / 2 / var(--zoom));
+		}
+
+		> * {
+			position: absolute;
+		}
+
+		.faces {
+			left: 0;
+			bottom: 0;
+		}
+
+		.score {
+			right: 2px;
+			bottom: 2px;
+		}
+
+		.pips {
+			left: 0;
+			top: 4px;
+			display: grid;
+			grid-template-columns: auto auto;
+		}
+
+		.value {
+			right: 2px;
+			top: 4px;
+		}
+
+		.attacks {
+			inset: auto auto 52px 0;
+			flex-direction: column;
+			zoom: 0.85;
+		}
+	}
+}
+
+.rivals {
+	position: absolute;
+	z-index: 4;
+	top: 50%;
+	right: var(--edge-right);
+	translate: 0 -50%;
+	zoom: var(--zoom);
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+
+/* Side by side, both halves share the bar along the top: each player at their own end of it, and the rivals in the middle */
+.arena[data-sides="together"][data-seating="beside"] {
+	.beam {
+		right: calc(326px + 50px + 46px * var(--others));
+	}
+
+	.rivals {
+		top: calc(var(--edge-top) + 39px);
+		right: 326px;
+	}
+
+	@container (max-width: 1100px) {
+		.beam {
+			right: calc(250px + 50px + 46px * var(--others));
+		}
+
+		.rivals {
+			right: 250px;
+		}
+	}
+}
+
+.arena[data-state="paused"],
+.arena[data-state="over"],
+.arena[data-state="setup"] {
+	.rivals {
+		visibility: hidden;
 	}
 }

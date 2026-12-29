@@ -67,11 +67,11 @@ const FIGHTERS: Record<Difficulty, [Fighter, Fighter, Fighter, Fighter]> = {
 	],
 };
 
-/** Everybody on the computer's side of the table, leaving out whoever looks like the player. */
-export const getComputerPlayers = (difficulty: Difficulty, count: number, me: Character): Rival[] => {
+/** Everybody on the computer's side of the table, leaving out whoever looks like a person who is playing. */
+export const getComputerPlayers = (difficulty: Difficulty, count: number, people: Character[]): Rival[] => {
 	const { pace, miss } = BATTLE[difficulty];
 	return FIGHTERS[difficulty]
-		.filter(({ character }) => character.animal !== me.animal)
+		.filter(({ character }) => people.every(({ animal }) => animal !== character.animal))
 		.slice(0, count)
 		.map((fighter, index) => ({ ...fighter, pace: pace * (1 + index * 0.08), miss }));
 };
@@ -86,4 +86,16 @@ export const FORMATS: Record<Format, { name: string; text: string; teams: readon
 	four: { name: "4 solo", text: "Everyone against everyone", teams: [0, 1, 2, 3] },
 	pairs: { name: "2 v 2", text: "You and a teammate share points and combos", teams: [0, 0, 1, 1] },
 	outnumbered: { name: "1 v 2", text: "Two against you, but your points count double", teams: [0, 1, 1] },
+};
+
+/** The ways for two people to play at one screen. The first two players are the people, and the rest are computers. */
+export const SHARED_FORMAT_KEYS = ["against", "duoOne", "duoTwo", "mixed"] as const;
+export type SharedFormat = (typeof SHARED_FORMAT_KEYS)[number];
+export const isSharedFormat = (value: unknown): value is SharedFormat =>
+	SHARED_FORMAT_KEYS.includes(value as SharedFormat);
+export const SHARED_FORMATS: Record<SharedFormat, { name: string; text: string; teams: readonly number[] }> = {
+	against: { name: "Face off", text: "First to tap gets the point", teams: [0, 1] },
+	duoOne: { name: "Team up 2 v 1", text: "Both of you against a computer", teams: [0, 0, 1] },
+	duoTwo: { name: "Team up 2 v 2", text: "Both of you against two", teams: [0, 0, 1, 1] },
+	mixed: { name: "Rivals 2 v 2", text: "A computer teammate each", teams: [0, 1, 0, 1] },
 };

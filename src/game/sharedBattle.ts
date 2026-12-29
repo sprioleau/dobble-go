@@ -1,15 +1,17 @@
-import { getBadgeSvg, SAME_SCREEN_ATTACKS } from "./attacks";
-import { getComboPitch, playEffect, playIncoming } from "./audio";
-import { type ShownAttack, toShown } from "./battle";
+import { getBadgeSvg } from "./attacks";
+import { playEffect, playIncoming } from "./audio";
+import { cheerMatch, getBeamShares, type OnlineMoves, type ShownAttack, toShown } from "./battle";
 import type { BeamShare } from "./beam";
 import { Board } from "./board";
-import { dealTable, type Point } from "./deal";
+import { createComputer } from "./computer";
+import { type DiskData, dealTable, type Point } from "./deal";
 import { celebrate, flyBadge, getEffectsLayer, joinSymbols, showPoints } from "./effects";
-import { boo, cheer } from "./feedback";
+import { boo } from "./feedback";
 import type { Game, GameView } from "./game";
 import {
 	applyMatch,
 	applyMiss,
+	type Battle,
 	createBattle,
 	DOUBLE_POINTS_MS,
 	FLIGHT_MS,
@@ -17,39 +19,49 @@ import {
 	getCombo,
 	getMatchesPerAttack,
 	getMatchValue,
-	getShares,
 	getSide,
+	type IncomingAttack,
 	isLastStand,
 	MAX_LEVEL,
 	ROUND_MS,
 	settle,
 } from "./rules";
-import { BATTLE, type Difficulty } from "./settings";
+import { BATTLE, type Difficulty, type Rival } from "./settings";
 
 const COUNTS = 3;
 /** Long enough for two people to put their hands in place. */
 const COUNTDOWN_MS = 2_700;
-/** After each point both players see what the match was, and then get two new disks at the same moment. */
-const REVEAL_MS = 850;
+/** After a point in a race, both players see what the match was, and then get two new disks at the same moment. */
+const RACE_REVEAL_MS = 850;
+/** Teammates have both seen it already, and their rivals aren't waiting. */
+const TOGETHER_REVEAL_MS = 300;
+/** Once one teammate has found the match, the other gets a nudge, and later new disks. Nobody can freeze the team. */
+const NUDGE_MS = 3_500;
+const MOVE_ON_MS = 8_000;
 const DOUBLE_POINTS_TEMPO = 1.15;
-/** Only one player scores each time, so a run of matches is broken by a wrong tap and never by time. */
-const COMBO_MS = ROUND_MS * 10;
+/** In a race only one player scores each time, so a run of matches is broken by a wrong tap and never by time. */
+const RACE_COMBO_MS = ROUND_MS * 10;
 /** Two people are rarely equally quick. Without this, the first to pull ahead mostly stays there. */
 const CLOSE_FIGHT = { goal: 20, catchUp: 3 };
+/** Two people at one pair of disks find fewer matches than two people with a pair each, so computers wait for them. */
+const COMPUTER_PATIENCE: Record<Difficulty, number> = { easy: 1.3, medium: 1.15, hard: 1.15, extreme: 1.15 };
 /** A key for each symbol, by the keys' places on the keyboard. */
 export const SEAT_KEYS = ["QWERASDF", "YUIOHJKL"] as const;
 
-export type SeatView = {
+export type SharedPlayer = {
+	team: number;
 	score: number;
 	bestStreak: number;
 	attacksSent: number;
 	wrong: number;
+	isOut: boolean;
+	attacks: ShownAttack[];
 	/** What the next match is worth. */
 	value: number;
-	/** Matches towards the next attack, and how strong it will be. */
+	/** Matches towards the team's next attack, how many it takes, and how strong it will be. */
 	charge: number;
+	perAttack: number;
 	level: number;
-	attacks: ShownAttack[];
 	isLastStand: boolean;
 };
 export type SharedView = GameView & {
@@ -58,123 +70,171 @@ export type SharedView = GameView & {
 	timeLeft: number;
 	isDouble: boolean;
 	isSuddenDeath: boolean;
-	perAttack: number;
-	seats: [SeatView, SeatView];
+	/** Which players sit at this screen. */
+	seats: readonly [number, number];
+	/** They are on the same team. */
+	isTogether: boolean;
+	players: SharedPlayer[];
+	/** The bar, with the first seat's team at its start. */
 	shares: BeamShare[];
 	winner: number | null;
 };
 
-const EMPTY_SEAT: SeatView = {
-	score: 0,
-	bestStreak: 0,
-	attacksSent: 0,
-	wrong: 0,
-	value: 1,
-	charge: 0,
-	level: 1,
-	attacks: [],
-	isLastStand: false,
-};
-export const INITIAL_SHARED_VIEW: SharedView = {
-	count: COUNTS,
-	timeLeft: 1,
-	isDouble: false,
-	isSuddenDeath: false,
-	perAttack: 3,
-	seats: [EMPTY_SEAT, EMPTY_SEAT],
-	shares: [
-		{ color: 0, share: 0.5 },
-		{ color: 1, share: 0.5 },
-	],
-	winner: null,
-	isOver: false,
-};
+export const getSharedTeamScore = ({ players }: SharedView, team: number) =>
+	players.reduce((total, player) => total + (player.team === team ? player.score : 0), 0);
 
-type Options = {
-	difficulty: Difficulty;
+type PairOptions = {
+	/** The two players here, and where their disks go. */
+	seats: readonly [number, number];
+	stages: HTMLElement[];
+	/** Where attacks to and from everyone else fly. */
+	getFace: (player: number) => Element | undefined;
 	/** How many degrees each seat is turned on the screen right now. */
 	getTurn: (seat: number) => number;
+	battle: Battle;
+	symbols: number;
+	countdownMs: number;
+	onMatch: (seat: number, point: Point, symbol: number) => void;
+	onMiss: (seat: number, point: Point) => void;
+	/** A seat got new disks without finding the match. */
+	onSkip?: (seat: number) => void;
 };
+type Pair = { match: number; disks: DiskData[] };
 
-/** Two people at one screen, each with a disk of their own. Whoever taps the match on their disk first gets the point. */
-export function createSharedBattle(stages: HTMLElement[], { difficulty, getTurn }: Options): Game<SharedView> {
-	const { symbols } = BATTLE[difficulty];
+/**
+ * Two people at one screen, each with one disk of a pair. Rivals race: whoever taps the match on their own disk
+ * first gets the point. Teammates both find it: the first to do so shows the other what to look for.
+ */
+function createPair(options: PairOptions) {
+	const { seats, stages, getTurn, symbols, countdownMs } = options;
+	const isTogether = getSide(options.battle, seats[0]).team === getSide(options.battle, seats[1]).team;
 	const seen = new Map<string, "flying" | "landed">();
+	const hasFound = [false, false];
 	let now = 0;
-	let battle = createBattle(COUNTDOWN_MS, COMBO_MS, [0, 1], CLOSE_FIGHT);
-	let match: number | undefined;
+	let firstFoundAt: number | undefined;
+	let hasNudged = false;
 	let dealAt: number | undefined;
 	let isStopped = false;
 	let isHidden = true;
+	let wasOver = false;
 
-	const boards = stages.map(
+	const dealPair = (previous?: Pair): Pair => dealTable({ symbolsPerDisk: symbols }, previous?.match);
+	let pair = dealPair();
+	// Dealt early, so an online player can send it along with the match
+	let nextPair = dealPair(pair);
+
+	const boards = stages.slice(0, 2).map(
 		(stage, seat) =>
 			new Board(stage, {
 				symbolsPerDisk: symbols,
-				shared: { getTurn: () => getTurn(seat), keys: SEAT_KEYS[seat] ?? "" },
-				onMatch: (point) => score(seat, point),
-				onMiss(point) {
-					battle = applyMiss(battle, seat, now);
-					boo(point, "-1", getTurn(seat));
-				},
+				shared: { getTurn: () => getTurn(seat), keys: SEAT_KEYS[seat] ?? "", isTogether },
+				onMatch: (point) => find(seat, point),
+				onMiss: (point) => options.onMiss(seat, point),
 			}),
 	);
+	const getBoard = (seat: number) => boards[seat] as Board;
+	const getSeat = (player: number) => seats.indexOf(player);
+	const getPlace = (player: number) =>
+		(boards[getSeat(player)]?.element ?? options.getFace(player))?.getBoundingClientRect();
 
-	function deal() {
-		const table = dealTable({ symbolsPerDisk: symbols }, match);
-		match = table.match;
-		dealAt = undefined;
-		for (const [seat, board] of boards.entries()) board.show(table.disks.slice(seat, seat + 1), table.match);
+	function showPair() {
+		for (const [seat, board] of boards.entries()) board.show(pair.disks.slice(seat, seat + 1), pair.match);
 	}
-	deal();
+	showPair();
 
-	function score(seat: number, point: Point) {
-		if (match === undefined || dealAt !== undefined) return;
-		const { count } = getCombo(battle, seat, now);
-		const result = applyMatch(battle, seat, now, Math.random, SAME_SCREEN_ATTACKS);
-		battle = result.battle;
-		cheer(point, `+${result.points}`, "bonus", getComboPitch(count + 1), getTurn(seat));
+	function find(seat: number, point: Point) {
+		if (dealAt !== undefined || hasFound[seat]) return;
+		const symbol = pair.match;
+		if (isTogether) hasFound[seat] = true;
+		else hasFound.fill(true);
+		firstFoundAt ??= now;
+		options.onMatch(seat, point, symbol);
+		if (!hasFound.every(Boolean)) {
+			getBoard(seat).reveal();
+			return;
+		}
 		joinSymbols(
-			match,
+			symbol,
 			boards.flatMap((board) => board.reveal()),
 		);
-		dealAt = now + REVEAL_MS;
+		dealAt = now + (isTogether ? TOGETHER_REVEAL_MS : RACE_REVEAL_MS);
+		// Whoever lost the race, or was never asked, has new disks too
+		if (!isTogether) options.onSkip?.(1 - seat);
+	}
+
+	function moveOn() {
+		pair = nextPair;
+		nextPair = dealPair(pair);
+		hasFound.fill(false);
+		hasNudged = false;
+		firstFoundAt = undefined;
+		dealAt = undefined;
+		showPair();
+	}
+
+	/** Keeps the team going when one of them can't find it, or has walked off. */
+	function helpAlong() {
+		if (firstFoundAt === undefined || dealAt !== undefined) return;
+		const late = hasFound.indexOf(false);
+		if (now - firstFoundAt >= MOVE_ON_MS) {
+			hasFound[late] = true;
+			options.onSkip?.(late);
+			moveOn();
+		} else if (!hasNudged && now - firstFoundAt >= NUDGE_MS) {
+			hasNudged = true;
+			getBoard(late).hint();
+		}
+	}
+
+	function fly(target: number, { kind, level, from: sender, landsAt }: IncomingAttack) {
+		const [from, to] = [getPlace(sender), getPlace(target)];
+		const isOurs = getSeat(sender) >= 0 || getSeat(target) >= 0;
+		if (from && to) {
+			flyBadge(getBadgeSvg(kind, level), {
+				level,
+				size: isOurs ? 1 : 0.5,
+				from,
+				to,
+				duration: FLIGHT_MS,
+				elapsed: Math.max(0, FLIGHT_MS - (landsAt - now)),
+			});
+		}
+		if (getSeat(target) >= 0) playIncoming(level);
+		else if (isOurs) playEffect("levelUp", (level - 1) * 3);
+	}
+
+	function land(target: number, { level, from }: IncomingAttack) {
+		const board = boards[getSeat(target)];
+		if (board) {
+			board.shake(false);
+			playEffect("incorrect", (1 - level) * 3);
+		}
+		const sender = getPlace(from);
+		if (getSeat(from) < 0 || !sender) return;
+		const { x, y, width, height } = sender;
+		showPoints(x + width / 2, y + height / 2, `+${level}`, "bonus", getTurn(getSeat(from)));
 	}
 
 	/** Starts, lands and ends attacks to match the rules' view of the battle. */
-	function showAttacks() {
-		for (const [target, board] of boards.entries()) {
-			const side = getSide(battle, target);
+	function showAttacks(battle: Battle) {
+		for (const [target, side] of battle.sides.entries()) {
 			for (const attack of side.attacks) {
-				const { kind, level, from, landsAt } = attack;
-				const key = `${target}-${kind}-${landsAt}`;
+				const key = `${target}-${attack.from}-${attack.kind}-${attack.landsAt}`;
 				if (!seen.has(key)) {
 					seen.set(key, "flying");
-					flyBadge(getBadgeSvg(kind, level), {
-						level,
-						size: 1,
-						from: (boards[from] as Board).element.getBoundingClientRect(),
-						to: board.element.getBoundingClientRect(),
-						duration: FLIGHT_MS,
-						elapsed: Math.max(0, FLIGHT_MS - (landsAt - now)),
-					});
-					playIncoming(level);
+					if (attack.landsAt > now) fly(target, attack);
 				}
-				if (landsAt > now || seen.get(key) === "landed") continue;
+				if (attack.landsAt > now || seen.get(key) === "landed") continue;
 				seen.set(key, "landed");
-				board.shake(false);
-				playEffect("incorrect", (1 - level) * 3);
-				const { x, y, width, height } = (boards[from] as Board).element.getBoundingClientRect();
-				showPoints(x + width / 2, y + height / 2, `+${level}`, "bonus", getTurn(from));
+				land(target, attack);
 			}
-			board.setAttacks(getActiveAttacks(side, now));
+			boards[getSeat(target)]?.setAttacks(getActiveAttacks(side, now));
 		}
 	}
 
 	function updateBoards() {
 		for (const board of boards) board.setStopped(isStopped || isHidden);
 	}
-
 	function handleKeyDown({ code, repeat, metaKey, ctrlKey, altKey }: KeyboardEvent) {
 		if (repeat || metaKey || ctrlKey || altKey) return;
 		for (const [seat, keys] of SEAT_KEYS.entries()) {
@@ -185,67 +245,221 @@ export function createSharedBattle(stages: HTMLElement[], { difficulty, getTurn 
 	addEventListener("keydown", handleKeyDown);
 
 	return {
-		tick(seconds) {
-			if (battle.winner !== null) return;
-			now += seconds * 1000;
-			battle = settle(battle, now);
-			if (battle.winner !== null) {
-				isHidden = true;
+		/** The disks a seat searches next. */
+		getDisks: (seat: number) => (hasFound[seat] ? nextPair : pair).disks,
+		tick(battle: Battle, time: number, seconds: number) {
+			now = time;
+			const shouldHide = now < battle.startsAt || battle.winner !== null;
+			if (shouldHide !== isHidden) {
+				isHidden = shouldHide;
 				updateBoards();
+				if (!shouldHide) playEffect("start");
+			}
+			if (battle.winner !== null) {
+				if (wasOver) return;
+				wasOver = true;
 				getEffectsLayer().replaceChildren();
-				playEffect("levelUp");
-				celebrate();
+				const hasWon = seats.some((player) => getSide(battle, player).team === battle.winner);
+				playEffect(hasWon ? "levelUp" : "incorrect");
+				if (hasWon) celebrate(stages[0]?.parentElement);
 				return;
 			}
-			if (isHidden && now >= battle.startsAt) {
-				isHidden = false;
-				updateBoards();
-				playEffect("start");
-			}
-			if (dealAt !== undefined && now >= dealAt) deal();
-			showAttacks();
+			if (dealAt !== undefined && now >= dealAt) moveOn();
+			helpAlong();
+			showAttacks(battle);
 			for (const board of boards) board.tick(seconds);
 		},
-		getView() {
-			const { winner, startsAt, endsAt } = battle;
-			const isOver = winner !== null;
-			const isDouble = now >= endsAt - DOUBLE_POINTS_MS;
-			const perAttack = getMatchesPerAttack(battle, 0);
-			return {
-				count: isOver ? 0 : Math.max(0, Math.ceil(((startsAt - now) / COUNTDOWN_MS) * COUNTS)),
-				// In steps, so the screen isn't drawn again on every frame
-				timeLeft: Math.min(1, Math.max(0, Math.ceil((endsAt - now) / 250) / (ROUND_MS / 250))),
-				isDouble,
-				isSuddenDeath: now >= endsAt && !isOver,
-				perAttack,
-				seats: [0, 1].map((seat) => {
-					const side = getSide(battle, seat);
-					const { count } = getCombo(battle, seat, now);
-					return {
-						score: side.score,
-						bestStreak: side.bestStreak,
-						attacksSent: side.attacksSent,
-						wrong: side.wrong,
-						value: getMatchValue(battle, seat, now),
-						charge: count % perAttack,
-						level: Math.min(MAX_LEVEL, Math.floor(count / perAttack) + 1),
-						attacks: getActiveAttacks(side, now).map(toShown),
-						isLastStand: !isOver && isLastStand(battle, seat),
-					};
-				}) as [SeatView, SeatView],
-				shares: getShares(battle).map(({ team, share }) => ({ color: team, share })),
-				winner,
-				isOver,
-				tempo: isDouble ? DOUBLE_POINTS_TEMPO : 1,
-			};
-		},
-		setStopped(value) {
+		getView: (battle: Battle, time: number, pendingPoints: readonly number[] = []) =>
+			getView(battle, time, { seats, countdownMs, pendingPoints }),
+		setStopped(value: boolean) {
 			isStopped = value;
 			updateBoards();
 		},
 		destroy() {
 			removeEventListener("keydown", handleKeyDown);
 			for (const board of boards) board.destroy();
+		},
+	};
+}
+
+type ViewOptions = Pick<PairOptions, "seats" | "countdownMs"> & { pendingPoints?: readonly number[] };
+function getView(battle: Battle, now: number, { seats, countdownMs, pendingPoints = [] }: ViewOptions): SharedView {
+	const { winner, startsAt, endsAt } = battle;
+	const isOver = winner !== null;
+	const isDouble = now >= endsAt - DOUBLE_POINTS_MS;
+	return {
+		count: isOver ? 0 : Math.min(COUNTS, Math.max(0, Math.ceil(((startsAt - now) / countdownMs) * COUNTS))),
+		// In steps, so the screen isn't drawn again on every frame
+		timeLeft: Math.min(1, Math.max(0, Math.ceil((endsAt - now) / 250) / (ROUND_MS / 250))),
+		isDouble,
+		isSuddenDeath: now >= endsAt && !isOver,
+		seats,
+		isTogether: getSide(battle, seats[0]).team === getSide(battle, seats[1]).team,
+		players: battle.sides.map((side, player) => {
+			const { count } = getCombo(battle, player, now);
+			const perAttack = getMatchesPerAttack(battle, player);
+			const pending = isOver ? 0 : (pendingPoints[seats.indexOf(player)] ?? 0);
+			return {
+				team: side.team,
+				score: Math.max(0, side.score + pending),
+				bestStreak: side.bestStreak,
+				attacksSent: side.attacksSent,
+				wrong: side.wrong,
+				isOut: side.isOut,
+				attacks: getActiveAttacks(side, now).map(toShown),
+				value: getMatchValue(battle, player, now),
+				charge: count % perAttack,
+				perAttack,
+				level: Math.min(MAX_LEVEL, Math.floor(count / perAttack) + 1),
+				isLastStand: !isOver && isLastStand(battle, player),
+			};
+		}),
+		shares: getBeamShares(battle, seats[0]),
+		winner,
+		isOver,
+		tempo: isDouble ? DOUBLE_POINTS_TEMPO : 1,
+	};
+}
+
+export const createInitialSharedView = (teams: readonly number[], seats: readonly [number, number] = [0, 1]) =>
+	getView(createBattle(COUNTDOWN_MS, 1, [...teams]), 0, { seats, countdownMs: COUNTDOWN_MS });
+
+type Options = Pick<PairOptions, "getFace" | "getTurn"> & {
+	difficulty: Difficulty;
+	/** The two people come first, and then the computers. */
+	teams: readonly number[];
+	rivals: Rival[];
+};
+
+/** Two people at one screen, with or without computer players. The whole game runs in this browser. */
+export function createSharedBattle(
+	stages: HTMLElement[],
+	{ difficulty, teams, rivals, getFace, getTurn }: Options,
+): Game<SharedView> {
+	const { symbols, comboMs } = BATTLE[difficulty];
+	const isDuel = teams.length === 2;
+	const isTogether = teams[0] === teams[1];
+	let now = 0;
+	let battle = createBattle(COUNTDOWN_MS, isDuel ? RACE_COMBO_MS : comboMs, [...teams], {
+		...(isDuel ? CLOSE_FIGHT : {}),
+		...(isTogether ? {} : { catchUp: CLOSE_FIGHT.catchUp }),
+		screens: [0, 0],
+	});
+	const computers = rivals.map(({ miss }, index) =>
+		// Computers on both sides are equally quick, so the people decide it
+		createComputer({ pace: BATTLE[difficulty].pace * COMPUTER_PATIENCE[difficulty], miss }, index + 2, symbols),
+	);
+
+	const pair = createPair({
+		seats: [0, 1],
+		stages,
+		getFace,
+		getTurn,
+		battle,
+		symbols,
+		countdownMs: COUNTDOWN_MS,
+		onMatch(seat, point) {
+			const before = battle;
+			const result = applyMatch(battle, seat, now);
+			battle = result.battle;
+			cheerMatch(before, seat, now, point, result.points, getTurn(seat));
+		},
+		onMiss(seat, point) {
+			battle = applyMiss(battle, seat, now);
+			boo(point, "-1", getTurn(seat));
+		},
+	});
+
+	return {
+		tick(seconds) {
+			now += seconds * 1000;
+			battle = settle(battle, now);
+			for (const computer of computers) {
+				const move = computer.think(battle, now, seconds);
+				if (move === "match") battle = applyMatch(battle, computer.player, now).battle;
+				if (move === "miss") battle = applyMiss(battle, computer.player, now);
+			}
+			pair.tick(battle, now, seconds);
+		},
+		getView: () => pair.getView(battle, now),
+		setStopped: pair.setStopped,
+		destroy: pair.destroy,
+	};
+}
+
+export type SharedOnlineBattle = Game<SharedView> & { setBattle: (battle: Battle) => void };
+
+/**
+ * Two people at this screen, and others on their own. The server keeps score, and knows both people here as
+ * players with the same two disks. `moves` has one entry for each seat.
+ */
+export function createSharedOnlineBattle(
+	stages: HTMLElement[],
+	{
+		moves,
+		difficulty,
+		...options
+	}: Pick<PairOptions, "seats" | "getFace" | "getTurn" | "battle" | "countdownMs"> & {
+		difficulty: Difficulty;
+		moves: readonly [OnlineMoves, OnlineMoves];
+	},
+): SharedOnlineBattle {
+	const { seats, getTurn } = options;
+	let { battle } = options;
+	const pendingPoints = [0, 0];
+	const getMoves = (seat: number) => moves[seat] as OnlineMoves;
+	const { getNow, askIfOver } = moves[0];
+	const sendDisks = (seat: number) =>
+		void getMoves(seat)
+			.sendDeal(pair.getDisks(seat))
+			.catch(() => undefined);
+
+	async function settlePoints(seat: number, points: number, move: Promise<void>) {
+		pendingPoints[seat] = (pendingPoints[seat] ?? 0) + points;
+		try {
+			await move;
+		} catch {
+			// The server saw different disks, so send it the ones this seat searches next
+			sendDisks(seat);
+		} finally {
+			pendingPoints[seat] = (pendingPoints[seat] ?? 0) - points;
+		}
+	}
+
+	const pair = createPair({
+		...options,
+		stages,
+		symbols: BATTLE[difficulty].symbols,
+		onMatch(seat, point, symbol) {
+			const now = getNow();
+			const player = seats[seat] as number;
+			const points = getMatchValue(battle, player, now);
+			cheerMatch(battle, player, now, point, points, getTurn(seat));
+			void settlePoints(seat, points, getMoves(seat).sendMatch(symbol, pair.getDisks(seat)));
+		},
+		onMiss(seat, point) {
+			boo(point, "-1", getTurn(seat));
+			void settlePoints(seat, -1, getMoves(seat).sendMiss());
+		},
+		onSkip: sendDisks,
+	});
+	for (const seat of seats.keys()) sendDisks(seat);
+
+	return {
+		tick(seconds) {
+			const now = getNow();
+			pair.tick(battle, now, seconds);
+			if (battle.winner === null && settle(battle, now).winner !== null) askIfOver();
+		},
+		getView() {
+			const now = getNow();
+			// Landed attacks score here right away. Only the server says who has won
+			return pair.getView({ ...settle(battle, now), winner: battle.winner }, now, pendingPoints);
+		},
+		setStopped: pair.setStopped,
+		destroy: pair.destroy,
+		setBattle(next) {
+			battle = next;
 		},
 	};
 }

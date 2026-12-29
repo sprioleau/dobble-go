@@ -19,10 +19,17 @@ type Props = { room: Room; onLeave: () => void };
 /** Everyone who joined with the code, until all of them are ready. */
 export default function WaitingRoom({ room, onLeave }: Props) {
 	const { code, players, me, host, difficulty, isTeamGame } = room;
-	const [isPicking, setIsPicking] = useState(false);
+	/** The seat at this screen that is choosing a fighter. */
+	const [picking, setPicking] = useState<number>();
 	const [hasCopied, setHasCopied] = useState(false);
 	const [error, setError] = useState("");
-	const player = players[me];
+	const myScreen = players[me]?.screen;
+	const partner = players.findIndex(({ screen, hasLeft }, index) => index !== me && screen === myScreen && !hasLeft);
+	const hasSharedScreen = players.some(
+		({ screen, hasLeft }, index) =>
+			!hasLeft && players.some((other, at) => at !== index && !other.hasLeft && other.screen === screen),
+	);
+	const picker = players[picking === 1 ? partner : me];
 	const people = players.map((each, index) => ({ ...each, index })).filter(({ hasLeft }) => !hasLeft);
 	if (isTeamGame) people.sort((a, b) => a.team - b.team);
 	const isHost = host === me;
@@ -44,18 +51,19 @@ export default function WaitingRoom({ room, onLeave }: Props) {
 		setHasCopied(true);
 	}
 
-	if (isPicking && player) {
+	if (picking !== undefined && picker) {
 		return (
 			<Sheet
-				title="Your fighter"
+				title={picking === 1 ? "Player 2" : "Your fighter"}
 				isLinkOptional
-				actions={<Button onClick={() => setIsPicking(false)}>Done</Button>}
+				actions={<Button onClick={() => setPicking(undefined)}>Done</Button>}
 			>
 				<CharacterPicker
-					character={player.character}
+					character={picker.character}
 					onChange={(character) => {
-						preferences.setCharacter(character);
-						run(roomClient.choose(code, { character }));
+						if (picking === 1) preferences.setGuest(character);
+						else preferences.setCharacter(character);
+						run(roomClient.choose(code, { character, ...(picking === 1 ? { seat: 1 } : {}) }));
 					}}
 				/>
 			</Sheet>
@@ -80,11 +88,13 @@ export default function WaitingRoom({ room, onLeave }: Props) {
 										type="button"
 										className="text"
 										aria-pressed={value === isTeamGame}
-										disabled={value && !isTeamGame && people.length < PLAYERS_FOR_TEAMS}
+										disabled={value ? !isTeamGame && people.length < PLAYERS_FOR_TEAMS : hasSharedScreen}
 										onClick={() => run(roomClient.configure(code, { isTeamGame: value }))}
 									>
 										{value ? "Teams" : "Solo"}
-										{value && people.length < PLAYERS_FOR_TEAMS && <small>Needs {PLAYERS_FOR_TEAMS} players</small>}
+										{value && !isTeamGame && people.length < PLAYERS_FOR_TEAMS && (
+											<small>Needs {PLAYERS_FOR_TEAMS} players</small>
+										)}
 									</button>
 								))}
 							</fieldset>
@@ -158,21 +168,45 @@ export default function WaitingRoom({ room, onLeave }: Props) {
 			</div>
 
 			<ul className={`text ${styles.people}`}>
-				{people.map(({ index, name, character, team, isReady: isTheyReady, isAway }) => (
-					<li
-						key={index}
-						data-team={isTeamGame ? team : undefined}
-						data-is-ready={isTheyReady}
-						data-is-away={isAway}
-					>
-						<Face
-							character={character}
-							mood={isTheyReady ? "happy" : "calm"}
-						/>
-						<b>{index === me ? "You" : name}</b>
-						<span className={styles.state}>{isAway ? "Away" : isTheyReady ? "Ready" : "Not yet"}</span>
-					</li>
-				))}
+				{people.map(({ index, name, character, team, screen, isReady: isTheyReady, isAway }) => {
+					const canMove = isTeamGame && (isHost || screen === myScreen);
+					const isPaired = people.some((other) => other.index !== index && other.screen === screen);
+					const label = index === me ? "You" : name;
+					return (
+						<li
+							key={index}
+							data-team={isTeamGame ? team : undefined}
+							data-is-ready={isTheyReady}
+							data-is-away={isAway}
+						>
+							<Face
+								character={character}
+								mood={isTheyReady ? "happy" : "calm"}
+							/>
+							<b>{label}</b>
+							<span className={styles.state}>{isAway ? "Away" : isTheyReady ? "Ready" : "Not yet"}</span>
+							{isPaired && (
+								<span
+									className={styles.shared}
+									title="Two players at one screen"
+								>
+									<SharedScreen />
+									<span className="sr-only">Shares a screen</span>
+								</span>
+							)}
+							{canMove && (
+								<button
+									type="button"
+									aria-label={`Move ${label} to the other team`}
+									onClick={() => {
+										playEffect("navigate");
+										run(roomClient.switchTeam(code, index, team === 0 ? 1 : 0));
+									}}
+								/>
+							)}
+						</li>
+					);
+				})}
 				{Array.from({ length: Math.max(0, MAX_PLAYERS - people.length) }, (_, index) => (
 					<li
 						// biome-ignore lint/suspicious/noArrayIndexKey: empty seats are all the same
@@ -184,24 +218,72 @@ export default function WaitingRoom({ room, onLeave }: Props) {
 				))}
 			</ul>
 
+			{isTeamGame && <p className={`text ${styles.tip}`}>Tap a player to switch their team</p>}
+
 			<div className={styles.mine}>
 				<button
 					type="button"
 					className="text"
-					onClick={() => setIsPicking(true)}
+					onClick={() => setPicking(0)}
 				>
-					Change fighter
+					{partner >= 0 ? "Your fighter" : "Change fighter"}
 				</button>
-				{isTeamGame && (
-					<button
-						type="button"
-						className="text"
-						onClick={() => run(roomClient.choose(code, { team: player?.team === 0 ? 1 : 0 }))}
-					>
-						Switch team
-					</button>
+				{partner >= 0 ? (
+					<>
+						<button
+							type="button"
+							className="text"
+							onClick={() => setPicking(1)}
+						>
+							Player 2
+						</button>
+						<button
+							type="button"
+							className="text"
+							onClick={() => run(roomClient.removePartner(code))}
+						>
+							Remove
+						</button>
+					</>
+				) : (
+					people.length < MAX_PLAYERS && (
+						<button
+							type="button"
+							className="text"
+							onClick={() => {
+								playEffect("select");
+								run(roomClient.addPartner(code, "", preferences.getGuest()));
+							}}
+						>
+							+ Player on this screen
+						</button>
+					)
 				)}
 			</div>
 		</Sheet>
+	);
+}
+
+function SharedScreen() {
+	return (
+		<svg
+			viewBox="0 0 48 48"
+			width="16"
+			height="16"
+			aria-hidden="true"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="6"
+			strokeLinejoin="round"
+		>
+			<rect
+				x="10"
+				y="4"
+				width="28"
+				height="40"
+				rx="6"
+			/>
+			<path d="M10 24h28" />
+		</svg>
 	);
 }

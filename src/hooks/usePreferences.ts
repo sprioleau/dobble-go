@@ -6,7 +6,7 @@ import {
 	preferences,
 	subscribeToPreferences,
 } from "@/game/preferences";
-import type { Difficulty, Format } from "@/game/settings";
+import type { Difficulty, Format, SharedFormat } from "@/game/settings";
 
 export const useDifficulty = () =>
 	useSyncExternalStore(subscribeToPreferences, preferences.getDifficulty, () => DEFAULT_DIFFICULTY);
@@ -33,3 +33,5 @@ export const useCharacter = () =>
 export const useGuest = () => useSyncExternalStore(subscribeToPreferences, preferences.getGuest, () => DEFAULT_GUEST);
 export const useFormat = (): Format =>
 	useSyncExternalStore(subscribeToPreferences, preferences.getFormat, () => "duel" as const);
+export const useSharedFormat = (): SharedFormat =>
+	useSyncExternalStore(subscribeToPreferences, preferences.getSharedFormat, () => "against" as const);

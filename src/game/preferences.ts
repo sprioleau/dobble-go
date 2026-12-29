@@ -1,6 +1,6 @@
 /** Choices remembered in this browser. Storage can be blocked, so every read has a fallback. */
 import { type Character, isAnimal, isLook } from "./characters";
-import { type Difficulty, type Format, isDifficulty, isFormat } from "./settings";
+import { type Difficulty, type Format, isDifficulty, isFormat, isSharedFormat, type SharedFormat } from "./settings";
 
 const PREFIX = "dobble-go:";
 
@@ -84,6 +84,12 @@ export const preferences = {
 		return isFormat(value) ? value : "duel";
 	},
 	setFormat: (value: Format) => write("format", value),
+	/** Who is with whom when two people share the screen. */
+	getSharedFormat(): SharedFormat {
+		const value = read("shared-format");
+		return isSharedFormat(value) ? value : "against";
+	},
+	setSharedFormat: (value: SharedFormat) => write("shared-format", value),
 	getBest: (difficulty: Difficulty) => Number(read(`best-${difficulty}`)) || 0,
 	setBest: (difficulty: Difficulty, value: number) => write(`best-${difficulty}`, String(value)),
 	/** Identifies this browser to its online battles. Only ever sent to our own server. */

@@ -1,12 +1,12 @@
-import { ATTACKS, type AttackKind, getBadgeSvg } from "./attacks";
+import { type AttackKind, getBadgeSvg } from "./attacks";
 import { getComboPitch, playEffect, playIncoming, playRivalCombo } from "./audio";
 import type { BeamShare } from "./beam";
 import { Board } from "./board";
+import { createComputer } from "./computer";
 import type { DiskData, Point } from "./deal";
 import { celebrate, flyBadge, getEffectsLayer, showPoints } from "./effects";
 import { boo, cheer } from "./feedback";
 import type { Game, GameView } from "./game";
-import { between } from "./random";
 import {
 	applyMatch,
 	applyMiss,
@@ -101,7 +101,7 @@ export const toShown = ({ kind, level, from, landsAt, endsAt }: IncomingAttack):
 	duration: endsAt - landsAt,
 });
 /** Teams keep their color on every screen, with the player's own team first. */
-function getBeamShares(battle: Battle, me: number): BeamShare[] {
+export function getBeamShares(battle: Battle, me: number): BeamShare[] {
 	const { team: mine } = getSide(battle, me);
 	const shares = getShares(battle).map(({ team, share }) => ({ color: team, share }));
 	return [...shares.filter(({ color }) => color === mine), ...shares.filter(({ color }) => color !== mine)];
@@ -284,10 +284,12 @@ function createTable(options: TableOptions) {
 }
 
 /** The pop of a match: worth more under attack, and higher with every match in the combo. */
-function cheerMatch(battle: Battle, player: number, now: number, point: Point, points: number) {
+export function cheerMatch(battle: Battle, player: number, now: number, point: Point, points: number, turn?: number) {
 	const isUnderAttack = getActiveAttacks(getSide(battle, player), now).length > 0;
 	const { count } = getCombo(battle, player, now);
-	cheer(point, `+${points}`, isUnderAttack ? "bonus" : "good", getComboPitch(count + 1));
+	// On a shared screen the points show in the brighter style, because they are further away
+	const style = isUnderAttack || turn !== undefined ? "bonus" : "good";
+	cheer(point, `+${points}`, style, getComboPitch(count + 1), turn);
 }
 
 /** Points for the results: a team's points together. */
@@ -303,11 +305,7 @@ export function createComputerBattle(
 	const ME = 0;
 	let now = 0;
 	let battle = createBattle(COMPUTER_COUNTDOWN_MS, comboMs, [...teams]);
-	const computers = rivals.map((rival, index) => ({
-		...rival,
-		player: index + 1,
-		nextMoveIn: rival.pace * between(1, 1.4),
-	}));
+	const computers = rivals.map((rival, index) => createComputer(rival, index + 1, symbols));
 
 	const table = createTable({
 		stages,
@@ -331,32 +329,17 @@ export function createComputerBattle(
 		},
 	});
 
-	function move(computer: (typeof computers)[number], seconds: number) {
-		const board = table.getBoard(computer.player);
-		if (board.isLocked) return;
-		const slowed = getActiveAttacks(getSide(battle, computer.player), now).reduce(
-			(slow, { kind, level }) => slow * (1 + (ATTACKS[kind].slow - 1) * (0.6 + level * 0.4)),
-			1,
-		);
-		// Fewer symbols are quicker to search
-		const ease = Math.min(1, getDiskSize(battle, computer.player, now, symbols) / symbols);
-		computer.nextMoveIn -= seconds / (slowed * ease);
-		if (computer.nextMoveIn > 0) return;
-		computer.nextMoveIn = computer.pace * between(0.45, 1.55);
-		if (Math.random() >= computer.miss) {
-			board.playMatch();
-			return;
-		}
-		board.shake();
-		battle = applyMiss(battle, computer.player, now);
-	}
-
 	return {
 		tick(seconds) {
 			now += seconds * 1000;
 			battle = settle(battle, now);
 			for (const computer of computers) {
-				if (now >= battle.startsAt && battle.winner === null) move(computer, seconds);
+				const move = computer.think(battle, now, seconds);
+				if (move === "match") table.getBoard(computer.player).playMatch();
+				if (move === "miss") {
+					table.getBoard(computer.player).shake();
+					battle = applyMiss(battle, computer.player, now);
+				}
 			}
 			// After everyone's moves, so a winning move ends the battle on screen in the same frame
 			table.tick(battle, now, seconds);
