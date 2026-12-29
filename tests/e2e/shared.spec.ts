@@ -112,6 +112,10 @@ test.describe("face off", () => {
 			"data-attacks",
 			/spin|jitter|wiggle|swap/,
 		);
+		// A ring and a badge for the attack, on the rival's disk only
+		await expect(page.locator('[data-seat="1"] [data-ring]')).toHaveCount(1);
+		await expect(page.locator('[data-seat="1"] [data-badge]')).toHaveCount(1);
+		await expect(page.locator('[data-seat="0"] [data-ring]')).toHaveCount(0);
 		for (let match = 0; match < 14 && !(await page.getByText("You win!").count()); match++) {
 			await tapMatch(page, 0);
 			await page.clock.runFor(1_000);

@@ -74,6 +74,12 @@
 	&[data-seat="1"] {
 		top: var(--edge-top);
 		bottom: calc(50% + 3px);
+
+		/* The disk faces its player, so its badges do too. Its shadow still falls the same way as the rest */
+		[data-seating="facing"] > & {
+			--light: -1;
+			rotate: 180deg;
+		}
 	}
 }
 
@@ -239,19 +245,6 @@
 
 	&[data-is-shown="true"] {
 		opacity: 1;
-	}
-}
-
-/* What a player is suffering, in the empty corner next to their disk */
-.attacks {
-	position: absolute;
-	bottom: 0;
-	right: 70px;
-	display: flex;
-
-	[data-seat="1"] > & {
-		right: auto;
-		left: 70px;
 	}
 }
 
@@ -444,13 +437,6 @@
 			gap: 14px;
 			padding: 0 8px;
 		}
-
-		.attacks {
-			position: static;
-			order: -1;
-			flex: 1;
-			justify-content: flex-end;
-		}
 	}
 }
 
@@ -516,18 +502,6 @@
 	.pips,
 	.value {
 		zoom: 1.35;
-	}
-
-	.attacks {
-		top: 76px;
-		bottom: auto;
-		right: auto;
-		left: 0;
-	}
-
-	[data-seat="1"] .attacks {
-		left: auto;
-		right: 0;
 	}
 
 	.middle {
@@ -677,7 +651,10 @@
 		opacity: 0.35;
 	}
 
+	/* What a teammate or rival elsewhere is suffering. Everyone at this screen has it on their own disk */
 	.attacks {
+		position: absolute;
+		display: flex;
 		inset: auto auto -8px 50%;
 		translate: -50% 0;
 		zoom: 0.5;
@@ -786,12 +763,6 @@
 		.value {
 			right: 2px;
 			top: 4px;
-		}
-
-		.attacks {
-			inset: auto auto 52px 0;
-			flex-direction: column;
-			zoom: 0.85;
 		}
 	}
 }

@@ -1,5 +1,5 @@
 import { arrange } from "./arrange";
-import { ATTACK_KINDS, type AttackKind } from "./attacks";
+import { ATTACK_KINDS, ATTACKS, type AttackKind, getRingBadgeSvg } from "./attacks";
 import styles from "./board.module.scss";
 import {
 	createDisk,
@@ -23,10 +23,11 @@ const WRONG_PAUSE_SECONDS = 0.6;
 /** On a shared screen, tapping at random must never beat looking. */
 const SHARED_WRONG_PAUSE_SECONDS = 1.4;
 const MOVE_MS = 450;
-const MINI_GAP = 12;
+const MINI_GAP = 14;
 const BOARD_EDGE = 16;
-/** Just enough for the outline, because two disks share the height of one screen. */
-const SHARED_EDGE = 8;
+/** Just enough for the outline and its ring, because two disks share the height of one screen. */
+const SHARED_EDGE = 14;
+const WIDEST_RING = 8;
 
 /** How each attack gets worse, from level 1 to level 3. */
 const SPIN = [
@@ -244,6 +245,8 @@ export class Board {
 	private createDisk(data: DiskData, index: number): Disk {
 		const element = document.createElement("li") as unknown as HTMLDivElement;
 		element.className = styles.disk ?? "";
+		// The rival's panel only counts their decoys
+		element.hidden = Boolean(this.options.isMini) && !data.isReal;
 		const clip = document.createElement("div");
 		clip.className = styles.clip ?? "";
 		const face = document.createElement("div");
@@ -264,6 +267,7 @@ export class Board {
 			push: 0,
 		};
 		this.drawSymbols(disk);
+		this.drawRing(disk);
 		this.turnTo(disk, disk.angle);
 		return disk;
 	}
@@ -450,6 +454,7 @@ export class Board {
 		this.attacks = next;
 		this.element.dataset.attacks = [...next.keys()].join(" ");
 		for (const kind of changed) this.element.dataset[kind] = String(next.get(kind) ?? 0);
+		for (const disk of this.disks) this.drawRing(disk, started.length > 0);
 		if (started.includes("spin")) this.spunFor = 0;
 		if (changed.includes("shuffle")) this.shuffleIn = this.pickByLevel("shuffle", SHUFFLE_SECONDS);
 		if (started.includes("swap")) this.swapIn = 0.4;
@@ -458,6 +463,46 @@ export class Board {
 		const missing = this.decoys - this.disks.filter(({ isReal }) => !isReal).length;
 		if (missing > 0) this.addDecoys(missing);
 		if (missing < 0) this.removeDecoys(-missing);
+	}
+
+	/** One ring around the disk, shared out between the attacks on it. */
+	private drawRing(disk: Disk, isStarting = false) {
+		const kinds = [...this.attacks.keys()];
+		const known = disk.element.querySelector<HTMLElement>("[data-ring]");
+		if (kinds.length === 0) {
+			known?.remove();
+			return;
+		}
+		const ring = isStarting || !known ? document.createElement("div") : known;
+		ring.className = styles.ring ?? "";
+		ring.dataset.ring = kinds.join(" ");
+		ring.dataset.isStarting = String(isStarting);
+		const parts = kinds.map((kind, index) => {
+			const [from, to] = [index, index + 1].map((part) => `${((part / kinds.length) * 100).toFixed(2)}%`);
+			return `${ATTACKS[kind].tint} ${from} ${to}`;
+		});
+		// Starts at the badges, so the first and the last one sit next to their own color
+		ring.style.setProperty("--parts", `conic-gradient(from -45deg, ${parts.join(", ")})`);
+		if (known !== ring) {
+			known?.remove();
+			disk.element.append(ring);
+		}
+		this.drawBadges(disk, kinds);
+	}
+
+	/** What each color stands for. With several disks to look at, the colors alone are enough. */
+	private drawBadges(disk: Disk, kinds: AttackKind[]) {
+		for (const badge of disk.element.querySelectorAll("[data-badge]")) badge.remove();
+		if (!this.options.shared) return;
+		for (const [index, kind] of kinds.entries()) {
+			const badge = document.createElement("span");
+			badge.className = styles.badge ?? "";
+			badge.dataset.badge = kind;
+			badge.style.setProperty("--tint", ATTACKS[kind].tint);
+			badge.style.setProperty("--place", String(index - (kinds.length - 1) / 2));
+			badge.innerHTML = getRingBadgeSvg(kind);
+			disk.element.append(badge);
+		}
 	}
 
 	/** Decoys join and leave without touching the two disks the player is studying. */
@@ -577,17 +622,30 @@ export class Board {
 		this.table.inert = isStopped;
 	}
 
+	private showDecoyCount(count: number) {
+		if (count > 0) this.table.dataset.more = `+${count}`;
+		else delete this.table.dataset.more;
+	}
+
 	/** Sizes the disks to the space around them. */
 	private fit() {
 		const { width, height } = this.room;
 		if (!width || !height || !this.disks.length) return;
 		const { isMini = false } = this.options;
-		const gap = isMini ? MINI_GAP : Math.min(40, Math.max(26, Math.min(width, height) * 0.06));
+		const gap = isMini ? MINI_GAP : Math.min(40, Math.max(30, Math.min(width, height) * 0.06));
 		const edge = isMini ? gap : this.options.shared ? SHARED_EDGE : BOARD_EDGE;
-		const { columns, size } = arrange({ width, height, count: this.disks.length, gap, edge, isMini });
+		const decoys = this.disks.filter(({ isReal }) => !isReal).length;
+		const count = this.disks.length - (isMini ? decoys : 0);
+		if (isMini) this.showDecoyCount(decoys);
+		const { columns, size } = arrange({ width, height, count, gap, edge, isMini });
 		this.diskSize = size;
 		this.table.style.setProperty("--disk-size", `${size}px`);
 		this.table.style.gap = `${gap}px`;
+		const outline = this.disks[0]
+			? Number.parseFloat(getComputedStyle(this.disks[0].element).getPropertyValue("--outline"))
+			: 0;
+		const ring = Math.min(WIDEST_RING, Math.min(gap / 2, edge) - outline);
+		this.table.style.setProperty("--ring", `${Math.max(0, ring)}px`);
 		// The rival's panel hugs their disks, so its padding is even too
 		if (isMini) this.table.style.padding = `${gap}px`;
 		this.table.style.width = `${columns * size + (columns + (isMini ? 1 : -1)) * gap + 1}px`;
