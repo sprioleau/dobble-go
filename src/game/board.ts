@@ -172,6 +172,11 @@ export class Board {
 	get isLocked() {
 		return this.lockedFor > 0;
 	}
+	/** Ignores taps for this long, for modes with their own rules about wrong taps. */
+	lock(seconds: number) {
+		this.lockedFor = seconds;
+		this.showLock();
+	}
 	get data(): DiskData[] {
 		return this.disks.map(({ symbols, slots, isReal }) => ({ symbols, slots, isReal }));
 	}

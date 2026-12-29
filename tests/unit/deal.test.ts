@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { type DiskData, dealNextDisk, dealTable, findMatch, getLookAlikes, turnAwayFrom } from "@/game/deal";
+import {
+	createDrawer,
+	type DiskData,
+	dealNextDisk,
+	dealTable,
+	findMatch,
+	getLookAlikes,
+	setSymbolPool,
+	turnAwayFrom,
+} from "@/game/deal";
 
 function expectFairTable(disks: DiskData[], match: number) {
 	expect(findMatch(disks)).toBe(match);
@@ -68,4 +77,14 @@ describe("turnAwayFrom", () => {
 	it("says so when both are in the middle", () => {
 		expect(turnAwayFrom({ x: 0, y: 0, r: 0.3, rotation: 0 }, { x: 0.05, y: 0 })).toBeUndefined();
 	});
+});
+
+it("story mode deals only from its own symbols, and the rest of the game gets them all back", () => {
+	const pool = Array.from({ length: 40 }, (_, index) => index + 50);
+	setSymbolPool(pool);
+	const { disks } = dealTable({ symbolsPerDisk: 6 });
+	for (const symbol of disks.flatMap(({ symbols }) => symbols)) expect(pool).toContain(symbol);
+	setSymbolPool();
+	const draw = createDrawer(pool);
+	expect(pool).not.toContain(draw());
 });

@@ -17,13 +17,17 @@ const LOOK_ALIKES = [
 export const getLookAlikes = (symbol: number) =>
 	(LOOK_ALIKES.find((group) => group.includes(symbol)) ?? []).filter((other) => other !== symbol);
 
+const ALL_SYMBOLS: readonly number[] = Array.from({ length: TOTAL_SYMBOLS }, (_, index) => index);
+let symbolPool = ALL_SYMBOLS;
+/** Deals only from these symbols, for story mode. Call it with nothing to deal from all of them again. */
+export function setSymbolPool(symbols: readonly number[] = ALL_SYMBOLS) {
+	symbolPool = symbols;
+}
+
 /** Draws random symbols that aren't in use, and don't look like anything in use. */
 export function createDrawer(inUse: readonly number[], random: Random = Math.random) {
 	const banned = new Set(inUse.flatMap((symbol) => [symbol, ...getLookAlikes(symbol)]));
-	const pool = shuffled(
-		Array.from({ length: TOTAL_SYMBOLS }, (_, index) => index),
-		random,
-	);
+	const pool = shuffled(symbolPool, random);
 	return () => {
 		const symbol = pool.find((candidate) => !banned.has(candidate));
 		if (symbol === undefined) throw new Error("Ran out of symbols to deal");

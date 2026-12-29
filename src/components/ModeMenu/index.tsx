@@ -50,17 +50,23 @@ export default function ModeMenu({ children }: { children: React.ReactNode }) {
 	);
 }
 
-type RowProps = { href: string; children: React.ReactNode };
+type RowProps = {
+	href: string;
+	/** Fills the width of the menu, in color. */
+	isFeatured?: boolean;
+	children: React.ReactNode;
+};
 
 /** A plain button under the tiles. */
-export function MenuRow({ href, children }: RowProps) {
+export function MenuRow({ href, isFeatured = false, children }: RowProps) {
 	return (
 		<Link
 			href={href}
 			prefetch={href === "/leaderboard" ? false : undefined}
 			className={styles.row}
+			data-featured={isFeatured}
 		>
-			<span>{children}</span>
+			<span>{isFeatured ? <OutlinedText>{children}</OutlinedText> : children}</span>
 		</Link>
 	);
 }
