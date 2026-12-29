@@ -20,6 +20,7 @@ Every mode has four difficulty levels: easy, medium, hard and extreme.
 - **Unlimited**: matches refill a draining clock while the table gets stranger. Two disks become three, then four, with decoys and random attacks.
 - **Battle**: two to four players, solo or in teams. Three fast matches launch an attack, and longer combos launch stronger ones. Play against the computer, or share a link and meet in the waiting room.
 - **Battle on the same screen**: two players at opposite ends of one phone or tablet, each with a disk facing them. The first to tap the match on their own disk gets the point. At a computer they sit side by side and use the keyboard.
+- **Team up on the same screen**: the same two people as teammates, against one or two computers, or against friends online whose screens can hold one or two people as well. Both find the match on their own disk before new disks come.
 
 ## 💿 Installation
 

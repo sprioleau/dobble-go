@@ -24,6 +24,10 @@ const MODES = [
 		name: "Battle on the same screen",
 		text: "Put a phone or tablet between two people. You each have a disk facing you. Find the symbol that's on both, and tap it on your own disk before your rival does. A wrong tap costs a point and freezes your disk. Three matches launch an attack, and the further behind you are, the more your next match is worth. At a computer you sit side by side, and every symbol has a key.",
 	},
+	{
+		name: "Team up on the same screen",
+		text: "Two people play together against the computer, or against friends online. The same symbol is on both your disks. When one of you finds it, it lights up so your teammate knows what to look for. You each score, and new disks come once you both have it. In a waiting room, tap “Player on this screen” to sit down together, and tap a player to switch their team.",
+	},
 ];
 
 export default function HowToPlayPage() {

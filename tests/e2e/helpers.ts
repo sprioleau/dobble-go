@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import type { Format } from "@/game/settings";
+import { type Format, SHARED_FORMATS, type SharedFormat } from "@/game/settings";
 
 const getDiskSymbols = (page: Page) =>
 	page
@@ -54,9 +54,18 @@ export async function winTimedGame(page: Page) {
 }
 
 /** Opens a battle for two people at this screen. `onStep` runs on each screen on the way. */
-export async function startSharedBattle(page: Page, difficulty = "easy", onStep = async () => {}) {
+export async function startSharedBattle(
+	page: Page,
+	difficulty = "easy",
+	onStep = async () => {},
+	format: SharedFormat = "against",
+) {
 	await page.goto(`/play/battle/${difficulty}`);
 	await page.getByRole("button", { name: "Same screen" }).click();
+	const choice = page.getByRole("button", { name: SHARED_FORMATS[format].name });
+	await expect(choice).toBeVisible();
+	await onStep();
+	await choice.click();
 	const ready = page.getByRole("button", { name: "Ready" });
 	await expect(ready).toHaveCount(2);
 	await onStep();

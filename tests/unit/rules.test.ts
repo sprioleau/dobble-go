@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SAME_SCREEN_ATTACKS } from "@/game/attacks";
 import {
 	applyLeave,
 	applyMatch,
@@ -194,5 +195,27 @@ describe("battles with more players", () => {
 		expect(getDiskSize(twice, 1, 2_300, 5)).toBe(4);
 		expect(getDiskSize(twice, 1, 2_300, 8)).toBe(6);
 		expect(getDiskSize(twice, 1, 20_000, 5)).toBe(5);
+	});
+
+	it("sends two people at one screen only what both can still play with", () => {
+		const shared = () => createBattle(0, COMBO_MS, [0, 0, 1], { screens: [0, 0] });
+		for (let ticket = 0; ticket < 1; ticket += 0.05) {
+			const hit = matchAt(shared(), 2, quickly(3), () => ticket);
+			const kinds = hit.sides.flatMap(({ attacks }) => attacks.map(({ kind }) => kind));
+			expect(kinds).toHaveLength(1);
+			for (const kind of kinds) expect(SAME_SCREEN_ATTACKS).toContain(kind);
+			// Pile on would take symbols off the disks of whoever sent it
+			const sent = matchAt(shared(), 0, quickly(4), () => ticket);
+			expect(sent.sides[2]?.attacks).toHaveLength(1);
+			expect(sent.sides[2]?.attacks[0]?.kind).not.toBe("crowd");
+			expect(getDiskSize(sent, 0, 1_500, 5)).toBe(5);
+		}
+	});
+
+	it("keeps a team's combo when somebody next to a teammate taps wrong", () => {
+		const together = matchAt(createBattle(0, COMBO_MS, [0, 0, 1], { screens: [0, 0] }), 0, [0, 100]);
+		expect(applyMiss(together, 1, 200).combos[0]?.count).toBe(2);
+		const apart = matchAt(start([0, 0, 1]), 0, [0, 100]);
+		expect(applyMiss(apart, 1, 200).combos[0]?.count).toBe(0);
 	});
 });

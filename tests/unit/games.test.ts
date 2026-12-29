@@ -169,6 +169,148 @@ describe("the waiting room", () => {
 	});
 });
 
+describe("two people at one screen", () => {
+	const addPartner = (server: Server, code: string, player: number) =>
+		server.mutation(api.games.addPartner, { code, token: getToken(player), name: "", character });
+	const getSides = async (server: Server, code: string) =>
+		(await getBattle(server, code)).sides.map(({ team, screen }) => [team, screen]);
+
+	it("starts them as teammates, and waits for another screen", async () => {
+		const server = convexTest(schema, modules);
+		const code = await openRoom(server, 1);
+		await addPartner(server, code, 0);
+		await addPartner(server, code, 0);
+		const room = await getRoom(server, code);
+		expect(room).toMatchObject({
+			isTeamGame: true,
+			players: [
+				{ team: 0, screen: 0 },
+				{ team: 0, screen: 0, name: "Ada 2" },
+			],
+		});
+		expect(JSON.stringify(room)).not.toMatch(/token|secret/);
+		await setReady(server, code, 0);
+		expect((await getRoom(server, code)).battle).toBeNull();
+
+		await joinRoom(server, code, 1);
+		await setReady(server, code, 0);
+		await setReady(server, code, 1);
+		expect(await getSides(server, code)).toEqual([
+			[0, 0],
+			[0, 0],
+			[1, undefined],
+		]);
+	});
+
+	it("plays two screens of two, and four people at most", async () => {
+		const server = convexTest(schema, modules);
+		const code = await openRoom(server, 2);
+		await addPartner(server, code, 0);
+		await addPartner(server, code, 1);
+		await expect(joinRoom(server, code, 2)).rejects.toThrow("already has 4 players");
+		await setReady(server, code, 1);
+		await setReady(server, code, 0);
+		expect(await getSides(server, code)).toEqual([
+			[0, 0],
+			[1, 1],
+			[0, 0],
+			[1, 1],
+		]);
+	});
+
+	it("never deals a fight that can't be fair", async () => {
+		const server = convexTest(schema, modules);
+		const code = await openRoom(server, 2);
+		await addPartner(server, code, 0);
+		await server.mutation(api.games.configure, { code, token: getToken(0), isTeamGame: false });
+		expect((await getRoom(server, code)).isTeamGame).toBe(true);
+		const move = (by: number, player: number, team: number) =>
+			server.mutation(api.games.switchTeam, { code, token: getToken(by), player, team });
+		// Rivals at one screen, against somebody with a screen of their own
+		await move(0, 2, 1);
+		for (const player of [0, 1]) await setReady(server, code, player);
+		expect((await getRoom(server, code)).battle).toBeNull();
+		// Only the host can move people at other screens
+		await move(1, 0, 1);
+		expect((await getRoom(server, code)).players[0]?.team).toBe(0);
+		await joinRoom(server, code, 2);
+		await move(0, 3, 0);
+		for (const player of [0, 1, 2]) await setReady(server, code, player);
+		expect(await getSides(server, code)).toEqual([
+			[0, 0],
+			[1, undefined],
+			[1, 0],
+			[0, undefined],
+		]);
+	});
+
+	it("scores both of them on the same two disks", async () => {
+		const server = convexTest(schema, modules);
+		const code = await openRoom(server, 2);
+		await addPartner(server, code, 0);
+		for (const player of [0, 1]) await setReady(server, code, player);
+		vi.advanceTimersByTime(4_000);
+		const [first, second] = [dealTable({ symbolsPerDisk: 5 }), dealTable({ symbolsPerDisk: 5 })];
+		const place = { code, token: getToken(0), round: 1 };
+		for (const seat of [0, 1]) {
+			await server.mutation(api.games.deal, { ...place, seat, disks: first.disks });
+			await server.mutation(api.games.match, { ...place, seat, symbol: first.match, disks: second.disks });
+		}
+		expect((await getBattle(server, code)).sides.map(({ score }) => score)).toEqual([1, 0, 1]);
+	});
+
+	it("leaves, goes quiet and comes back as one", async () => {
+		const server = convexTest(schema, modules);
+		const code = await openRoom(server, 2);
+		await addPartner(server, code, 0);
+		for (const player of [0, 1]) await setReady(server, code, player);
+		vi.advanceTimersByTime(10_000);
+		await checkIn(server, code, 0);
+		vi.advanceTimersByTime(4_000);
+		await checkIn(server, code, 1);
+		expect((await getRoom(server, code)).players.some(({ isAway }) => isAway)).toBe(false);
+		await leave(server, code, 0);
+		expect(await getRoom(server, code, 1)).toMatchObject({
+			host: 1,
+			battle: { winner: 1 },
+			players: [{ hasLeft: true }, { hasLeft: false }, { hasLeft: true }],
+		});
+		await joinRoom(server, code, 0);
+		expect((await getRoom(server, code)).players.every(({ hasLeft }) => !hasLeft)).toBe(true);
+	});
+
+	it("never fits more than four people when a screen comes back", async () => {
+		const server = convexTest(schema, modules);
+		const code = await openRoom(server, 2);
+		await addPartner(server, code, 0);
+		for (const player of [0, 1]) await setReady(server, code, player);
+		await leave(server, code, 0);
+		await joinRoom(server, code, 2);
+		await joinRoom(server, code, 3);
+		// One of the two still fits
+		await joinRoom(server, code, 0);
+		const isHere = (await getRoom(server, code)).players.map(({ name, hasLeft }) => [name, !hasLeft]);
+		expect(isHere.filter(([, isIn]) => isIn)).toHaveLength(4);
+		expect(isHere).toContainEqual(["Ada 2", false]);
+		await leave(server, code, 0);
+		await joinRoom(server, code, 4);
+		await expect(joinRoom(server, code, 0)).rejects.toThrow("already has 4 players");
+	});
+
+	it("keeps going after a match that came too fast to count", async () => {
+		const server = convexTest(schema, modules);
+		const code = await startBattle(server);
+		const player = await createPlayer(server, code, 0);
+		vi.advanceTimersByTime(4_000);
+		await player.match();
+		vi.advanceTimersByTime(50);
+		await player.match();
+		vi.advanceTimersByTime(500);
+		await player.match();
+		expect((await getBattle(server, code)).sides[0]?.score).toBe(2);
+	});
+});
+
 describe("online battles", () => {
 	it("scores matches, launches attacks and shows the others' disks", async () => {
 		const server = convexTest(schema, modules);

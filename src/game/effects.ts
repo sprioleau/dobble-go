@@ -193,9 +193,8 @@ export function shoutShuffle(parent: HTMLElement) {
 	);
 }
 
-/** Symbols rain down after a win. */
-export function celebrate() {
-	const frame = document.querySelector("main");
+/** Symbols rain down after a win, behind the results in `frame`. */
+export function celebrate(frame: Element | null = document.querySelector("main")) {
 	if (prefersReducedMotion() || !frame) return;
 	// Behind the results, so they can be read right away
 	const rain = document.createElement("div");

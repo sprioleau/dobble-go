@@ -13,6 +13,7 @@ import {
 	settle,
 } from "../src/game/rules";
 import { BATTLE } from "../src/game/settings";
+import { getSidesProblem } from "../src/game/sides";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
 import { characterValidator, difficultyValidator, diskValidator } from "./schema";
@@ -45,19 +46,32 @@ const getTable = (ctx: QueryCtx, game: Game, player: number) =>
 		.unique();
 
 const isHere = ({ hasLeft, isAway }: Player) => !hasLeft && !isAway;
+/** Two people can sit at one screen, and share its token. Seat 0 is whoever opened the room on it. */
+const getSeat = ({ seat }: Player) => seat ?? 0;
+const findSeat = (players: Player[], token: string, seat = 0) =>
+	players.findIndex((player) => player.token === token && getSeat(player) === seat);
+/** The screen each player is at, as a number that is safe to show to everybody. */
+const getScreens = (players: Player[]) => {
+	const tokens = [...new Set(players.map(({ token }) => token))];
+	return players.map(({ token }) => tokens.indexOf(token));
+};
+const isSharing = (players: Player[]) => players.some((player) => !player.hasLeft && getSeat(player) > 0);
 const isBattling = ({ battle }: Game) => battle !== null && battle.winner === null;
 /** Whoever has been in the room longest picks the settings. */
 const getHost = (players: Player[]) => players.findIndex(({ hasLeft }) => !hasLeft);
 
-async function findPlayer(ctx: QueryCtx, { code, token }: { code: string; token: string }) {
+async function findPlayer(ctx: QueryCtx, { code, token, seat }: { code: string; token: string; seat?: number }) {
 	const game = await getGame(ctx, code);
-	const player = game?.players.findIndex((each) => each.token === token) ?? -1;
+	const player = game ? findSeat(game.players, token, seat) : -1;
 	if (!game || player < 0) throw new ConvexError("You're not in this battle.");
 	return { game, player, now: Date.now() };
 }
 
 /** Finds the caller's side in the current round. Late messages from an earlier round return undefined. */
-async function findSide(ctx: MutationCtx, { round, ...args }: { code: string; token: string; round: number }) {
+async function findSide(
+	ctx: MutationCtx,
+	{ round, ...args }: { code: string; token: string; seat?: number; round: number },
+) {
 	const { game, player, now } = await findPlayer(ctx, args);
 	if (game.round !== round || !game.battle || player >= game.battle.sides.length) return undefined;
 	return { game, player, now, battle: game.battle, table: await getTable(ctx, game, player) };
@@ -65,6 +79,9 @@ async function findSide(ctx: MutationCtx, { round, ...args }: { code: string; to
 
 const updatePlayer = (players: Player[], player: number, changes: Partial<Player>) =>
 	players.map((each, index) => (index === player ? { ...each, ...changes } : each));
+/** Changes everybody at one screen. */
+const updateScreen = (players: Player[], token: string, changes: Partial<Player>) =>
+	players.map((each) => (each.token === token ? { ...each, ...changes } : each));
 const clearReady = (players: Player[]) => players.map((player) => ({ ...player, isReady: false }));
 
 /** Checks a table a player dealt themselves: the right size, real symbols, and exactly one match. */
@@ -91,7 +108,8 @@ function checkDisks(disks: Disk[], { game, player, now }: { game: Game; player: 
 }
 
 const person = { code: v.string(), token: v.string() };
-const seat = { ...person, round: v.number() };
+const seated = { ...person, seat: v.optional(v.number()) };
+const seat = { ...seated, round: v.number() };
 
 async function see(ctx: MutationCtx, game: Game, token: string, now: number) {
 	const presence = await ctx.db
@@ -152,15 +170,19 @@ export const join = mutation({
 	handler: async (ctx, { code, token, name, character }) => {
 		const game = await getGame(ctx, code);
 		if (!game) throw new ConvexError("We couldn't find that battle. Check the code and try again.");
-		const player = game.players.findIndex((each) => each.token === token);
+		const player = findSeat(game.players, token);
 		if (player >= 0) {
+			const others = game.players.filter((each) => !each.hasLeft && each.token !== token).length;
+			const free = MAX_PLAYERS - others;
+			if (free < 1) throw new ConvexError(`That battle already has ${MAX_PLAYERS} players.`);
+			// Their partner comes back too, if there is still room for both
+			const isBack = (each: Player) => each.token === token && (free > 1 || getSeat(each) === 0);
 			await ctx.db.patch(game._id, {
-				players: updatePlayer(game.players, player, {
-					name: cleanName(name, `Player ${player + 1}`),
-					character,
-					isAway: false,
-					hasLeft: false,
-				}),
+				players: game.players.map((each, index) => ({
+					...each,
+					...(isBack(each) ? { isAway: false, hasLeft: false } : {}),
+					...(index === player ? { name: cleanName(name, `Player ${player + 1}`), character } : {}),
+				})),
 			});
 		} else {
 			if (isBattling(game)) throw new ConvexError("That battle has already started. Try again when it's over.");
@@ -176,6 +198,57 @@ export const join = mutation({
 	},
 });
 
+/** A second person sits down at the caller's screen. They start out as teammates. */
+export const addPartner = mutation({
+	args: { ...person, name: v.string(), character: characterValidator },
+	handler: async (ctx, { name, character, ...args }) => {
+		const { game, player } = await findPlayer(ctx, args);
+		if (isBattling(game)) return;
+		const known = findSeat(game.players, args.token, 1);
+		if (known >= 0 && !game.players[known]?.hasLeft) return;
+		if (game.players.filter(({ hasLeft }) => !hasLeft).length >= MAX_PLAYERS) {
+			throw new ConvexError(`This battle already has ${MAX_PLAYERS} players.`);
+		}
+		const main = game.players[player] as Player;
+		const partner: Player = {
+			...createPlayer(args.token, name, character, game.players),
+			name: cleanName(name, `${main.name.slice(0, 6)} 2`),
+			seat: 1,
+			team: main.team,
+		};
+		const players =
+			known >= 0 ? game.players.map((each, index) => (index === known ? partner : each)) : [...game.players, partner];
+		await ctx.db.patch(game._id, { players: clearReady(players), isTeamGame: true });
+	},
+});
+
+export const removePartner = mutation({
+	args: person,
+	handler: async (ctx, args) => {
+		const { game } = await findPlayer(ctx, args);
+		const partner = findSeat(game.players, args.token, 1);
+		if (isBattling(game) || partner < 0) return;
+		await ctx.db.patch(game._id, {
+			players: clearReady(
+				game.battle === null
+					? game.players.filter((_, index) => index !== partner)
+					: updatePlayer(game.players, partner, { hasLeft: true }),
+			),
+		});
+	},
+});
+
+/** Puts a player on the other team. The host can move everybody, and the rest only whoever is at their own screen. */
+export const switchTeam = mutation({
+	args: { ...person, player: v.number(), team: v.number() },
+	handler: async (ctx, { player: target, team, ...args }) => {
+		const { game, player } = await findPlayer(ctx, args);
+		const isMine = game.players[target]?.token === args.token;
+		if (isBattling(game) || !(isMine || player === getHost(game.players)) || (team !== 0 && team !== 1)) return;
+		await ctx.db.patch(game._id, { players: clearReady(updatePlayer(game.players, target, { team })) });
+	},
+});
+
 /** The host changes the settings. Everyone has to agree to them again. */
 export const configure = mutation({
 	args: { ...person, difficulty: v.optional(difficultyValidator), isTeamGame: v.optional(v.boolean()) },
@@ -184,14 +257,15 @@ export const configure = mutation({
 		if (isBattling(game) || player !== getHost(game.players)) return;
 		await ctx.db.patch(game._id, {
 			difficulty: difficulty ?? game.difficulty,
-			isTeamGame: isTeamGame ?? game.isTeamGame,
+			// Everyone for themselves isn't fair on two people who share one pair of disks
+			isTeamGame: isSharing(game.players) || (isTeamGame ?? game.isTeamGame),
 			players: clearReady(game.players),
 		});
 	},
 });
 
 export const choose = mutation({
-	args: { ...person, character: v.optional(characterValidator), team: v.optional(v.number()) },
+	args: { ...seated, character: v.optional(characterValidator), team: v.optional(v.number()) },
 	handler: async (ctx, { character, team, ...args }) => {
 		const { game, player } = await findPlayer(ctx, args);
 		if (isBattling(game)) return;
@@ -203,16 +277,27 @@ export const choose = mutation({
 	},
 });
 
-/** The round starts the moment the last person here is ready. */
+/** One tap makes a whole screen ready. The round starts the moment the last screen is. */
 export const setReady = mutation({
 	args: { ...person, isReady: v.boolean() },
 	handler: async (ctx, { isReady, ...args }) => {
 		const { game, player, now } = await findPlayer(ctx, args);
 		if (isBattling(game)) return;
-		const players = updatePlayer(game.players, player, { isReady, isAway: false, hasLeft: false });
+		const { token } = game.players[player] as Player;
+		const players = game.players.map((each) => {
+			if (each.token !== token) return each;
+			// A partner who got up doesn't come back with the next round
+			if (getSeat(each) > 0 && each.hasLeft) return each;
+			return { ...each, isReady, isAway: false, hasLeft: false };
+		});
 		const here = players.filter(isHere);
 		const teams = here.map(({ team }, index) => (game.isTeamGame ? team : index));
-		const canStart = here.length >= MIN_PLAYERS && here.every((each) => each.isReady) && new Set(teams).size >= 2;
+		const screens = getScreens(here);
+		const seats = here.map(({ team }, index) => ({ team, screen: screens[index] as number }));
+		const canStart =
+			here.length >= MIN_PLAYERS &&
+			here.every((each) => each.isReady) &&
+			getSidesProblem(seats, game.isTeamGame) === undefined;
 		if (!canStart) {
 			await ctx.db.patch(game._id, { players });
 			return;
@@ -220,7 +305,10 @@ export const setReady = mutation({
 		await ctx.db.patch(game._id, {
 			players: clearReady(here),
 			round: game.round + 1,
-			battle: createBattle(now + COUNTDOWN_MS, BATTLE[game.difficulty].comboMs, teams),
+			battle: createBattle(now + COUNTDOWN_MS, BATTLE[game.difficulty].comboMs, teams, {
+				// Only for screens with two people
+				screens: screens.map((screen) => (screens.filter((other) => other === screen).length > 1 ? screen : undefined)),
+			}),
 		});
 	},
 });
@@ -230,8 +318,9 @@ export const get = query({
 	args: person,
 	handler: async (ctx, { code, token }) => {
 		const game = await getGame(ctx, code);
-		const me = game?.players.findIndex((player) => player.token === token) ?? -1;
+		const me = game ? findSeat(game.players, token) : -1;
 		if (!game || me < 0) return null;
+		const screens = getScreens(game.players);
 		return {
 			code: game.code,
 			difficulty: game.difficulty,
@@ -240,7 +329,10 @@ export const get = query({
 			me,
 			host: getHost(game.players),
 			battle: game.battle,
-			players: game.players.map(({ token: _, ...player }) => player),
+			players: game.players.map(({ token: _, seat: __, ...player }, index) => ({
+				...player,
+				screen: screens[index] as number,
+			})),
 		};
 	},
 });
@@ -279,9 +371,13 @@ export const match = mutation({
 		const found = await findSide(ctx, args);
 		if (!found?.table || found.table.round !== args.round) return;
 		const { game, player, battle, table, now } = found;
-		if (now < battle.startsAt || now - table.lastMatchAt < MIN_MS_BETWEEN_MATCHES) return;
 		if (findMatch(table.disks) !== symbol) throw new ConvexError("That isn't the matching symbol.");
 		checkDisks(disks, found);
+		if (now < battle.startsAt || now - table.lastMatchAt < MIN_MS_BETWEEN_MATCHES) {
+			// No point for this one, but their screen has moved on, so the next one still counts
+			await ctx.db.patch(table._id, { disks });
+			return;
+		}
 
 		await ctx.db.patch(table._id, { disks, lastMatchAt: now });
 		await ctx.db.patch(game._id, { battle: applyMatch(battle, player, now).battle });
@@ -304,7 +400,7 @@ export const miss = mutation({
 export const checkIn = mutation({
 	args: person,
 	handler: async (ctx, args) => {
-		const { game, player: me, now } = await findPlayer(ctx, args);
+		const { game, now } = await findPlayer(ctx, args);
 		await see(ctx, game, args.token, now);
 		const presences = await ctx.db
 			.query("presences")
@@ -314,7 +410,7 @@ export const checkIn = mutation({
 
 		let battle = game.battle ? settle(game.battle, now) : null;
 		const players = game.players.map((player, index) => {
-			const isAway = index !== me && now - (lastSeen.get(player.token) ?? 0) > AWAY_AFTER_MS;
+			const isAway = player.token !== args.token && now - (lastSeen.get(player.token) ?? 0) > AWAY_AFTER_MS;
 			if (isAway && battle && index < battle.sides.length) battle = applyLeave(battle, index, now);
 			return isAway === player.isAway ? player : { ...player, isAway, isReady: player.isReady && !isAway };
 		});
@@ -326,17 +422,21 @@ export const checkIn = mutation({
 	},
 });
 
-/** Leaving during a round takes the player out of the battle. The others play on if they still have a rival. */
+/** Leaving during a round takes everyone at that screen out of the battle. The others play on if they still have a rival. */
 export const leave = mutation({
 	args: person,
 	handler: async (ctx, args) => {
-		const { game, player, now } = await findPlayer(ctx, args);
+		const { game, now } = await findPlayer(ctx, args);
+		let { battle } = game;
+		for (const [player, { token }] of game.players.entries()) {
+			if (token === args.token && battle && player < battle.sides.length) battle = applyLeave(battle, player, now);
+		}
 		await ctx.db.patch(game._id, {
 			players:
-				game.battle === null
-					? game.players.filter((_, index) => index !== player)
-					: updatePlayer(game.players, player, { isReady: false, hasLeft: true }),
-			battle: game.battle && player < game.battle.sides.length ? applyLeave(game.battle, player, now) : game.battle,
+				battle === null
+					? game.players.filter(({ token }) => token !== args.token)
+					: updateScreen(game.players, args.token, { isReady: false, hasLeft: true }),
+			battle,
 		});
 	},
 });

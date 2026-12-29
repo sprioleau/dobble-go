@@ -135,40 +135,44 @@ for (const size of SIZES) {
 			await expectControlsInTheClear(page, size);
 		});
 
-		test("two people on the same screen have equal disks, and everything fits", async ({ page }) => {
-			await page.clock.install();
-			await startSharedBattle(page, "extreme", () => expectControlsInTheClear(page, size));
-			await page.clock.runFor(4_000);
-			await settle(page);
-			const disks = await Promise.all((await page.getByTestId("card").all()).map((disk) => getBox(disk.locator(".."))));
-			const [first, second] = disks;
-			if (!first || !second) throw new Error("No disks");
-			expect(first.width).toBeCloseTo(second.width, 0);
-			// Big enough to read: at least two thirds of the most that two round disks could have
-			const roomiest = Math.min(Math.max(size.width, size.height) / 2, Math.min(size.width, size.height));
-			expect(first.width).toBeGreaterThan(roomiest * 0.62);
-			expect(Math.hypot(first.x - second.x, first.y - second.y)).toBeGreaterThan(first.width);
+		for (const format of ["against", "duoTwo", "mixed"] as const) {
+			test(`two people on the same screen have equal disks, and everything fits: ${format}`, async ({ page }) => {
+				await page.clock.install();
+				await startSharedBattle(page, "extreme", () => expectControlsInTheClear(page, size), format);
+				await page.clock.runFor(4_000);
+				await settle(page);
+				const disks = await Promise.all(
+					(await page.getByTestId("card").all()).map((disk) => getBox(disk.locator(".."))),
+				);
+				const [first, second] = disks;
+				if (!first || !second) throw new Error("No disks");
+				expect(first.width).toBeCloseTo(second.width, 0);
+				// Big enough to read: at least two thirds of the most that two round disks could have
+				const roomiest = Math.min(Math.max(size.width, size.height) / 2, Math.min(size.width, size.height));
+				expect(first.width).toBeGreaterThan(roomiest * 0.62);
+				expect(Math.hypot(first.x - second.x, first.y - second.y)).toBeGreaterThan(first.width);
 
-			// Nothing lies over a disk
-			for (const part of await page.locator("[data-testid^=score-], [title=Pause], [data-beam]").all()) {
-				const box = await getBox(part);
-				for (const disk of disks) {
-					const radius = disk.width / 2;
-					const [x, y] = [disk.x + radius, disk.y + radius];
-					const [nearX, nearY] = [clamp(x, box.x, box.x + box.width), clamp(y, box.y, box.y + box.height)];
-					expect(Math.hypot(x - nearX, y - nearY)).toBeGreaterThanOrEqual(radius - 1);
+				// Nothing lies over a disk
+				for (const part of await page.locator("[data-testid^=score-], [role=img], [title=Pause], [data-beam]").all()) {
+					const box = await getBox(part);
+					for (const disk of disks) {
+						const radius = disk.width / 2;
+						const [x, y] = [disk.x + radius, disk.y + radius];
+						const [nearX, nearY] = [clamp(x, box.x, box.x + box.width), clamp(y, box.y, box.y + box.height)];
+						expect(Math.hypot(x - nearX, y - nearY)).toBeGreaterThanOrEqual(radius - 1);
+					}
 				}
-			}
 
-			await expectControlsInTheClear(page, size);
-			await page.getByTitle("Pause").click();
-			await expectControlsInTheClear(page, size);
-			await page.getByRole("button", { name: "Keep playing" }).first().click();
-			await tapMatch(page, 0);
-			await page.clock.runFor(100_000);
-			await expect(page.getByRole("heading", { name: "You win!" })).toBeVisible();
-			await expectControlsInTheClear(page, size);
-		});
+				await expectControlsInTheClear(page, size);
+				await page.getByTitle("Pause").click();
+				await expectControlsInTheClear(page, size);
+				await page.getByRole("button", { name: "Keep playing" }).first().click();
+				await tapMatch(page, 0);
+				await page.clock.runFor(100_000);
+				await expect(page.getByRole("button", { name: "Rematch" }).first()).toBeVisible();
+				await expectControlsInTheClear(page, size);
+			});
+		}
 
 		test("the end of a battle fits without scrolling", async ({ page }) => {
 			await page.clock.install();

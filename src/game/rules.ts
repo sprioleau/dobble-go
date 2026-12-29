@@ -6,7 +6,7 @@
  * Two to four players each have a side. Sides with the same team number share a score, a combo
  * and a win. In a solo battle everyone is a team of one.
  */
-import { ATTACK_KINDS, type AttackKind } from "./attacks";
+import { ATTACK_KINDS, type AttackKind, SAME_SCREEN_ATTACKS } from "./attacks";
 import type { Random } from "./random";
 import { pick } from "./random";
 
@@ -60,6 +60,8 @@ export type Side = {
 	attacks: IncomingAttack[];
 	/** While this lasts, some of the wrong symbols are gone from the player's disks. */
 	clearUntil?: number;
+	/** Two players with the same number play at one screen, where each has one of the two disks. */
+	screen?: number;
 };
 /** A team's run of quick matches. It ends when nobody matches in time, or with a wrong tap. */
 export type Combo = { team: number; count: number; lastAt: number; players: number[] };
@@ -78,7 +80,8 @@ export type Battle = {
 	winner: number | null;
 };
 
-const createSide = (team: number): Side => ({
+const createSide = (team: number, screen?: number): Side => ({
+	...(screen === undefined ? {} : { screen }),
 	team,
 	score: 0,
 	wrong: 0,
@@ -91,16 +94,16 @@ const createSide = (team: number): Side => ({
 	attacks: [],
 });
 
-/** `teams` has one entry for each player: the team they are on. */
+/** `teams` has one entry for each player: the team they are on. So does `screens`, if anybody shares one. */
 export function createBattle(
 	startsAt: number,
 	comboMs: number,
 	teams: number[],
-	options: Pick<Battle, "goal" | "catchUp"> = {},
+	{ screens = [], ...options }: Pick<Battle, "goal" | "catchUp"> & { screens?: (number | undefined)[] } = {},
 ): Battle {
 	return {
 		...options,
-		sides: teams.map(createSide),
+		sides: teams.map((team, player) => createSide(team, screens[player])),
 		combos: [...new Set(teams)].map((team) => ({ team, count: 0, lastAt: 0, players: [] })),
 		startsAt,
 		endsAt: startsAt + ROUND_MS,
@@ -110,6 +113,13 @@ export function createBattle(
 }
 
 export const getSide = (battle: Battle, player: number) => battle.sides[player] as Side;
+/** The player at the other end of the same screen. */
+export const getPartner = (battle: Battle, player: number) => {
+	const { screen } = getSide(battle, player);
+	if (screen === undefined) return undefined;
+	return battle.sides.find((side, index) => index !== player && side.screen === screen);
+};
+const isSharing = (battle: Battle, player: number) => getPartner(battle, player) !== undefined;
 const getTeams = (battle: Battle) => battle.combos.map(({ team }) => team);
 const getTeamSize = (battle: Battle, team: number) => battle.sides.filter((side) => side.team === team).length;
 const isTeamIn = (battle: Battle, team: number) => battle.sides.some((side) => side.team === team && !side.isOut);
@@ -159,6 +169,8 @@ export const isCleared = (side: Side, now: number) => now < (side.clearUntil ?? 
 
 /** How many symbols a player's disks have now, in a battle that is played with `symbols` on each. */
 export function getDiskSize(battle: Battle, player: number, now: number, symbols: number) {
+	// Two people read each other's disks, so those always stay the same size
+	if (isSharing(battle, player)) return symbols;
 	const getCrowd = (side: Side, isMine: (attack: IncomingAttack) => boolean) =>
 		getActiveAttacks(side, now).find((attack) => attack.kind === "crowd" && isMine(attack))?.level ?? 0;
 	const side = getSide(battle, player);
@@ -284,9 +296,12 @@ export function applyMiss(previous: Battle, player: number, now: number) {
 	side.wrong += 1;
 	side.streak = 0;
 	side.grit = 0;
-	battle.combos = battle.combos.map((combo) =>
-		combo.team === side.team ? { ...combo, count: 0, players: [] } : combo,
-	);
+	// Next to a teammate, a wrong tap costs a point but never the work of both.
+	if (getPartner(battle, player)?.team !== side.team) {
+		battle.combos = battle.combos.map((combo) =>
+			combo.team === side.team ? { ...combo, count: 0, players: [] } : combo,
+		);
+	}
 	return settle(battle, now);
 }
 
@@ -325,6 +340,7 @@ function launchAttack(battle: Battle, { from, level, hitsEveryone, now, random, 
 	const rivals = battle.sides.filter(({ team, isOut }) => team !== side.team && !isOut);
 	const target = pickTarget(battle, rivals, random) ?? rivals[0];
 	const landsAt = now + FLIGHT_MS;
+	const canCrowd = !isSharing(battle, from);
 	for (const rival of hitsEveryone ? rivals : target ? [target] : []) {
 		rival.attacks = rival.attacks.filter(({ endsAt }) => endsAt > now);
 		if (rival.attacks.length === 0) rival.grit = 0;
@@ -333,8 +349,13 @@ function launchAttack(battle: Battle, { from, level, hitsEveryone, now, random, 
 		for (const attack of rival.attacks) {
 			levels.set(attack.kind, Math.max(attack.level, levels.get(attack.kind) ?? 0));
 		}
-		const isFull = levels.size >= Math.min(MAX_ATTACKS_AT_ONCE, kinds.length);
-		const kind = pick(isFull ? [...levels.keys()] : kinds.filter((candidate) => !levels.has(candidate)), random);
+		const isAtSharedScreen = isSharing(battle, battle.sides.indexOf(rival));
+		const fitting = kinds.filter((kind) =>
+			isAtSharedScreen ? (SAME_SCREEN_ATTACKS as readonly AttackKind[]).includes(kind) : canCrowd || kind !== "crowd",
+		);
+		const isFull = levels.size >= Math.min(MAX_ATTACKS_AT_ONCE, fitting.length);
+		const known = fitting.filter((kind) => levels.has(kind));
+		const kind = pick(isFull && known.length > 0 ? known : fitting.filter((each) => !levels.has(each)), random);
 		const nextLevel = Math.min(MAX_LEVEL, (levels.get(kind) ?? 0) + level);
 		rival.attacks.push({
 			kind,

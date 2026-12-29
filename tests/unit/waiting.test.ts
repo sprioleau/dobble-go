@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { describeRoom } from "@/lib/waiting";
 
+let screens = 0;
 const person = (name: string, changes = {}) => ({
 	name,
 	character: { animal: "panda", look: "classic" } as const,
 	team: 0,
+	screen: ++screens,
 	isReady: false,
 	isAway: false,
 	hasLeft: false,
@@ -37,6 +39,18 @@ describe("what the waiting room says", () => {
 
 	it("tells everybody when a team has nobody to play against", () => {
 		expect(describeFor([person("Ada"), person("Femi")], 0, true).text).toContain("same team");
+	});
+
+	it("still asks for a friend when two people share this screen", () => {
+		expect(describeFor([person("Ada", { screen: 0 }), person("Ada 2", { screen: 0 })], 0, true).text).toContain(
+			"Share the code",
+		);
+	});
+
+	it("explains why rivals at one screen need even teams", () => {
+		const players = [person("Ada", { screen: 0 }), person("Ada 2", { screen: 0, team: 1 }), person("Femi")];
+		expect(describeFor(players, 0, true).text).toContain("even teams");
+		expect(describeFor([...players, person("Kira", { team: 1 })], 0, true).button).toBe("I'm ready");
 	});
 
 	it("offers to go on without somebody who is away", () => {

@@ -1,18 +1,23 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { createInitialBattleView, createOnlineBattle, type OnlineBattle } from "@/game/battle";
+import { createInitialBattleView, createOnlineBattle, type OnlineBattle, type OnlineMoves } from "@/game/battle";
 import { preferences } from "@/game/preferences";
 import type { Battle as BattleState } from "@/game/rules";
+import { createInitialSharedView, createSharedOnlineBattle, type SharedOnlineBattle } from "@/game/sharedBattle";
 import useGame from "@/hooks/useGame";
 import { useCharacter, useDifficulty } from "@/hooks/usePreferences";
 import { getErrorMessage, type Room, roomClient } from "@/lib/roomClient";
 import { describeRoom } from "@/lib/waiting";
+import BackLink from "../BackLink";
 import Battle, { BattleResults } from "../Battle";
 import Button from "../Button";
 import DifficultyMeter from "../DifficultyMeter";
 import GameFrame from "../GameFrame";
+import OutlinedText from "../OutlinedText";
+import { ClockButton, SharedResults, SharedTable, useSharedPlaces } from "../SharedBattle";
+import sharedStyles from "../SharedBattle/index.module.scss";
 import Sheet from "../Sheet";
 import SheetArea from "../SheetArea";
 import WaitingRoom from "../WaitingRoom";
@@ -121,7 +126,43 @@ function JoinedRoom({ room }: { room: Room }) {
 		roomClient.leave(code).catch(() => undefined);
 	};
 
+	if (battle && isInRound && battle.winner === null && battle.sides[me]?.isOut) {
+		return (
+			<GameFrame
+				color="blue"
+				isPlaying={false}
+				onLeave={handleLeave}
+			>
+				<SheetArea>
+					<Sheet
+						title="Hang on!"
+						isLinkOptional
+						onLeave={handleLeave}
+					>
+						<p className="text">The battle went on while you were away. You're back in as soon as it ends.</p>
+					</Sheet>
+				</SheetArea>
+			</GameFrame>
+		);
+	}
 	if (battle && isInRound && clockOffset !== undefined) {
+		const { screen } = battle.sides[me] ?? {};
+		const partner = battle.sides.findIndex(
+			(side, player) => player !== me && screen !== undefined && side.screen === screen,
+		);
+		if (partner >= 0) {
+			return (
+				<SharedRound
+					key={round}
+					room={room}
+					partner={partner}
+					battle={battle}
+					clockOffset={clockOffset}
+					onLeave={handleLeave}
+					onClose={() => setClosedRound(round)}
+				/>
+			);
+		}
 		return (
 			<Round
 				key={round}
@@ -273,11 +314,34 @@ type RoundProps = {
 	onClose: () => void;
 };
 
+/** Sends moves to the server for one of the seats at this screen, on the server's clock. */
+function useMoves({ code, round, clockOffset }: { code: string; round: number; clockOffset: number }) {
+	const offsetRef = useRef(clockOffset);
+	useEffect(() => {
+		offsetRef.current = clockOffset;
+	}, [clockOffset]);
+
+	return (seat = 0): OnlineMoves => {
+		const place = { code, round, seat };
+		let askedAt = 0;
+		return {
+			getNow: () => Date.now() + offsetRef.current,
+			sendMatch: (symbol, disks) => roomClient.match(place, symbol, disks),
+			sendMiss: () => roomClient.miss(place),
+			sendDeal: (disks) => roomClient.deal(place, disks),
+			askIfOver() {
+				if (Date.now() - askedAt < ASK_AGAIN_MS) return;
+				askedAt = Date.now();
+				roomClient.checkIn(code).catch(() => undefined);
+			},
+		};
+	};
+}
+
 function Round({ room, battle, clockOffset, onLeave, onClose }: RoundProps) {
 	const { code, round, difficulty, me, players } = room;
 	const stagesRef = useRef<HTMLElement[]>([]);
 	const onlineRef = useRef<OnlineBattle>(undefined);
-	const offsetRef = useRef(clockOffset);
 	const [initialView] = useState(() =>
 		createInitialBattleView(
 			battle.sides.map(({ team }) => team),
@@ -285,31 +349,16 @@ function Round({ room, battle, clockOffset, onLeave, onClose }: RoundProps) {
 		),
 	);
 	const count = battle.sides.length;
-	const seat = { code, round };
-
-	useEffect(() => {
-		offsetRef.current = clockOffset;
-	}, [clockOffset]);
+	const createMoves = useMoves({ code, round, clockOffset });
 
 	const { view, isPlaying } = useGame({
 		create() {
-			let askedAt = 0;
 			onlineRef.current = createOnlineBattle(stagesRef.current, {
 				difficulty,
 				me,
 				battle,
 				countdownMs: COUNTDOWN_MS,
-				moves: {
-					getNow: () => Date.now() + offsetRef.current,
-					sendMatch: (symbol, disks) => roomClient.match(seat, symbol, disks),
-					sendMiss: () => roomClient.miss(seat),
-					sendDeal: (disks) => roomClient.deal(seat, disks),
-					askIfOver() {
-						if (Date.now() - askedAt < ASK_AGAIN_MS) return;
-						askedAt = Date.now();
-						roomClient.checkIn(code).catch(() => undefined);
-					},
-				},
+				moves: createMoves(),
 			});
 			return onlineRef.current;
 		},
@@ -373,5 +422,111 @@ function Round({ room, battle, clockOffset, onLeave, onClose }: RoundProps) {
 				)}
 			</Battle>
 		</GameFrame>
+	);
+}
+
+/** A round for two people at this screen. */
+function SharedRound({ room, partner, battle, clockOffset, onLeave, onClose }: RoundProps & { partner: number }) {
+	const { code, round, difficulty, me, players } = room;
+	const router = useRouter();
+	const { stagesRef, facesRef, getTurn, getFace } = useSharedPlaces();
+	const onlineRef = useRef<SharedOnlineBattle>(undefined);
+	const createMoves = useMoves({ code, round, clockOffset });
+	const [isLeaving, setIsLeaving] = useState(false);
+	const [initialView] = useState(() =>
+		createInitialSharedView(
+			battle.sides.map(({ team }) => team),
+			[me, partner],
+		),
+	);
+	const { view, isPlaying } = useGame({
+		create() {
+			onlineRef.current = createSharedOnlineBattle(stagesRef.current, {
+				difficulty,
+				seats: [me, partner],
+				battle,
+				countdownMs: COUNTDOWN_MS,
+				getFace,
+				getTurn,
+				moves: [createMoves(0), createMoves(1)],
+			});
+			return onlineRef.current;
+		},
+		initialView,
+		song: "arcade",
+		canPause: false,
+	});
+	useEffect(() => {
+		onlineRef.current?.setBattle(battle);
+	}, [battle]);
+
+	const { text, button, isReady } = describeRoom(room, "rematch");
+	function handleReady() {
+		if (!isReady) roomClient.setReady(code, true).catch(() => undefined);
+		onClose();
+	}
+
+	return (
+		<SharedTable
+			view={view}
+			people={players}
+			stagesRef={stagesRef}
+			facesRef={facesRef}
+			state={view.isOver ? "over" : "playing"}
+			middle={
+				isPlaying ? (
+					<ClockButton
+						view={view}
+						title="Leave"
+						onClick={() => setIsLeaving(!isLeaving)}
+					/>
+				) : (
+					<BackLink onLeave={onLeave} />
+				)
+			}
+			renderCard={(seat) => {
+				if (view.isOver) {
+					return (
+						<>
+							<SharedResults
+								seat={seat}
+								view={view}
+							/>
+							<p className={`text ${styles.note}`}>{text}</p>
+							<div className={sharedStyles.actions}>
+								{button && <Button onClick={handleReady}>{button}</Button>}
+								<Button
+									color="pink"
+									onClick={onClose}
+								>
+									Room
+								</Button>
+							</div>
+						</>
+					);
+				}
+				if (!isLeaving) return null;
+				return (
+					<>
+						<h2>
+							<OutlinedText>Leave?</OutlinedText>
+						</h2>
+						<p className="text">The battle goes on without you both.</p>
+						<div className={sharedStyles.actions}>
+							<Button onClick={() => setIsLeaving(false)}>Stay</Button>
+							<Button
+								color="pink"
+								onClick={() => {
+									onLeave();
+									router.push("/");
+								}}
+							>
+								Leave
+							</Button>
+						</div>
+					</>
+				);
+			}}
+		/>
 	);
 }

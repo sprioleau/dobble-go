@@ -1,3 +1,4 @@
+import { getSidesProblem } from "@/game/sides";
 import type { Room } from "./roomClient";
 
 type RoomState = Pick<Room, "me" | "players" | "isTeamGame">;
@@ -21,7 +22,10 @@ export function describeRoom(
 	wording: "battle" | "rematch" = "battle",
 ): RoomStatus {
 	const isReady = players[me]?.isReady ?? false;
-	const others = players.filter(({ hasLeft }, index) => index !== me && !hasLeft);
+	// Whoever sits at the same screen is in on everything already
+	const screen = players[me]?.screen;
+	const others = players.filter((player) => player.screen !== screen && !player.hasLeft);
+	const partners = players.filter((player) => player.screen === screen && !player.hasLeft);
 	const here = others.filter(({ isAway }) => !isAway);
 	const away = others.filter(({ isAway }) => isAway).map(({ name }) => name);
 	const ready = here.filter((player) => player.isReady).map(({ name }) => name);
@@ -31,8 +35,12 @@ export function describeRoom(
 	if (here.length === 0) {
 		return { isReady, text: `${awayText}Share the code. You can start once a friend is here.` };
 	}
-	if (isTeamGame && here.every(({ team }) => team === players[me]?.team)) {
+	const problem = getSidesProblem([...partners, ...here], isTeamGame);
+	if (problem === "same-team") {
 		return { isReady, text: "Everyone is on the same team. Somebody needs to switch." };
+	}
+	if (problem === "uneven") {
+		return { isReady, text: "Two rivals share a screen. That needs even teams, so somebody has to switch." };
 	}
 	if (!isReady) {
 		if (waiting.length === 0) {
