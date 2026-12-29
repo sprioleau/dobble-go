@@ -26,8 +26,10 @@ const MOVE_MS = 450;
 const MINI_GAP = 14;
 const BOARD_EDGE = 16;
 /** Just enough for the outline and its ring, because two disks share the height of one screen. */
-const SHARED_EDGE = 14;
-const WIDEST_RING = 8;
+const SHARED_EDGE = { part: 0.035, most: 14 };
+const THINNEST_LINE = 3;
+/** Between the arcs of a ring that several attacks share. */
+const ARC_GAP_DEGREES = 6;
 
 /** How each attack gets worse, from level 1 to level 3. */
 const SPIN = [
@@ -80,6 +82,10 @@ export type BoardOptions = {
 	onDeal?: () => void;
 };
 
+/** A line around a disk, in proportion to the disk. */
+const scaleLine = (diskSize: number, part: number, widest: number) =>
+	Math.min(widest, Math.max(THINNEST_LINE, diskSize * part)).toFixed(1);
+
 const toPercent = (value: number) => `${(value * 50).toFixed(2)}%`;
 function placeSymbol(element: HTMLElement, { x, y, r, rotation }: Slot) {
 	element.style.left = toPercent(1 + x - r);
@@ -99,6 +105,8 @@ export class Board {
 	readonly element = document.createElement("div");
 	disks: Disk[] = [];
 	private readonly options: BoardOptions;
+	/** The disk that joined the table last. */
+	private newest: Disk | undefined;
 	private readonly table = document.createElement("ul");
 	private readonly space: Element;
 	private readonly resizer: ResizeObserver;
@@ -180,17 +188,20 @@ export class Board {
 	}
 
 	private dealNext(tapped: Disk) {
-		const kept = this.disks.find((disk) => disk !== tapped);
+		// The older disk always leaves, whichever was tapped. Otherwise a player could keep one disk and learn it by heart
+		const kept = this.disks.find((disk) => disk === this.newest) ?? this.disks.find((disk) => disk !== tapped);
+		const leaving = this.disks.find((disk) => disk !== kept);
 		// With decoys or three real disks everything changes, or the disk that stayed would give it away
-		if (this.decoys > 0 || this.realDisks > 2 || !kept) {
+		if (this.decoys > 0 || this.realDisks > 2 || !kept || !leaving) {
 			this.deal();
 			return;
 		}
 		const { match, disk: data } = dealNextDisk(kept, this.match, this.size);
 		this.match = match;
-		const next = this.createDisk(data, this.disks.indexOf(tapped));
-		tapped.element.replaceWith(next.element);
-		this.disks = this.disks.map((disk) => (disk === tapped ? next : disk));
+		const next = this.createDisk(data, this.disks.indexOf(leaving));
+		this.newest = next;
+		leaving.element.replaceWith(next.element);
+		this.disks = this.disks.map((disk) => (disk === leaving ? next : disk));
 		this.keepClearOfFinger();
 	}
 
@@ -477,12 +488,14 @@ export class Board {
 		ring.className = styles.ring ?? "";
 		ring.dataset.ring = kinds.join(" ");
 		ring.dataset.isStarting = String(isStarting);
+		const share = 360 / kinds.length;
+		const gap = kinds.length > 1 ? ARC_GAP_DEGREES / 2 : 0;
 		const parts = kinds.map((kind, index) => {
-			const [from, to] = [index, index + 1].map((part) => `${((part / kinds.length) * 100).toFixed(2)}%`);
-			return `${ATTACKS[kind].tint} ${from} ${to}`;
+			const [from, to] = [index * share + gap, (index + 1) * share - gap];
+			return `transparent 0 ${from}deg, ${ATTACKS[kind].tint} 0 ${to}deg`;
 		});
 		// Starts at the badges, so the first and the last one sit next to their own color
-		ring.style.setProperty("--parts", `conic-gradient(from -45deg, ${parts.join(", ")})`);
+		ring.style.setProperty("--parts", `conic-gradient(from -45deg, ${parts.join(", ")}, transparent 0)`);
 		if (known !== ring) {
 			known?.remove();
 			disk.element.append(ring);
@@ -632,8 +645,9 @@ export class Board {
 		const { width, height } = this.room;
 		if (!width || !height || !this.disks.length) return;
 		const { isMini = false } = this.options;
-		const gap = isMini ? MINI_GAP : Math.min(40, Math.max(30, Math.min(width, height) * 0.06));
-		const edge = isMini ? gap : this.options.shared ? SHARED_EDGE : BOARD_EDGE;
+		const gap = isMini ? MINI_GAP : Math.min(40, Math.max(26, Math.min(width, height) * 0.06));
+		const sharedEdge = Math.min(SHARED_EDGE.most, Math.min(width, height) * SHARED_EDGE.part);
+		const edge = isMini ? gap : this.options.shared ? sharedEdge : BOARD_EDGE;
 		const decoys = this.disks.filter(({ isReal }) => !isReal).length;
 		const count = this.disks.length - (isMini ? decoys : 0);
 		if (isMini) this.showDecoyCount(decoys);
@@ -641,11 +655,8 @@ export class Board {
 		this.diskSize = size;
 		this.table.style.setProperty("--disk-size", `${size}px`);
 		this.table.style.gap = `${gap}px`;
-		const outline = this.disks[0]
-			? Number.parseFloat(getComputedStyle(this.disks[0].element).getPropertyValue("--outline"))
-			: 0;
-		const ring = Math.min(WIDEST_RING, Math.min(gap / 2, edge) - outline);
-		this.table.style.setProperty("--ring", `${Math.max(0, ring)}px`);
+		this.table.style.setProperty("--outline", `${scaleLine(size, 0.017, 6)}px`);
+		this.table.style.setProperty("--ring", `${scaleLine(size, 0.022, 8)}px`);
 		// The rival's panel hugs their disks, so its padding is even too
 		if (isMini) this.table.style.padding = `${gap}px`;
 		this.table.style.width = `${columns * size + (columns + (isMini ? 1 : -1)) * gap + 1}px`;

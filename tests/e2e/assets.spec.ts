@@ -48,12 +48,13 @@ test("a new disk is on screen, fully drawn, right after the tap", async ({ page 
 		};
 		const results: boolean[] = [];
 		for (let turn = 0; turn < 10; turn++) {
-			const tapped = getMatch();
-			tapped.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+			const before = [...document.querySelectorAll('[data-testid="card"]')];
+			getMatch().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
 			// No waiting at all: the next disk has to be there already, with its images decoded
 			const images = [...document.querySelectorAll<HTMLImageElement>("button[data-symbol] img")];
 			await new Promise(requestAnimationFrame);
-			results.push(!tapped.isConnected && images.every((image) => image.complete && image.naturalWidth > 0));
+			const isDealt = before.filter((disk) => disk.isConnected).length === before.length - 1;
+			results.push(isDealt && images.every((image) => image.complete && image.naturalWidth > 0));
 		}
 		return results;
 	});

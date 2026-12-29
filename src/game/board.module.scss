@@ -41,7 +41,6 @@
 }
 
 .disk {
-	--outline: var(--border-width);
 	transition: translate 0.09s;
 	position: relative;
 	flex: none;
@@ -57,7 +56,6 @@
 	animation: deal 0.2s ease-out;
 
 	[data-mini="true"] & {
-		--outline: 3px;
 		box-shadow: 0 0 0 var(--outline) var(--color-black);
 	}
 }
