@@ -24,7 +24,7 @@ type Attack = {
 	stronger: string;
 	/** How much this slows the computer rival down. */
 	slow: number;
-	/** Badge colour and line art (48 x 48). */
+	/** Badge and ring colour, unlike any background it plays on, and line art (48 x 48). */
 	tint: string;
 	art: string;
 };
@@ -38,7 +38,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 		description: "The disks wind up faster and faster.",
 		stronger: "Reaches a wilder top speed.",
 		slow: 1.4,
-		tint: "#f16932",
+		tint: "#e8114f",
 		art: '<path d="M38 20a15 15 0 00-27-3M10 28a15 15 0 0027 3M11 8v9h9M37 40v-9h-9"/>',
 	},
 	jitter: {
@@ -46,7 +46,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 		description: "Disks lurch, stall and change direction at random.",
 		stronger: "Lurches harder, and the disks jump around.",
 		slow: 1.5,
-		tint: "#f9d744",
+		tint: "#ffc400",
 		art: '<path d="M5 26l7-12 7 20 8-24 7 22 4-8h5"/>',
 	},
 	wiggle: {
@@ -54,7 +54,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 		description: "Every symbol does its own bumpy dance.",
 		stronger: "Bigger, faster moves.",
 		slow: 1.3,
-		tint: "#ffbcdd",
+		tint: "#cbe619",
 		art: '<path d="M6 17c6-9 12 9 18 0s12 9 18 0M6 32c6-9 12 9 18 0s12 9 18 0"/>',
 	},
 	blink: {
@@ -62,7 +62,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 		description: "Symbols fade in and out, each on its own beat.",
 		stronger: "Symbols stay hidden for longer.",
 		slow: 1.5,
-		tint: "#8fc1ff",
+		tint: "#5ce9ff",
 		art: '<path d="M5 20c9 13 29 13 38 0M12 28l-4 6M24 31v7M36 28l4 6"/>',
 	},
 	decoy: {
@@ -70,7 +70,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 		description: "Two extra disks that match nothing.",
 		stronger: "One more decoy for each level.",
 		slow: 1.6,
-		tint: "#f8ae05",
+		tint: "#ff62df",
 		art: '<path d="M5 16c6-3 12-3 19 1 7-4 13-4 19-1 0 11-5 17-11 17-4 0-6-5-8-5s-4 5-8 5c-6 0-11-6-11-17zM13 22h5M30 22h5"/>',
 	},
 	shuffle: {
@@ -78,7 +78,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 		description: "All the symbols are dealt again every few seconds.",
 		stronger: "Deals again sooner.",
 		slow: 1.4,
-		tint: "#4fb8ad",
+		tint: "#12b5a6",
 		art: '<path d="M5 14h7c10 0 12 20 22 20h8M5 34h7c4 0 7-3 9-7M27 20c2-4 4-6 8-6h7M37 8l6 6-6 6M37 28l6 6-6 6"/>',
 	},
 	swap: {
@@ -86,7 +86,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 		description: "Symbols keep trading places on each disk.",
 		stronger: "Trades faster.",
 		slow: 1.4,
-		tint: "#c9a7ff",
+		tint: "#a970ff",
 		art: '<path d="M8 17h30M30 8l9 9-9 9M40 32H10M18 23l-9 9 9 9"/>',
 	},
 	spotlight: {
@@ -94,7 +94,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 		description: "The lights go out. Search with a roaming spotlight.",
 		stronger: "The light shrinks.",
 		slow: 1.7,
-		tint: "#f4f2eb",
+		tint: "#ffffff",
 		art: '<path d="M6 34l13-13 8 8-13 13zM19 21l1-9 16 16-9 1M34 5v6M43 14h-6M42 6l-5 5"/>',
 	},
 	crowd: {
@@ -102,7 +102,7 @@ export const ATTACKS: Record<AttackKind, Attack> = {
 		description: "Symbols hop off your rival's disks and onto yours.",
 		stronger: "One more symbol for each level.",
 		slow: 1.3,
-		tint: "#9bd770",
+		tint: "#35c759",
 		art: '<circle cx="14" cy="34" r="8"/><circle cx="33" cy="34" r="8"/><path d="M24 4v15M17 13l7 7 7-7"/>',
 	},
 };
@@ -135,3 +135,7 @@ export function getBadgeSvg(kind: AttackKind | "clear", level = 1) {
 	const { tint, art } = kind === "clear" ? CLEAR_OUT : ATTACKS[kind];
 	return `<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${BURST_POINTS}" fill="${tint}" stroke="#081732" stroke-width="4.5"/><g transform="translate(23 23) scale(1.125)" fill="none" stroke="#081732" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">${art}</g>${level > 1 ? getLevelSvg(level) : ""}</svg>`;
 }
+
+/** The plain badge that sits beside a disk, in the colour of its part of the ring. */
+export const getRingBadgeSvg = (kind: AttackKind) =>
+	`<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">${ATTACKS[kind].art}</svg>`;

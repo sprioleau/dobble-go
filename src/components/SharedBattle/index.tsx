@@ -555,13 +555,12 @@ type PlayerProps = { seat: 0 | 1; view: SharedView; character?: Character; child
 function Player({ seat, view, character, children }: PlayerProps) {
 	const player = view.players[view.seats[seat]];
 	if (!player || !character) return null;
-	const { attacks, charge, level, value, perAttack, team } = player;
+	const { charge, level, value, perAttack, team } = player;
 	return (
 		<div
 			className={styles.player}
 			data-seat={seat}
 		>
-			<Badges attacks={attacks} />
 			<span
 				className={styles.value}
 				data-is-shown={value > 1}

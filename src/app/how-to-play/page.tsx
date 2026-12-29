@@ -63,6 +63,10 @@ export default function HowToPlayPage() {
 				<h2>
 					<OutlinedText>Attacks</OutlinedText>
 				</h2>
+				<p className="text">
+					While you&apos;re under attack, your disks have a ring in the attack&apos;s color. Several attacks share the
+					ring.
+				</p>
 				<AttackList />
 			</section>
 			<ButtonLink href="/">Play</ButtonLink>

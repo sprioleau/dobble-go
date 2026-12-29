@@ -22,6 +22,22 @@
 	flex-wrap: wrap;
 	justify-content: center;
 	align-content: center;
+
+	/* How many decoys the rival has, on top of the two disks that are drawn */
+	&[data-more]::after {
+		content: attr(data-more);
+		position: absolute;
+		right: 3px;
+		bottom: 3px;
+		padding: 0.1em 0.4em;
+		font:
+			700 clamp(11px, var(--disk-size) * 0.2, 16px) / 1.3 var(--font-poppins),
+			sans-serif;
+		color: var(--color-black);
+		background-color: var(--color-white);
+		border: 2px solid var(--color-black);
+		border-radius: 1em;
+	}
 }
 
 .disk {
@@ -46,12 +62,65 @@
 	}
 }
 
+/* Under attack: a ring in the attack's color, or in equal parts when there are more. The shadow goes soft beside it */
+.board:not([data-attacks=""])[data-attacks] .disk {
+	box-shadow:
+		0 0 0 var(--outline) var(--color-black),
+		calc(5px * var(--light, 1)) calc(6px * var(--light, 1)) 0 calc(var(--outline) + var(--ring)) rgb(8, 23, 50, 0.22);
+}
+
+.ring {
+	position: absolute;
+	inset: calc(-1 * (var(--outline) + var(--ring)));
+	border-radius: 50%;
+	background: var(--parts);
+	/* Tucked half a pixel under the outline, so no line shows between them */
+	mask: radial-gradient(closest-side, transparent calc(100% - var(--ring) - 0.5px), #000 calc(100% - var(--ring)));
+	pointer-events: none;
+
+	&[data-is-starting="true"] {
+		animation: ring-in 0.35s ease-out;
+	}
+}
+
+@keyframes ring-in {
+	from {
+		scale: 1.2;
+		opacity: 0;
+	}
+}
+
+/* In the corner beside the disk, where there is always room. Several fan out along the edge */
+.badge {
+	--size: clamp(28px, 13cqi, 52px);
+	--distance: calc(50cqi + var(--outline) + var(--ring) + var(--size) * 0.25);
+	--turn: calc(225deg - var(--place) * 1rad * (var(--size) * 1.08 / var(--distance)));
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: var(--size);
+	height: var(--size);
+	margin: calc(var(--size) / -2);
+	padding: calc(var(--size) * 0.17);
+	border-radius: 50%;
+	color: color-mix(in srgb, var(--tint) 38%, var(--color-black));
+	background-color: var(--tint);
+	pointer-events: none;
+	transform: translate(calc(cos(var(--turn)) * var(--distance)), calc(sin(var(--turn)) * var(--distance)));
+
+	svg {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+}
+
 /* Two people sharing a screen */
 .board[data-is-shared="true"] {
 	.disk {
 		box-shadow:
 			0 0 0 var(--outline) var(--color-black),
-			4px 5px 0 var(--outline) rgb(8, 23, 50, 0.3);
+			calc(4px * var(--light, 1)) calc(5px * var(--light, 1)) 0 var(--outline) rgb(8, 23, 50, 0.3);
 	}
 
 	/* The point is won: show what the match was until the next disks */
