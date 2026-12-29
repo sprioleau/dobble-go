@@ -18,6 +18,9 @@
 	border-radius: 1.25rem;
 	background-color: var(--color-white);
 	box-shadow: var(--double-drop-shadow);
+	/* Something to read, so people can look words up */
+	user-select: text;
+	-webkit-user-select: text;
 
 	h1,
 	h2 {

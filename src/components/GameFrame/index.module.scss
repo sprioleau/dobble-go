@@ -7,8 +7,6 @@
 	gap: 0.5rem;
 	padding: max(0.75rem, var(--safe-top)) max(1rem, var(--safe-right)) 0 max(1rem, var(--safe-left));
 	overflow: hidden;
-	user-select: none;
-	-webkit-user-select: none;
 
 	@media (max-width: 700px) {
 		padding: max(0.5rem, var(--safe-top)) 0.625rem 0;

@@ -64,6 +64,16 @@ body {
 	font-weight: 400;
 	-webkit-tap-highlight-color: transparent;
 	text-transform: uppercase;
+	/* Fast taps and long presses are part of the game. They must never select anything, or open iOS's image menu */
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+/* Safari can't type into fields that can't be selected */
+input {
+	user-select: text;
+	-webkit-user-select: text;
 }
 
 *,

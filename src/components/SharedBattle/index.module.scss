@@ -9,8 +9,6 @@
 	container-type: size;
 	/* Two people tap at once, which must never zoom or scroll the page */
 	touch-action: none;
-	user-select: none;
-	-webkit-user-select: none;
 
 	&[data-turn="-90"] {
 		--top: var(--safe-left);

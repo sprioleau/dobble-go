@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { clickSymbol, getMatch, startGame } from "./helpers";
 
 test("one tap on a mode starts it", async ({ page }) => {
 	await page.goto("/");
@@ -45,4 +46,24 @@ test("leaderboard shows saved scores from highest to lowest", async ({ page }) =
 	await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
 	const [kira, ada] = await Promise.all([page.getByText(/Kira/).boundingBox(), page.getByText(/Ada/).boundingBox()]);
 	expect(kira?.y).toBeLessThan(ada?.y ?? 0);
+});
+
+test("nothing in the game can be selected like text, except what people type", async ({ page }) => {
+	const selectAll = () =>
+		page.evaluate(() => {
+			getSelection()?.selectAllChildren(document.body);
+			return getSelection()?.toString().trim();
+		});
+	await page.goto("/");
+	await expect(page.getByRole("radio").first()).toBeVisible();
+	expect(await selectAll()).toBe("");
+	await startGame(page);
+	const { miss } = await getMatch(page);
+	await clickSymbol(page, miss);
+	expect(await selectAll()).toBe("");
+	const userSelect = await page.evaluate(() => {
+		const input = document.body.appendChild(document.createElement("input"));
+		return getComputedStyle(input).userSelect;
+	});
+	expect(userSelect).toBe("text");
 });
