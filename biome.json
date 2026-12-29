@@ -13,6 +13,7 @@
 			"!convex/_generated",
 			"!src/game/symbolArt.ts",
 			"!src/game/symbolFill.ts",
+			"!src/story/art.ts",
 			"!**/*.svg"
 		]
 	},

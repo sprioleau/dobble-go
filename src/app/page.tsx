@@ -19,6 +19,12 @@ export default function HomePage() {
 			</div>
 			<div className={styles.menu}>
 				<ModeMenu>
+					<MenuRow
+						href="/story"
+						isFeatured
+					>
+						Story Mode
+					</MenuRow>
 					<MenuRow href="/how-to-play">How to Play</MenuRow>
 					<MenuRow href="/leaderboard">Leaderboard</MenuRow>
 				</ModeMenu>
