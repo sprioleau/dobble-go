@@ -67,3 +67,11 @@ test("nothing in the game can be selected like text, except what people type", a
 	});
 	expect(userSelect).toBe("text");
 });
+
+test("the How to Play page scrolls", async ({ page, isMobile }) => {
+	test.skip(isMobile, "Playwright has no wheel on mobile browsers");
+	await page.goto("/how-to-play");
+	await page.mouse.move(400, 300);
+	await page.mouse.wheel(0, 400);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
+});
