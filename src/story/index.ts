@@ -52,6 +52,11 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		const n = WORLDS.findIndex((_, world) => !LEVELS.every((level, index) => level.world !== world || isDone(index)));
 		return n < 0 ? 6 : n;
 	};
+	/** Each world has its own tune, and it speeds up a little for the boss. */
+	function playWorldSong(index: number) {
+		const level = LEVELS[index]!;
+		playSong(WORLDS[level.world]!.song, isBoss(level) ? 1.08 : 1);
+	}
 	const isBeaten = (world: number) =>
 		LEVELS.every((level, index) => level.world !== world || !isBoss(level) || isDone(index));
 
@@ -494,7 +499,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				if (countdown <= 0) {
 					count.remove();
 					board.setStopped(false);
-					if (preferences.isSoundOn()) playSong(isBattle ? "arcade" : "bounce");
+					if (preferences.isSoundOn()) playWorldSong(index);
 				}
 				return;
 			}
@@ -524,7 +529,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				$('[data-do="resume"]').onclick = () => pause(false);
 			} else {
 				$(".sheet")?.remove();
-				if (countdown <= 0 && preferences.isSoundOn()) playSong(isBattle ? "arcade" : "bounce");
+				if (countdown <= 0 && preferences.isSoundOn()) playWorldSong(index);
 			}
 		}
 		$('[data-do="pause"]').onclick = () => pause();
@@ -621,7 +626,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				preferences.setSoundOn(!preferences.isSoundOn());
 				button.setAttribute("aria-pressed", String(preferences.isSoundOn()));
 				if (!preferences.isSoundOn()) stopSong();
-				else if (round) playSong("bounce");
+				else if (round) playWorldSong(round.index);
 			}
 		},
 		{ signal },

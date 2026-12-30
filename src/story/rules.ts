@@ -1,5 +1,6 @@
 /** Story mode rules: plain data and no screen, so robots can play thousands of rounds. Times are in seconds. */
 import type { AttackKind } from "@/game/attacks";
+import type { WorldSong } from "@/game/songs";
 export type Power = AttackKind | "clear";
 export type Goal =
 	| { type: "race"; to: number }
@@ -23,10 +24,19 @@ export type Level = {
 	always?: { kind: AttackKind; level: number }[];
 	slots?: number;
 };
-export type World = { key: string; name: string; boss: string; bossName: string; power: AttackKind; teaches: string };
+export type World = {
+	key: string;
+	song: WorldSong;
+	name: string;
+	boss: string;
+	bossName: string;
+	power: AttackKind;
+	teaches: string;
+};
 export const WORLDS: World[] = [
 	{
 		key: "donut",
+		song: "disco",
 		name: "Donut dash",
 		boss: "donut",
 		bossName: "Dizzy",
@@ -35,6 +45,7 @@ export const WORLDS: World[] = [
 	},
 	{
 		key: "flame",
+		song: "campfire",
 		name: "Flame camp",
 		boss: "flame",
 		bossName: "Flick",
@@ -43,6 +54,7 @@ export const WORLDS: World[] = [
 	},
 	{
 		key: "cherry",
+		song: "duet",
 		name: "Cherry pair",
 		boss: "cherries",
 		bossName: "The twins",
@@ -51,6 +63,7 @@ export const WORLDS: World[] = [
 	},
 	{
 		key: "eye",
+		song: "sneak",
 		name: "Eye tower",
 		boss: "eyeball",
 		bossName: "Iris",
@@ -59,13 +72,14 @@ export const WORLDS: World[] = [
 	},
 	{
 		key: "plant",
+		song: "shock",
 		name: "Power plant",
 		boss: "bolt",
 		bossName: "Zap",
 		power: "jitter",
 		teaches: "Zap shakes a rival's disks.",
 	},
-	{ key: "king", name: "Crown castle", boss: "king", bossName: "The King", power: "crowd", teaches: "" },
+	{ key: "king", song: "march", name: "Crown castle", boss: "king", bossName: "The King", power: "crowd", teaches: "" },
 ];
 const boss = (kind: AttackKind, level: number, lead: number): Goal => ({
 	type: "boss",
