@@ -27,7 +27,7 @@ const SPR = [[150, -56, -40, 1], [4, -72, 5, 2], [70, -44, 60, 3], [62, -24, -20
 const SPR_C = [K.WHITE, C.blue, C.yellow, C.green];
 
 /* skates per outfit; {} is the skate as it always was */
-const SKATES = [{}, { trim: C.blue, wheel: C.red, wheelDark: "#c04a1c", warmer: C.yellow, warmerDark: "#e0b400", stop: C.blue }, { boot: C.yellow, trim: C.red, wheel: C.pink, wheelDark: "#ff7fbb", warmer: "#8a5cf0", warmerDark: "#6d3fd6" }];
+const SKATES = [{}, { trim: C.blue, wheel: C.red, wheelDark: "#c04a1c", warmer: C.yellow, warmerDark: "#e0b400", stop: C.blue }, { boot: C.yellow, trim: C.red, wheel: C.pink, wheelDark: "#ff7fbb", warmer: "#ff8fc8", warmerDark: "#f068ac" }];
 
 function draw(p) {
 	const [own, w1, w2] = worn(p.outfit);
@@ -62,11 +62,12 @@ function draw(p) {
 	const backS = `<g opacity="${n(K.clamp(-hc * 7))}">` + shape(K.ell(CX, CY, 69, 69) + holeD, DO_L, { line: IN, inside: `<path d="M${CX - 10} ${CY + 90}C${CX + 44} ${CY + 66} ${CX + 70} ${CY + 16} ${CX + 62} ${CY - 50}L${CX + 110} ${CY - 50}L${CX + 110} ${CY + 90}Z" fill="${DO}"/><path d="${K.ell(CX - 30, CY - 28, 6, 4.5)}${K.ell(CX + 22, CY - 40, 4.5, 3.5)}${K.ell(CX - 38, CY + 26, 5, 4)}${K.ell(CX + 34, CY + 38, 6, 4.5)}" fill="${DO_D}"/>` }) + `</g>`;
 	/* face */
 	const eq = [lon(-16 + p.eLx, at(-17 + p.eLy)), lon(16 + p.eRx, at(-17 + p.eRy))], ey = CY - 17 + p.faceY, mq = lon(p.mx * 0.7, at(53 + p.my) * 0.96), cq = [lon(-31), lon(31)];
+	const browY = (y) => (own ? y : Math.max(y, 102));   // brows stay clear of the helmet rim and the glasses
 	const eyeO = { skin: LID, low: p.low, py: p.py, pr: p.pr, dizzy: p.dizzy, ry: 27 };
 	const face = K.cheek(cq[0].x, ey + 46, { op: p.blush * cq[0].op * 0.8, rx: 10 * cq[0].k, ry: 6.5, color: "#ff6fae" }) + K.cheek(cq[1].x, ey + 46, { op: p.blush * cq[1].op * 0.8, rx: 10 * cq[1].k, ry: 6.5, color: "#ff6fae" })
 		+ K.eye(eq[0].x, ey + p.eLy, { ...eyeO, rx: 20 * eq[0].k, lid: p.lidL, px: p.px + p.cross, lash: p.lash * K.clamp((eq[0].c - 0.62) * 6), side: -1, spin: p.spin, op: eq[0].op })
 		+ K.eye(eq[1].x, ey + p.eRy, { ...eyeO, rx: 20 * eq[1].k, lid: p.lidR, px: p.px - p.cross, lash: p.lash * K.clamp((eq[1].c - 0.62) * 6), side: 1, spin: p.spin + 140, op: eq[1].op })
-		+ K.brow(eq[0].x, ey - 37 + p.eLy + p.bLy, { w: 26 * eq[0].k, r: p.bLr, arch: 5, thick: 4.5, op: eq[0].op }) + K.brow(eq[1].x, ey - 37 + p.eRy + p.bRy, { w: 26 * eq[1].k, r: p.bRr, arch: 5, thick: 4.5, op: eq[1].op })
+		+ K.brow(eq[0].x, browY(ey - 37 + p.eLy + p.bLy), { w: 26 * eq[0].k, r: p.bLr, arch: 5, thick: 4.5, op: eq[0].op }) + K.brow(eq[1].x, browY(ey - 37 + p.eRy + p.bRy), { w: 26 * eq[1].k, r: p.bRr, arch: 5, thick: 4.5, op: eq[1].op })
 		+ K.mouth(mq.x, CY + 53 + p.faceY + p.my, { w: p.mw * mq.k, open: p.mo, curve: p.mc, skew: p.ms, teeth: p.teeth, op: mq.op, drop: 26 });
 	/* outfit 1: derby helmet. outfit 2: star glasses pushed up on her head and a cape that hangs down whichever way up she is */
 	const wx = (x, y) => [CX + x, y], hs = lon(0, 78), hf = K.clamp(hc * 6);
@@ -74,11 +75,14 @@ function draw(p) {
 		+ `<g opacity="${n(hf)}">` + K.star(hs.x * 0.75 + CX * 0.25, 67, 13, { color: K.WHITE }) + `</g>`;
 	const down = Math.cos(rad(p.tumble + p.r + p.br)), hang = down > 0 ? down : down * 0.28, capeK = 0.72 + 0.28 * Math.abs(hc), cs = p.gw * 0.55;
 	const cw = (x, y) => { const t = Math.max(0, (y - 100) / 184); return [CX + x * (hang < 0.5 && y < 90 ? 0.78 + 0.44 * Math.max(0, hang) : 1) * capeK * (1 + (1 - Math.abs(hang)) * 0.12 * t) + cs * t * t, y > 100 ? 100 + (y - 100) * hang : y]; };
-	const capeD = K.tp(cw, "M0 92L-64 84L-116 66C-102 96 -102 124 -104 150C-108 200 -122 244 -126 280C-106 296 -86 294 -66 282C-46 296 -22 296 0 284C22 296 46 296 66 282C86 294 106 296 126 280C122 244 108 200 104 150C102 124 102 96 116 66L64 84Z");
-	const cape = shape(capeD, "#8a5cf0", { inside: `<path d="${K.tp(cw, "M60 60L140 60L140 310L84 310C96 230 92 150 60 60Z")}" fill="#6d3fd6"/>` });
-	const capeB = `<g opacity="${n(K.clamp(-hc * 7))}">` + shape(capeD, "#6d3fd6", { inside: `<path d="${K.tp(cw, "M-60 120C-66 180 -74 230 -80 280M0 120L0 284M60 120C66 180 74 230 80 280")}" fill="none" stroke="#5a2fc0" stroke-width="${IN}"/>` }) + `</g>`;
-	const sq = [lon(-19, 62), lon(19, 62)], star5 = (q, r, R) => { let d = ""; for (let i = 0; i < 10; i++) { const a = rad(r - 90 + i * 36), k = i % 2 ? R * 0.58 : R; d += (i ? "L" : "M") + `${n(q.x + k * Math.cos(a) * Math.max(0.3, q.k))} ${n(73 + k * Math.sin(a))}`; } return d + "Z"; };
-	const shades = `<g opacity="${n(hf)}">` + sq.map((q, i) => shape(star5(q, i ? 8 : -8, 23), C.yellow, { inside: `<path d="${star5(q, i ? 8 : -8, 13.5)}" fill="${INK}"/><path d="M${n(q.x - 5)} 74L${n(q.x)} 68" fill="none" stroke="${K.WHITE}" stroke-width="3" stroke-linecap="round"/>` })).join("") + `</g>`;
+	const capeD = K.tp(cw, "M0 92L-64 84C-78 66 -106 58 -114 74C-120 90 -100 108 -104 150C-108 200 -122 244 -126 280C-106 296 -86 294 -66 282C-46 296 -22 296 0 284C22 296 46 296 66 282C86 294 106 296 126 280C122 244 108 200 104 150C100 108 120 90 114 74C106 58 78 66 64 84Z");
+	/* mirror-ball tiles, bent with the cloth */
+	const tile = (pick) => { let d = ""; for (let r = 0; r < 10; r++) for (let c = -6; c < 6; c++) if (pick((c * 5 + r * 3 + 60) % 8)) { const y = 62 + r * 24, s0 = 19 + r * 1.1, s1 = 20.1 + r * 1.1; d += `M${c * s0} ${y}L${(c + 1) * s0} ${y}L${(c + 1) * s1} ${y + 24}L${c * s1} ${y + 24}Z`; } return K.tp(cw, d); };
+	const mirror = `<path d="${tile((k) => k === 0 || k === 3)}" fill="#ff8fc8"/><path d="${tile((k) => k === 5)}" fill="${C.yellow}"/><path d="${tile((k) => k === 2)}" fill="${K.WHITE}"/><path d="${tile((k) => k === 6)}" fill="#9fb0da"/><path d="${tile(() => true)}" fill="none" stroke="#7f8fbd" stroke-width="1.6" stroke-linejoin="round"/>`;
+	const cape = shape(capeD, "#cdd6ee", { inside: mirror + `<path d="${K.tp(cw, "M60 60L140 60L140 310L84 310C96 230 92 150 60 60Z")}" fill="#2b3f8a" opacity="0.22"/>` });
+	const capeB = `<g opacity="${n(K.clamp(-hc * 7))}">` + shape(capeD, "#cdd6ee", { inside: mirror + `<path d="${K.tp(cw, "M-60 120C-66 180 -74 230 -80 280M0 120L0 284M60 120C66 180 74 230 80 280")}" fill="none" stroke="#7f8fbd" stroke-width="${IN}"/>` }) + `</g>`;
+	const sq = [lon(-25, 72), lon(25, 72)], star5 = (q, r, R) => { let d = ""; for (let i = 0; i < 10; i++) { const a = rad(r - 90 + i * 36), k = i % 2 ? R * 0.58 : R; d += (i ? "L" : "M") + `${n(q.x + k * Math.cos(a) * Math.max(0.3, q.k))} ${n(62 + k * Math.sin(a))}`; } return d + "Z"; };
+	const shades = `<g opacity="${n(hf)}">` + sq.map((q, i) => shape(star5(q, i ? 10 : -10, 34), C.yellow, { inside: `<path d="${star5(q, i ? 10 : -10, 21)}" fill="${INK}"/><path d="M${n(q.x - 8)} 65L${n(q.x)} 55" fill="none" stroke="${K.WHITE}" stroke-width="3" stroke-linecap="round"/>` })).join("") + `</g>`;
 	const zap = `<g opacity="${n(p.zap)}"><path d="${dough}" fill="${INK}"/><path d="${K.ell(CX, CY, 58, 58)}${K.ell(hx, hy, hrx + 9, hry + 9)}" fill="none" stroke="${C.cream}" stroke-width="${OUT}"/></g>`;
 	const bodyG = joint(...PIV, body,
 		layer(armL.to((p.hAbs ? 0 : armL.angle) + p.hLr), 1 - p.aLf) + layer(gL, p.gLb) + layer(armR.to((p.hAbs ? 0 : armR.angle) + p.hRr), 1 - p.aRf) + wear(bowS, own) + rim

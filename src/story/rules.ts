@@ -1,6 +1,8 @@
 /** Story mode rules: plain data and no screen, so robots can play thousands of rounds. Times are in seconds. */
-import type { AttackKind } from "@/game/attacks";
-export type Power = AttackKind | "clear";
+import type { AttackKind, HeroPower } from "@/game/attacks";
+export type Power = AttackKind | HeroPower;
+/** What the King can borrow. */
+export const BORROWED: Power[] = ["spin", "blink", "swap", "spotlight", "jitter"];
 export type Goal =
 	| { type: "race"; to: number }
 	| { type: "clock"; to: number }
@@ -229,6 +231,10 @@ export function getKingPhases(squad: Power[]): { kinds: AttackKind[]; level: num
 const SLOW: Partial<Record<Power, number>> = { spin: 1.9, blink: 2.1, swap: 1.9, spotlight: 2.3, jitter: 2.1 };
 const POWER_SECONDS = 7,
 	FREEZE_SECONDS = 4,
+	/** Long enough for two finds, which is worth as much as seven seconds with fewer symbols. */
+	CLUE_SECONDS = 4,
+	NIGHT_SECONDS = 3,
+	DECREE_SECONDS = 12,
 	CHARGE = 3,
 	ATTACK_SECONDS = 7,
 	BOSS_SECONDS = 90;
@@ -280,7 +286,10 @@ export function createRound(
 		phase: 0,
 		freeze: 0,
 		clear: 0,
-		powers: squad.map((kind) => ({ kind, charge: 0, left: 0 })),
+		clue: 0,
+		/** Everybody but the player is asleep. */
+		night: 0,
+		powers: squad.map((kind) => ({ kind, charge: 0, left: 0, as: kind })),
 		attack: [] as { kind: AttackKind; level: number }[],
 		attackLeft: 0,
 		nextAttack: 6,
@@ -296,7 +305,7 @@ export function createRound(
 		return [{ type: "end" }];
 	};
 	const getSlow = () =>
-		state.powers.reduce((slow, { kind, left }) => (left > 0 ? Math.max(slow, SLOW[kind] ?? 1) : slow), 1);
+		state.powers.reduce((slow, { as, left }) => (left > 0 ? Math.max(slow, SLOW[as] ?? 1) : slow), 1);
 	function check(): Event[] {
 		if (state.won !== null) return [];
 		const { mine, theirs, push } = state;
@@ -373,14 +382,23 @@ export function createRound(
 			if (!power || power.charge < perCharge || power.left > 0 || state.won !== null) return undefined;
 			power.charge = 0;
 			state.used += 1;
+			power.as = power.kind === "decree" ? (BORROWED[Math.floor(random() * BORROWED.length)] ?? "spin") : power.kind;
 			if (power.kind === "clear") {
 				state.clear = POWER_SECONDS;
 				power.left = POWER_SECONDS;
+			} else if (power.kind === "clue") {
+				state.clue = CLUE_SECONDS;
+				power.left = CLUE_SECONDS;
+			} else if (power.kind === "night") {
+				state.night = NIGHT_SECONDS;
+				power.left = NIGHT_SECONDS;
+				return [...block(), ...check()];
 			} else if (hasClock) {
 				state.freeze = FREEZE_SECONDS;
 				power.left = FREEZE_SECONDS;
 			} else {
-				power.left = POWER_SECONDS;
+				// The King can't choose, so what he borrows lasts longer
+				power.left = power.kind === "decree" ? DECREE_SECONDS : POWER_SECONDS;
 				return [...block(), ...check()];
 			}
 			return check();
@@ -391,10 +409,18 @@ export function createRound(
 			state.elapsed += seconds;
 			for (const power of state.powers) power.left = Math.max(0, power.left - seconds);
 			state.clear = Math.max(0, state.clear - seconds);
-			if (state.freeze > 0) state.freeze = Math.max(0, state.freeze - seconds);
+			state.clue = Math.max(0, state.clue - seconds);
+			const isAsleep = state.night > 0;
+			state.night = Math.max(0, state.night - seconds);
+			if (isAsleep) {
+				/* the clock waits too */
+			} else if (state.freeze > 0) state.freeze = Math.max(0, state.freeze - seconds);
 			else if (limit) state.time = Math.max(0, state.time - seconds);
-			if (goal.type === "spark" && state.holder) state[state.holder === "me" ? "mine" : "theirs"] += seconds;
-			work -= seconds / getSlow();
+			if (goal.type === "spark" && state.holder) {
+				if (state.holder === "me") state.mine += seconds;
+				else if (!isAsleep) state.theirs += seconds;
+			}
+			if (!isAsleep) work -= seconds / getSlow();
 			if (work <= 0) {
 				work = nextPace();
 				if (goal.type === "spark") state.holder = "rival";
@@ -412,7 +438,7 @@ export function createRound(
 						state.isWarned = false;
 						events.push({ type: "attackEnds" });
 					}
-				} else {
+				} else if (!isAsleep) {
 					state.nextAttack -= seconds;
 					if (!state.isWarned && state.nextAttack <= WARN_SECONDS) {
 						state.isWarned = true;

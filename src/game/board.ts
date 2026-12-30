@@ -118,6 +118,7 @@ export class Board {
 	private lockedFor = 0;
 	private isStopped = false;
 	private attacks: Levels = new Map();
+	private clue: HTMLElement | undefined;
 	private shuffleIn = 0;
 	private swapIn = 0;
 	private spunFor = 0;
@@ -239,6 +240,16 @@ export class Board {
 		const elements = this.disks.flatMap((disk) => this.getSymbolElement(disk, this.match) ?? []);
 		for (const element of elements) element.dataset.isMatch = "true";
 		return elements.map((element) => element.getBoundingClientRect());
+	}
+
+	/** Circles the match on one disk. It follows along when new disks come. */
+	setClue(isOn: boolean) {
+		const disk = isOn ? this.disks.find(({ isReal }) => isReal) : undefined;
+		const element = disk && !this.isWaiting ? this.getSymbolElement(disk, this.match) : undefined;
+		if (element === this.clue) return;
+		if (this.clue) delete this.clue.dataset.clue;
+		if (element) element.dataset.clue = "true";
+		this.clue = element ?? undefined;
 	}
 
 	/** Makes the match wiggle, for somebody whose teammate has been waiting. */

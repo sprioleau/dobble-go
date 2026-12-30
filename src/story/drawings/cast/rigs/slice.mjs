@@ -37,7 +37,7 @@ function draw(q) {
 	/* legs and shoes: in the root space, so feet stay put while the body moves over them */
 	const feet = [[p.fLx, p.fLy, { r: p.fLr, flip: -1, s: 0.98 }, [189, 291], p.kL], [p.fRx, p.fRy, { r: p.fRr, flip: 1, s: 1.04 }, [213, 291], p.kR]];
 	let legs = "", shoes = "";
-	for (const [fx, fy, o, hip, side] of feet) { const a = K.shoeAnkle(fx, fy, o), h = toRoot(...warp(...hip)); legs += K.limb(h[0], h[1], a[0], a[1], { len: 50, side, width: 11, color: CH, end: K.intoShoe(o) }).svg; shoes += K.shoe(fx, fy, { ...o, ...SHOES[fit] }); }
+	for (const [fx, fy, o, hip, side] of feet) { const a = K.shoeAnkle(fx, fy, o), h = toRoot(...warp(...hip)); legs += K.limb(h[0], h[1], a[0], a[1], { len: 50, side, width: 11, color: w2 ? SUIT : CH, end: K.intoShoe(o) }).svg; shoes += K.shoe(fx, fy, { ...o, ...SHOES[fit] }); }
 	/* arms */
 	const shL = warp(133, 192), shR = warp(275, 190);
 	const armL = K.limb(shL[0], shL[1], aLx, p.aLy, { len: 80, side: p.aLs, color: CH }), armR = K.limb(shR[0], shR[1], aRx, p.aRy, { len: 80, side: p.aRs, color: CH });
@@ -70,11 +70,12 @@ function draw(q) {
 	/* face */
 	const fc = (x, y) => { const q = warp(x + p.faceX, y); return [q[0], q[1] + p.faceY]; };
 	const eL = fc(184 + p.eLx, 168 + p.eLy), eR = fc(230 + p.eRx, 166 + p.eRy), mo = fc(211 + p.mx, 222 + p.my), tw = p.bend * 0.12;
+	const blush = (y) => (own ? p.blush : p.blush * K.clamp((238 - y) / 6)), browY = (y) => (w2 ? Math.max(y, 121) : y);   // cheeks never tint the apron or the belt; brows stay under the helmet
 	const eyeO = { bare: 1, skin: LID, low: p.low, py: p.py, pr: p.pr, dizzy: p.dizzy, spin: p.spin };
-	const face = `<g opacity="${n(frontOp)}">` + K.cheek(eL[0] - 20 * p.tw, eL[1] + 37, { op: p.blush, rx: 10 * tk, ry: 6.5, color: C.red }) + K.cheek(eR[0] + 12 * p.tw, eR[1] + 37, { op: p.blush, rx: 7.5 * tk, ry: 6, color: C.red })
+	const face = `<g opacity="${n(frontOp)}">` + K.cheek(eL[0] - 20 * p.tw, eL[1] + 37, { op: blush(eL[1] + 37), rx: 10 * tk, ry: 6.5, color: C.red }) + K.cheek(eR[0] + 12 * p.tw, eR[1] + 37, { op: blush(eR[1] + 37), rx: 7.5 * tk, ry: 6, color: C.red })
 		+ K.eye(eL[0], eL[1], { ...eyeO, rx: 21.5 * tk, ry: 28, r: -3 + tw, lid: p.lidL, px: p.px + p.cross })
 		+ K.eye(eR[0], eR[1], { ...eyeO, rx: 19.5 * tk, ry: 26.5, r: 3 + tw, lid: p.lidR, px: p.px - p.cross, spin: p.spin + 140 })
-		+ K.brow(eL[0] - 1, eL[1] - 37 + p.bLy, { w: 30 * tk, r: p.bLr + tw, arch: 4 }) + K.brow(eR[0] + 1, eR[1] - 36 + p.bRy, { w: 27 * tk, r: p.bRr + tw, arch: 4 })
+		+ K.brow(eL[0] - 1, browY(eL[1] - 37 + p.bLy), { w: 30 * tk, r: p.bLr + tw, arch: 4 }) + K.brow(eR[0] + 1, browY(eR[1] - 36 + p.bRy), { w: 27 * tk, r: p.bRr + tw, arch: 4 })
 		+ K.mouth(mo[0], mo[1], { w: p.mw * tk, open: p.mo, curve: p.mc, skew: p.ms, teeth: p.teeth, r: tw - 2 }) + `</g>`;
 	const back = `<g opacity="${n(K.clamp(-p.tw * 7))}">` + shape(cheese, "#f3c36b", { inside: `<path d="${W("M330 60L330 330L180 330C236 276 276 196 286 90Z")}" fill="#e0a94e"/><path d="${W("M92 119C150 96 254 96 312 119L312 132C254 110 150 110 92 132Z")}" fill="${BAND}"/>${line(W("M92 132C150 110 254 110 312 132"))}<path d="${W(K.ell(170, 170, 9, 7))}${W(K.ell(214, 214, 7, 5.5))}${W(K.ell(226, 150, 6, 5))}${W(K.ell(196, 256, 5, 4))}" fill="#d09a45"/>` }) + `</g>`;
 	/* chef: tall hat and a waist apron. Astronaut: helmet with the visor up, belt with buttons, backpack */
@@ -88,8 +89,8 @@ function draw(q) {
 	const dome = shape(W("M84 126C58 44 128 20 203 20C280 20 344 46 318 124C314 134 304 132 296 126C250 104 154 104 106 128C98 134 88 134 84 126Z"), SUIT, { inside: `<path d="${W("M262 10L350 10L350 150L292 150C306 100 300 50 262 30Z")}" fill="${SUIT_D}"/>` })
 		+ `<g opacity="${n(frontOp)}">` + shape(W("M112 88C106 60 150 42 203 42C256 42 300 58 294 86C292 98 284 98 274 94C230 80 176 80 132 95C122 99 114 98 112 88Z"), C.blue, { inside: `<path d="${W("M250 30L310 30L310 110L262 110C274 84 270 58 250 40Z")}" fill="#1f5fe0"/><path d="${W("M134 76C142 66 154 60 168 57")}" fill="none" stroke="${K.WHITE}" stroke-width="7" stroke-linecap="round"/>` }) + `</g>`
 		+ shape(W(K.ell(94, 116, 14, 17)) + W(K.ell(309, 114, 14, 17)), C.red);
-	const belt = `<g opacity="${n(frontOp)}">` + shape(cheese, "none", { inside: `<path d="${W("M120 246C170 262 236 262 290 244L290 262C236 280 170 280 120 264Z")}" fill="${SUIT}" stroke="${INK}" stroke-width="${IN}"/>` })
-		+ shape(W("M184 250L226 250C231 250 233 252 233 257L230 280C229 285 227 287 222 287L188 287C183 287 181 285 180 280L177 257C177 252 179 250 184 250Z"), SUIT_D, { inside: `<path d="${W(K.ell(194, 269, 5.5, 5.5))}" fill="${C.red}"/><path d="${W(K.ell(216, 269, 5.5, 5.5))}" fill="${C.blue}"/>` }) + `</g>`;
+	const belt = `<g opacity="${n(frontOp)}">` + shape(cheese, "none", { inside: `<path d="${W("M100 232C170 256 236 256 310 230L310 330L100 330Z")}" fill="${SUIT}" stroke="${INK}" stroke-width="${IN}"/><path d="${W("M242 250Q276 243 310 230L310 330L196 330C224 300 238 276 242 250Z")}" fill="${SUIT_D}"/>` + line(W("M100 232C170 256 236 256 310 230M150 262C176 270 230 270 256 261")) })
+		+ shape(W("M184 250L226 250C231 250 233 252 233 257L230 280C229 285 227 287 222 287L188 287C183 287 181 285 180 280L177 257C177 252 179 250 184 250Z"), "#aeb9d6", { inside: `<path d="${W(K.ell(194, 269, 5.5, 5.5))}" fill="${C.red}"/><path d="${W(K.ell(216, 269, 5.5, 5.5))}" fill="${C.blue}"/>` }) + `</g>`;
 	/* zap: a dark flash with the bones showing */
 	const zap = `<g opacity="${n(p.zap)}"><path d="${cheese}" fill="${INK}"/><path d="${crustD}" fill="${INK}"/><path d="${W("M204 240C201 256 206 276 203 296M204 250C197 245 188 246 182 252M204 250C211 245 220 246 226 252M204 265C198 261 192 262 188 267M204 265C210 261 216 262 220 267M204 280C200 277 197 278 195 281M204 280C208 277 211 278 213 281M120 104C160 84 244 84 286 104")}${W(K.ell(137, 158, 12.5, 12))}${W(K.ell(262, 212, 10.5, 10))}" fill="none" stroke="${C.cream}" stroke-width="${OUT}" stroke-linecap="round"/></g>`;
 	const bodyG = joint(...PIV, body,

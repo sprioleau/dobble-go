@@ -84,9 +84,9 @@ function draw({ t = 0, state = "locked", k = 1 } = {}) {
 	const mark = c.T(`M${CX + 3} ${CY - 15}q-14 4 -15 13M${CX + 3} ${CY - 15}q10 5 12 14`, 1.8, GR_D) + c.S(`M${CX + 3} ${CY - 15}q9 -6 20 -2q-8 7 -20 2z`, GR, GR_D, { off: 1.2, lw: c.i }) + [[-13, 5, 13], [16, 6.500, 12.500]].map(([x, y, r]) => c.S(ell(CX + x, CY + y, r, r * 0.62), CH, CH_D, { off: 2.6, lw: c.i }) + c.H(`M${CX + x - r * 0.62} ${CY + y - 1}q1 -4 ${n(r * 0.4)} ${n(-r * 0.36)}`, 1.8)).join("");
 	s += shadow(CX, CY + 17, 65, 26, 0.14);
 	s += plat(c, CX, CY, 58, 25, 12, { top: GR_L, rim: "#f4cd84", side: WICK, sideD: WICK_D, rimW: 6, inner: c.F(ell(CX, CY, 42, 16), PALE, 0.75) + c.L(tuft, c.i, GR_D) + mark, sideIn: c.L(weave, c.i, WICK_D) + c.L(`M${CX - 58} ${CY + 6}a58 25 0 0 0 116 0`, c.i, WICK_D) });
-	// front: cart and basket left, the picnic blanket where the bosses will stand right
+	// front: cart and basket left, the bosses stand on the grass, right
 	s += shadow(44, 224, 30, 5) + at(44, 224, cartB(pen(k * 0.86)), 0.86, true) + shadow(96, 238, 17, 4) + at(96, 238, basketB(pen(k * 0.72)), 0.72);
-	s += at(246, 224, blanketB(c, done)) + at(288, 216, crateB(pen(k * 0.5), { full: done }), 0.5).replace(/^.*$/, "");
+	s += /* picnic blanket removed: it did not read; the bosses stand on the grass */ at(288, 216, crateB(pen(k * 0.5), { full: done }), 0.5).replace(/^.*$/, "");
 	if (done) s += [[112, 56, 3.5], [262, 60, 3], [150, 22, 3]].map(([x, y, r], j) => anim("twinkle", x, y, sparkle(x, y, r), "", `data-i="${j}"`)).join("");
 	// a leaf drifts down from the tree
 	s += `<g data-anim="leaf">${c.S(`M88 60q6 -5 11 -1q-5 5 -11 1z`, GR_L, null, { lw: c.i })}</g>`;

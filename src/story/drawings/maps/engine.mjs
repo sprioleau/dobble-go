@@ -127,7 +127,7 @@ export function resolve(map, W, H) {
 	const onPath = (box, slack = 0) => path.pts.some((q) => !q[4] && q[0] > box[0] - hw + slack && q[0] < box[2] + hw - slack && q[1] > box[1] - hw + slack && q[1] < box[3] + hw - slack);
 	const free = (box, pad = 3) => box[0] >= 10 && box[2] <= W - 10 && box[1] > 4 && !onPath(box) && solid.every((o) => gap(box, o) >= pad);
 	const lairs = stops.filter((p) => p.boss).map((p, w) => {
-		const mod = mods[w], s = p.s ?? L.lairScale ?? 1, side = p.x < W / 2 ? 1 : -1, [rx, ry] = size.lair;
+		const mod = mods[w], s = (p.s ?? L.lairScale ?? 1) * (size.k ?? 1), side = p.x < W / 2 ? 1 : -1, [rx, ry] = size.lair;
 		const own = mod?.spots?.boss ?? mod?.bossSpot;
 		let spot = p.boss?.length ? p.boss : own ? [(own[0] - mod.anchor[0]) * s, (own[1] - mod.anchor[1]) * s, own[0] < mod.anchor[0] ? 1 : -1] : null;
 		if (!spot) for (const [dx, dy] of [[side, 6], [-side, 6], [side, -ry], [-side, -ry], [side, ry + 14], [-side, ry + 14]]) { const x = dx * (rx + size.boss * 0.36), box = person(p.x + x, p.y + dy, size.boss); if (box[0] >= 10 && box[2] <= W - 10 && !onPath(box, 8) && stops.every((o) => o === p || gap(box, [o.x - o.r[0], o.y - o.r[1], o.x + o.r[0], o.y + o.r[1]]) >= 0)) { spot = [x, dy, dx > 0 ? -1 : 1]; break; } }
@@ -173,7 +173,8 @@ export function mount(host, map, { won = 0, flat = false, still = false, onPick 
 		const runs = []; let run = null;
 		for (let i = 1; i < pts.length; i++) {
 			// The path stops at the rim of a lair platform instead of running across its face
-			if (pts[i][4] !== under || R.lairs.some((l) => ((pts[i][0] - l.x) / (R.size.lair[0] * 0.82)) ** 2 + ((pts[i][1] - l.y) / (R.size.lair[1] * 0.82)) ** 2 < 1)) { run = null; continue; }
+			// The road is always drawn BEHIND the lairs (platform, building, props), so it runs on under the stage and needs no cut at the rim
+			if (pts[i][4] !== under) { run = null; continue; }
 			const walked = pts[i][2] <= walkedLen + 0.01, key = `${pts[i][3]}${walked}`;
 			if (!run || run.key !== key) runs.push(run = { key, world: WORLDS[pts[i][3]], walked, d: `M${n(pts[i - 1][0])} ${n(pts[i - 1][1])}` });
 			run.d += `L${n(pts[i][0])} ${n(pts[i][1])}`;
@@ -205,7 +206,8 @@ export function mount(host, map, { won = 0, flat = false, still = false, onPick 
 	let opened = false;
 	function drawState() {
 		dyn.under.innerHTML = pathSvg(true);
-		let s = pathSvg(false) + startFlag(R.start.x, R.start.y);
+		dyn.road.innerHTML = pathSvg(false) + startFlag(R.start.x, R.start.y);
+		let s = "";
 		let teases = "", labels = "";
 		for (const p of R.stops) {
 			const world = WORLDS[p.world], state = stateOf(p.i, won);
@@ -307,6 +309,7 @@ export function mount(host, map, { won = 0, flat = false, still = false, onPick 
 		scene("back"); scene("ground");
 		dyn.under = plain("under");
 		scene("props");
+		dyn.road = plain("road"); // the road: over the scenery, behind every lair
 		const lairLayer = plain("lairs");
 		for (const lair of R.lairs) { const g = document.createElementNS(SVGNS, "g"); g.setAttribute("class", "m5-lair"); g.dataset.world = lair.world; if (lair.box) g.setAttribute("transform", `translate(${n(lair.box[0])} ${n(lair.box[1])}) scale(${lair.s})`); lairLayer.append(g); lairGroups.push(g); }
 		dyn.over = plain("over");

@@ -10,20 +10,25 @@
    6 Mountain spiral: all six worlds wrapped round one mountain. (Needs a tall cone: wastes the width on tablet and desktop.)
    Why 4: you notice it in a second (sea at the bottom, sunrise at the top, a road between), it lives in the JOINS as much as the worlds,
    and it widens naturally: more coast, more forest, more harbour on big screens rather than a stretched column. */
-import { via, stop, lair, WORLDS, mix, rng, n, INK, OUT, IN, put, props as V2 } from "../lib.mjs";
+import { via, stop, lair, WORLDS, mix, rng, n, INK, OUT, IN, put, props as V2, sizesFor } from "../lib.mjs";
 import rink from "../worlds/rink.mjs"; import camp from "../worlds/camp.mjs"; import orchard from "../worlds/orchard.mjs"; import light from "../worlds/light.mjs"; import power from "../worlds/power.mjs"; import castle from "../worlds/castle.mjs";
 import * as A from "./roadtrip-art.mjs";
 
 /* ---------- the plan: shared by layout and scenery, pure ---------- */
 const GAPS = [500, 460, 490, 530, 470]; // world heights on the phone, uneven on purpose
-function plan(pick, x) {
-	const v = pick({ phone: 1, tablet: 1.35, desktop: 1.6, wide: 1.7 }), k = 0.8 * v;
-	const F = (p, d, t = p * 0.8 + d * 0.2) => x(pick({ phone: p, tablet: t, desktop: d }));
-	const y = []; y[5] = 400 * v; for (let w = 4; w >= 0; w--) y[w] = y[w + 1] + GAPS[w] * v;
-	const lx = [F(0.5, 0.5), F(0.826, 0.88), F(0.174, 0.1), F(0.58, 0.56), F(0.74, 0.9), F(0.5, 0.44)];
-	const B1 = [F(0.06, 0.56), y[1] - 194 * v], B2 = [F(0.24, 0.46), y[1] - 268 * v];
-	const S1 = [F(0.9, 0.94), y[4] - pick({ phone: 240, desktop: 270 }) * v], S2 = [F(0.06, 0.1), y[5] + 172 * v], G1 = [lx[5], y[5] + 116 * v], G2 = [lx[5], y[5] + 72 * v];
-	return { v, k, F, y, lx, B1, B2, S1, S2, G1, G2, height: Math.round(y[0] + 225 * v + 200) };
+function plan(pick, x, W) {
+	const sk = W >= 1024 ? sizesFor(W).k ?? 1 : 1, v = pick({ phone: 1, tablet: 1.35, desktop: 1.25 * sk }), k = 0.8 * v; // on computers the engine grows stops and lairs by sk: the country grows with them
+	// phone: the whole width. tablet: the middle 75%. desktop: a 50% band (nudged left of centre at 1440 so the card never covers the road). wide: the middle 50%.
+	const band = pick({ phone: null, tablet: [0.125, 0.75], desktop: [W < 1700 ? 0.19 : 0.25, 0.5], wide: [0.25, 0.5] }), cl = (f) => Math.max(0, Math.min(1, f));
+	const F = (p, d, t = p) => (band ? W * band[0] + cl(pick({ tablet: t, desktop: d })) * W * band[1] : x(p));
+	// big screens get taller worlds: the extra height E[w] goes into the open country between lair w and lair w + 1, so the road climbs in soft S curves
+	const hs = pick({ phone: 1, tablet: 1.12, desktop: 1.25 }), b = pick({ phone: 1, tablet: 1.1, desktop: 1.4 }), E = GAPS.map((g) => g * v * (hs - 1));
+	const y = []; y[5] = 400 * v; for (let w = 4; w >= 0; w--) y[w] = y[w + 1] + GAPS[w] * v * hs;
+	const lx = [F(0.5, 0.5), F(0.826, 0.86, 0.73), F(0.174, 0.16, 0.27), F(0.58, 0.52, 0.56), F(0.74, 0.86, 0.73), F(0.5, 0.5)];
+	const bxr = F(0.14, 0.52), B1 = [bxr, y[1] - 194 * v], B2 = [bxr, y[1] - 268 * v]; // the bridge crosses the river straight up
+	const S1 = [F(0.9, 0.9), y[4] - pick({ phone: 240, desktop: 262 }) * v], S2 = [F(0.06, 0.22), y[5] + 172 * v + 0.25 * E[4]], G1 = [lx[5], y[5] + 116 * v];
+	const s1y = y[0] + (225 + (b - 1) * 190) * v;
+	return { v, k, sk, F, y, lx, E, b, B1, B2, S1, S2, G1, G2: G1, s1y, height: Math.round(s1y + 200) };
 }
 const shoreOf = (P, W) => (x) => P.y[3] - 216 * P.v + 12 * P.v * Math.sin(x / W * 4 + 2);
 const SELF = new Set([rink, camp, orchard]); // these modules' props scale themselves
@@ -39,16 +44,16 @@ const line = (d, w = OUT, col = INK, extra = "") => `<path d="${d}" fill="none" 
 
 /** Everything the scenery needs to know about where things are, from ctx. */
 function geo(ctx) {
-	const P = plan(ctx.pick, ctx.x), { v, y, lx } = P, W = ctx.W, H = P.height, u = ctx.pick({ phone: 1, tablet: 1.18, desktop: 1.3 }), big = ctx.bp !== "phone";
+	const P = plan(ctx.pick, ctx.x, ctx.W), { v, y, lx } = P, W = ctx.W, H = P.height, u = ctx.pick({ phone: 1, tablet: 1.18, desktop: 1.08 * P.sk }), big = ctx.bp !== "phone";
 	const seaY = (x) => H - (30 + 240 * sm((x / W - 0.22) / 0.78));
 	const forestY = (x) => y[0] - 292 * v + 9 * Math.sin(x / 37) + 6 * Math.sin(x / 13 + 1);
 	const bx = (P.B1[0] + P.B2[0]) / 2, by = (P.B1[1] + P.B2[1]) / 2, lam = 70 * v + W * 0.08;
-	const riverY = (x) => by + 20 * v * Math.sin((x - bx) / lam) + 5 * v * Math.sin((x - bx) / (lam * 0.37));
+	const riverY = (x) => by + 16 * v * (Math.cos((x - bx) / lam) - 1) + 5 * v * (Math.cos((x - bx) / (lam * 0.37)) - 1) + 8 * v;
 	const coastY = (x) => y[2] - 242 * v + 12 * v * Math.sin(x / W * 5 + 1);
 	const shoreY = shoreOf(P, W), quayY = (x) => shoreY(x) - 30 * v;
-	const fenceY = (x) => y[4] + 200 * v + 8 * v * Math.sin(x / W * 3);
+	const fenceY = (x) => y[3] - 330 * v + 8 * v * Math.sin(x / W * 3);
 	const cx = lx[5], arc = (y0, rise) => (x) => y0 + rise * Math.min(1.4, ((x - cx) / (W * 0.55)) ** 2);
-	const hillA = arc(y[4] - 214 * v, 30 * v), hillB = arc(y[4] - 305 * v, 44 * v), hillC = arc(y[5] + 66 * v, 50 * v), crest = arc(y[5] - 112 * v, 74 * v);
+	const hillA = arc(y[4] - 214 * v, 30 * v), hillB = arc((y[4] - 214 * v + y[5] + 66 * v) / 2 + 6 * v, 44 * v), hillC = arc(y[5] + 66 * v, 50 * v), crest = arc(y[5] - 112 * v, 74 * v);
 	// where scenery may stand: clear of the road, stops, lair scenes, labels and bosses
 	const block = [], pts = ctx.path.pts, clear = (x, yy, r = 18, h = 40, { under = false, pad = 10 } = {}) => {
 		if (x < r * 0.2 || x > W - r * 0.2) return false;
@@ -56,14 +61,15 @@ function geo(ctx) {
 		for (const l of ctx.lairs) { const b = l.box; if (b && x > b[0] - r && x < b[0] + b[2] + r && yy > b[1] + 34 && yy < b[1] + b[3] + h) return false;
 			if (Math.abs(x - l.labelAt.x) < r + 74 && yy > l.labelAt.y - 14 && yy < l.labelAt.y + h + 14) return false;
 			if (Math.abs(x - l.bossAt.x) < r + 24 && yy > l.bossAt.y - 64 && yy < l.bossAt.y + h + 4) return false; }
-		for (const s of ctx.stops) if (Math.abs(x - s.x) < r + (s.boss ? 58 : 32) && yy > s.y - 24 && yy < s.y + h + 26) return false;
-		for (const s of ctx.stops) if (Math.abs(x - s.x) < r + 30 && yy > s.y - 72 && yy <= s.y - 24) return false; // nothing right behind Slice's head
+		for (const s of ctx.stops) if (Math.abs(x - s.x) < r + (s.boss ? 58 : 32) * P.sk && yy > s.y - 24 * P.sk && yy < s.y + h + 26 * P.sk) return false;
+		for (const s of ctx.stops) if (Math.abs(x - s.x) < r + 30 * P.sk && yy > s.y - 72 * P.sk && yy <= s.y - 24 * P.sk) return false; // nothing right behind Slice's head
 		for (const q of pts) if ((under || !q[4]) && Math.abs(x - q[0]) < r + pad + 8 && yy > q[1] - 12 && yy < q[1] + h + 10) return false;
 		return true;
 	};
 	/** The road between two rows of one world, as a path string. */
 	const seg = (w, y0, y1, any = false) => { let d = ""; for (const q of pts) if ((any || q[3] === w) && q[1] >= y0 && q[1] <= y1) d += `${d ? "L" : "M"}${n(q[0])} ${n(q[1])}`; return d; };
-	return { ...P, W, H, u, big, quayY, seaY, forestY, riverY, coastY, shoreY, fenceY, hillA, hillB, hillC, crest, bx, by, clear, seg, pts, block };
+	const S = (p, d) => (big ? W * (0.04 + 0.92 * d) : P.F(p, p)); // scenery x: the whole screen on big sizes, outer quarters included
+	return { ...P, S, W, H, u, big, quayY, seaY, forestY, riverY, coastY, shoreY, fenceY, hillA, hillB, hillC, crest, bx, by, clear, seg, pts, block };
 }
 const COL = { sea: "#8fe0e6", seaL: "#c2f1f1", sand: "#ffedc2", prom: "#ffe1ee", tarmac: "#cfc8ee", camp: "#fbe2ae", campD: "#f3cf8f", glade: "#fff0cf", river: "#7fc9f0", orch: "#d6efb4", orchD: "#c3e59e", dusk: "#eceaa6", duskSand: "#f2c5c0",
 	shallow: "#4a66cc", deep: "#2f4bb5", quay: "#8d96e3", night: "#5d68c6", nightD: "#4f59b6", power: "#4aa39f", apron: "#7fcfc4", hA: "#7cc3a0", hB: "#b4d98c", hC: "#ecdf8c" };
@@ -102,7 +108,7 @@ function ground(ctx) {
 	const fade = (x) => g.coastY(x) + 58 * v + 10 * Math.sin(x / 31) + 7 * Math.sin(x / 12 + 2);
 	s += below(fade, W, H, COL.orch);
 	s += `<clipPath id="rt-or"><path d="${edge(fade, W)}L${W + 20} ${H + 20}L-20 ${H + 20}z"/></clipPath><clipPath id="rt-or2"><path d="${edge((x) => g.riverY(x), W)}L${W + 20} -20L-20 -20z"/></clipPath>`;
-	let rows = ""; for (let x = -H * 0.02 - 400; x < W + 400; x += 62 * u) rows += `M${n(x)} ${n(y[2] - 300 * v)}l${n(160 * v)} ${n(560 * v)}`;
+	let rows = ""; for (let x = -H * 0.02 - 400; x < W + 400; x += 62 * u) rows += `M${n(x)} ${n(y[2] - 300 * v)}l${n(160 * v + g.E[1] * 0.286)} ${n(560 * v + g.E[1])}`;
 	s += `<g clip-path="url(#rt-or)"><g clip-path="url(#rt-or2)">${line(rows, 16 * u, COL.orchD)}</g></g>`;
 	// 1 camp: forest floor, glade round the fire, the river on its far side
 	s += below(g.riverY, W, H, COL.camp);
@@ -140,12 +146,12 @@ function scenery(ctx) {
 	/* road signs: at the start of every world the road tells you what is coming */
 	ctx.stops.forEach((st, i) => { if (st.j !== 0) return; const w = st.world, id = WORLDS[w].sym; const spots = [[46, 14], [-46, 14], [52, -22], [-52, -22], [60, 34], [-60, 34]].map(([dx, dy]) => [st.x + dx * sideOf(st.x) * u, st.y + dy * u]); const ok = first(spots, 13, 44 * u); if (ok) { g.block.push([ok[0], ok[1], 16 * u, 46 * u]); add(ok[1], pp(A.roadSign, ok[0], ok[1], 0.9 * u, { id, a: WORLDS[w].dark })); } });
 
-	if (big) g.block.push([g.F(0.8, 0.86), y[2] - 20 * v, 80 * u, 50 * u]);
+	if (big) g.block.push([g.S(0.8, 0.86), y[2] - 20 * v, 80 * u, 50 * u]);
 	// the royal approach: an upright gate across the last straight piece of road, clipped topiary and hedges in a level row either side
 	{ const gx = g.G1[0], gy = (g.G1[1] + g.G2[1]) / 2 + 12 * v, gw = (ctx.size.path + 34) / u; /* gate arch left out: the straight piece under the castle is too short for it at 390 */
 		for (const [dx, nm, sc] of [[gw / 2 + 40, "topiary", 0.9], [-(gw / 2 + 86), "hedge", 0.9], [gw / 2 + 86, "hedge", 0.9]]) { const x = gx + dx * u, yy = gy + (nm === "hedge" ? 2 : 0); if (tryAdd(x, yy, 14, 30, () => lp(castle, nm, x, yy, sc * u), { pad: 0 })) g.block.push([x, yy, 22 * u, 50 * u]); } }
 	// SET PIECE: the giant windmill above the orchard, sails turning
-	{ const ws = big ? 1.75 * u : 1.25, spots = big ? [[g.F(0.5, 0.58), y[2] - 120 * v], [g.F(0.5, 0.7), y[2] - 60 * v], [g.F(0.5, 0.62), y[2] + 40 * v], [g.F(0.5, 0.86), y[2] - 150 * v], [g.F(0.5, 0.3), y[2] + 170 * v], [g.F(0.5, 0.9), y[2] + 60 * v]] : [[58, y[2] - 162 * v], [330, y[2] - 20 * v], [60, y[2] + 190 * v]];
+	{ const ws = big ? 1.75 * u : 1.25, spots = big ? [[g.S(0.5, 0.58), y[2] - 120 * v], [g.S(0.5, 0.7), y[2] - 60 * v], [g.S(0.5, 0.62), y[2] + 40 * v], [g.S(0.5, 0.86), y[2] - 150 * v], [g.S(0.5, 0.3), y[2] + 170 * v], [g.S(0.5, 0.9), y[2] + 60 * v]] : [[58, y[2] - 162 * v], [330, y[2] - 20 * v], [60, y[2] + 190 * v]];
 		const ok = spots.find(([a, b]) => clear(a, b, 30 * ws, 74 * ws, { under: true })); if (ok) { add(ok[1], pp(A.windmill, ok[0], ok[1], ws)); g.block.push([ok[0], ok[1], 40 * ws, 112 * ws]); } }
 	// JOINS as places: dune grass where the boardwalk meets the sand; young pines thinning into the town verge; hedgerows on the river's orchard bank
 	for (let x = 20; x < W; x += 44 * u) { const yy = g.seaY(x) - 54 * u + 7 * Math.sin(x / 23) - 34 * (1 - sm(x / W / 0.3)) * v - 5; if (R() < 0.7) tryAdd(x, yy, 10, 14, () => pp(A.dune, x, yy, u, { cls: "a-sway", st: `--d:${n(2.5 + R() * 2)}s` }), { pad: 2 }); }
@@ -160,7 +166,7 @@ function scenery(ctx) {
 		add(py + 6 * v, pp(A.van, px + 34 * v, py + 8 * v, 0.9 * u, { flip: true }) + pp(A.parasol, px + 62 * v, py + 4 * v, 0.7 * u, { a: "#ff9ccb" }));
 		add(py + 16 * v, pp(A.car, px - 40 * v, py + 16 * v, 0.95 * u, { a: carCols[1] }) + lp(rink, "soda", px + 6 * v, py + 22 * v, 0.9 * u)); }
 	// ferris wheel on the promenade: the town's landmark
-	{ const fx = big ? g.F(0, 0.1) - 20 : 58, fy = y[0] + (big ? 96 : 142) * v, ws = big ? 1.5 * u : 1; add(fy, pp(A.wheel, fx, fy, ws)); g.wheelAt = [fx, fy]; }
+	{ const fx = big ? g.S(0, 0.1) - 20 : 58, fy = y[0] + (big ? 96 : 142) * v, ws = big ? 1.5 * u : 1; add(fy, pp(A.wheel, fx, fy, ws)); g.wheelAt = [fx, fy]; }
 	// beach huts and parasols follow the sand
 	const hutCols = [["#ff9ccb", "#35bfb1"], ["#f9d744", "#f16932"], ["#6f97f5", "#ff9ccb"], ["#35bfb1", "#f9d744"]];
 	for (let i = 0, x = W * 0.46; x < W - 20; x += 46 * u, i++) { const yy = g.seaY(x) - 40 * u; if (i % 3 === 2) tryAdd(x, yy + 14, 14, 40, () => pp(A.parasol, x, yy + 16, 0.8 * u, { a: ["#f16932", "#6f97f5", "#ff9ccb"][i % 3], cls: "a-sway", st: `--d:${3 + i % 3}s` })); else tryAdd(x, yy, 14, 40, () => pp(A.hut, x, yy, 0.82 * u, { a: hutCols[i % 4][0], roof: hutCols[i % 4][1] })); }
@@ -168,8 +174,8 @@ function scenery(ctx) {
 	{ const x = W * 0.9, yy = g.seaY(x) + 70; add(yy, lp(light, "sailboat", x, yy, 0.8 * u, { cls: "a-bob", st: "--d:2.6s" })); }
 	// promenade furniture
 	for (const [dx, dy, nm, s] of [[-178, 30, "bench", 0.9], [176, -18, "soda", 0.9], [-196, -70, "cone", 0.8], [200, 36, "skate", 0.9]]) { const x = lx[0] + dx * v, yy = y[0] + dy * v; if (big) tryAdd(x, yy, 14, 26, () => lp(rink, nm, x, yy, s * u)); }
-	for (const f of big ? [0.06, 0.3, 0.72, 0.96] : [0.99]) { const x = g.F(f, f), yy = y[0] + (big ? 150 : 16) * v; tryAdd(x, yy, 8, 36, () => pp(A.lamp, x, yy, u)); }
-	if (big) for (const [f, dy, nm, sc] of [[0.04, -150, "discoBall", 1.5], [0.96, -150, "spotlight", 1.4], [0.3, 60, "speaker", 1.1], [0.9, 40, "bench", 1.1], [0.62, 210, "vinyl", 1.1], [0.42, 150, "soda", 1.1]]) { const x = g.F(f, f), yy = y[0] + dy * v; tryAdd(x, yy, 18, 40, () => lp(rink, nm, x, yy, sc * u)); }
+	for (const f of big ? [0.06, 0.3, 0.72, 0.96] : [0.99]) { const x = g.S(f, f), yy = y[0] + (big ? 150 : 16) * v; tryAdd(x, yy, 8, 36, () => pp(A.lamp, x, yy, u)); }
+	if (big) for (const [f, dy, nm, sc] of [[0.04, -150, "discoBall", 1.5], [0.96, -150, "spotlight", 1.4], [0.3, 60, "speaker", 1.1], [0.9, 40, "bench", 1.1], [0.62, 210, "vinyl", 1.1], [0.42, 150, "soda", 1.1]]) { const x = g.S(f, f), yy = y[0] + dy * v; tryAdd(x, yy, 18, 40, () => lp(rink, nm, x, yy, sc * u)); }
 	if (big) { // the town: a street of houses each side of the rink
 		const hc = [["#ffc4e0", "#e0609f"], ["#fff1a8", "#f16932"], ["#c9d9ff", "#3f6fe8"], ["#c8f1eb", "#149488"], ["#ffc4e0", "#a8336f"]];
 		for (const side of [-1, 1]) for (let i = 0; i < (W > 1100 ? 5 : 2); i++) { const x = lx[0] + side * (236 * v + i * 66 * u), yy = y[0] - 70 * v - (i % 2) * 46 * u; tryAdd(x, yy, 22, 44, () => pp(C("house"), x, yy, 1.25 * u, { a: hc[(i + (side > 0 ? 2 : 0)) % 5][0], roof: hc[(i + (side > 0 ? 2 : 0)) % 5][1], lit: "#cfe6ff" })); }
@@ -182,7 +188,7 @@ function scenery(ctx) {
 	if (!big) g.block.push([W * 0.82, y[1] - 236 * v, 34, 110]);
 	let pitch = null;
 	if (big) { // a second pitch across the clearing
-		const sx = g.F(0.2, 0.24), sy = y[1] + 30 * v; const ok = pitch = first([[sx, sy], [sx - 60, sy + 40], [sx + 40, sy - 60]], 60, 60);
+		const sx = g.S(0.2, 0.24), sy = y[1] + 30 * v; const ok = pitch = first([[sx, sy], [sx - 60, sy + 40], [sx + 40, sy - 60]], 60, 60);
 		if (ok) { add(ok[1] - 14, lp(camp, "tent", ok[0] - 30 * u, ok[1] - 14, 1.7 * u, { a: "#35bfb1" })); add(ok[1] + 4, lp(camp, "kettle", ok[0] + 96 * u, ok[1] + 4, 1.1 * u)); add(ok[1] + 30, lp(camp, "signpost", ok[0] - 100 * u, ok[1] + 30, 1.1 * u)); add(ok[1] + 34, lp(camp, "woodpile", ok[0] + 70 * u, ok[1] + 40, u)); add(ok[1] + 12, lp(camp, "campfire", ok[0] + 34 * u, ok[1] + 12, 0.9 * u)); add(ok[1] + 20, lp(camp, "log", ok[0] - 8 * u, ok[1] + 26, 0.9 * u)); add(ok[1] - 6, lp(camp, "lantern", ok[0] + 70 * u, ok[1] - 6, u)); }
 	}
 	const GROVES = [[0.05, 0.3, 0.085], [0.3, 0.78, 0.1], [0.47, 0.2, 0.08], [0.66, 0.8, 0.085], [0.97, 0.45, 0.07]];
@@ -207,19 +213,20 @@ function scenery(ctx) {
 
 	/* 2 orchard rows */
 	const top2 = (x) => g.coastY(x) + 30 * v, bot2 = (x) => g.riverY(x) - 44 * v;
-	for (let r = 0; r < 14; r++) for (let cI = -6; cI < 40; cI++) {
+	for (let r = 0; r < 34; r++) for (let cI = -14; cI < 44; cI++) {
 		const yy = y[2] - 196 * v + r * 50 * u, x = cI * 62 * u + (yy - (y[2] - 300 * v)) * (160 / 560) - 400 + 31 * u + ((-H * 0.02) % (62 * u));
 		if (x < -10 || x > W + 10 || yy < top2(x) + 30 || yy > bot2(x)) continue;
 		if (Math.hypot((x - lx[2]) / 1.5, yy - y[2] - 20 * v) < 100 * v) continue;
-		if ((r * 7 + cI * 3) % 5 === 0 || (big && (r * 3 + cI * 5) % 7 < 2)) continue;
+		if ((r * 7 + cI * 3) % 5 === 0) continue;
+		if (big && Math.sin(x / (150 * u) + 1.3) + Math.sin(yy / (120 * u) + x / (400 * u)) < 0.35) continue; // groves with clearings
 		if (clear(x, yy, 20 * u, 46 * u, { pad: 14 })) add(yy, lp(orchard, "tree", x, yy, 0.86 * u, { cls: (r + cI) % 3 === 0 ? "a-sway" : "", st: `--d:${3.2 + (r % 3) * 0.7}s;--o:${-cI % 4}s`, fruit: (r + cI) % 4 !== 1 }));
 	}
 	for (const [dx, dy, nm, s] of [[150, 64, "haybale", 0.9], [-128, 96, "basket", 0.9], [176, -40, "crate", 0.9], [120, 110, "wateringCan", 0.8], [-150, -168, "beehive", 0.9]]) { const x = lx[2] + dx * v * (big ? 1.2 : 1), yy = y[2] + dy * v; tryAdd(x, yy, 14, 26, () => lp(orchard, nm, x, yy, s * u)); }
-	if (big) { const x = g.F(0.8, 0.86), yy = y[2] - 20 * v; if (tryAdd(x, yy, 30, 40, () => lp(orchard, "cart", x, yy, 1.15 * u))) { add(yy + 14, lp(orchard, "haybale", x - 70 * u, yy + 14, u)); add(yy + 22, lp(orchard, "basket", x + 54 * u, yy + 22, u)); } }
+	if (big) { const x = g.S(0.8, 0.86), yy = y[2] - 20 * v; if (tryAdd(x, yy, 30, 40, () => lp(orchard, "cart", x, yy, 1.15 * u))) { add(yy + 14, lp(orchard, "haybale", x - 70 * u, yy + 14, u)); add(yy + 22, lp(orchard, "basket", x + 54 * u, yy + 22, u)); } }
 	for (let x = 24; x < W; x += 58 * u) { const yy = g.coastY(x) + 13; tryAdd(x, yy, 26, 14, () => lp(orchard, "fence", x, yy, 0.9 * u), { pad: 0 }); }
 
 	// pylons march from the quay to the station, cables sagging between
-	const py = [[g.F(0.98, 0.97), y[3] - 250 * v], [g.F(0.34, 0.6), y[3] - 330 * v], [lx[4] - 196 * v, y[4] + 96 * v]].slice(0, big ? 3 : 2).map(([x, yy], i) => first([...(i === (big ? 2 : 1) ? [[lx[4] - 196 * v, y[4] + 96 * v], [lx[4] - 96 * v, y[4] + 160 * v], [lx[4] - 140 * v, y[4] + 170 * v], [lx[4] - 60 * v, y[4] + 170 * v]].slice(big ? 0 : 1) : []), [x, yy], [x - 30, yy], [x + 30, yy], [x, yy - 30], [x, yy + 30], [x - 50, yy - 20], [x + 50, yy + 20]], 12, 70 * u) ?? null).filter(Boolean);
+	const py = [[g.S(0.98, 0.97), y[3] - 250 * v], [g.S(0.34, 0.6), y[3] - 330 * v], [lx[4] - 196 * v, y[4] + 96 * v]].slice(0, big ? 3 : 2).map(([x, yy], i) => first([...(i === (big ? 2 : 1) ? [[lx[4] - 196 * v, y[4] + 96 * v], [lx[4] - 96 * v, y[4] + 160 * v], [lx[4] - 140 * v, y[4] + 170 * v], [lx[4] - 60 * v, y[4] + 170 * v]].slice(big ? 0 : 1) : []), [x, yy], [x - 30, yy], [x + 30, yy], [x, yy - 30], [x, yy + 30], [x - 50, yy - 20], [x + 50, yy + 20]], 12, 70 * u) ?? null).filter(Boolean);
 	const ps = 0.95 * u; let cables = "";
 	py.forEach(([x, yy], i) => { add(yy, lp(power, "pylon", x, yy, ps)); if (i) { const [px, pyy] = py[i - 1]; for (const [ax, ay] of [[-22, -62], [22, -62]]) { const x0 = px + ax * ps, y0 = pyy + ay * ps, x1 = x + ax * ps, y1 = yy + ay * ps; cables += `M${n(x0)} ${n(y0)}Q${n((x0 + x1) / 2)} ${n((y0 + y1) / 2 + 26 * u)} ${n(x1)} ${n(y1)}`; } } });
 	{ const [x, yy] = py[0] ?? [W, 0]; if (py.length) for (const ax of [-22, 22]) cables += `M${W + 30} ${n(yy - 30 * ps)}Q${n((W + 30 + x) / 2)} ${n(yy - 30 * ps)} ${n(x + ax * ps)} ${n(yy - 62 * ps)}`; const l = py[py.length - 1]; if (l && l[0] < lx[4] - 40 * g.k) for (const ax of [-22, 22]) cables += `M${n(l[0] + ax * ps)} ${n(l[1] - 62 * ps)}Q${n((l[0] + lx[4]) / 2)} ${n(l[1] - 70 * ps)} ${n(lx[4] - 111 * g.k + ax * 0.5)} ${n(y[4] - 104 * g.k)}`; }
@@ -243,7 +250,7 @@ function scenery(ctx) {
 	{ // gate where the road crosses the fence
 		const q = g.pts.filter((p) => p[3] === 4).reduce((b, p) => (Math.abs(p[1] - g.fenceY(p[0])) < Math.abs(b[1] - g.fenceY(b[0])) ? p : b)); add(q[1] + 4, pp(A.gate, q[0], q[1] + 4, u, { w: (ctx.size.path + 30) / u })); g.gate = q; }
 	for (const [dx, dy, nm, s] of [[-170, 60, "drum", 0.9], [168, 70, "transformer", 0.9], [-190, -30, "lamp", 1], [150, -150, "battery", 0.9], [-120, 100, "cone", 0.8], [196, 16, "gauge", 0.9], [-330, 150, "battery", 1], [-365, 158, "drum", 1]]) { const x = lx[4] + dx * v * (big ? 1.2 : 1), yy = y[4] + dy * v; tryAdd(x, yy, 14, 30, () => lp(power, nm, x, yy, s * u, { cls: "" })); }
-	if (big) { const x = g.F(0.12, 0.2), yy = y[4] + 50 * v; const ok = [[x, yy], [x + 60, yy - 40], [x - 30, yy + 60], [g.F(0.4, 0.46), y[4] + 20 * v], [g.F(0.3, 0.3), y[4] + 150 * v], [g.F(0.5, 0.5), y[4] - 60 * v]].find(([a, b]) => clear(a, b, 96 * u, 340 * u, { under: true, pad: 20 }));
+	if (big) { const x = g.S(0.12, 0.2), yy = y[4] + 50 * v; const ok = [[x, yy], [x + 60, yy - 40], [x - 30, yy + 60], [g.S(0.4, 0.46), y[4] + 20 * v], [g.S(0.3, 0.3), y[4] + 150 * v], [g.S(0.5, 0.5), y[4] - 60 * v]].find(([a, b]) => clear(a, b, 96 * u, 340 * u, { under: true, pad: 20 }));
 		if (ok) { add(ok[1], lp(power, "tower", ok[0], ok[1], 0.78 * u)); add(ok[1] + 10, lp(power, "tower", ok[0] + 40 * u, ok[1] + 10, 0.62 * u));
 			{ const tx = ok[0] + 96 * u, ty = ok[1] + 30, m = first([[(tx + lx[4]) / 2, y[4] + 40 * v], [(tx + lx[4]) / 2 - 60, y[4] + 70 * v], [(tx + lx[4]) / 2 + 60, y[4] - 20 * v], [(tx + lx[4]) / 2, y[4] + 120 * v]], 14, 80 * u); const pA = [tx, ty]; add(ty, lp(power, "pylon", tx, ty, 0.95 * u)); if (m) add(m[1], lp(power, "pylon", m[0], m[1], 0.95 * u)); const chain = [pA, ...(m ? [m] : []), [lx[4] - 111 * g.k, y[4] - 104 * g.k + 62 * 0.95 * u]]; for (let i = 1; i < chain.length; i++) for (const ax of [-22, 22]) { const e = i === chain.length - 1 ? 0 : ax * 0.95 * u; g.cables += `M${n(chain[i - 1][0] + ax * 0.95 * u)} ${n(chain[i - 1][1] - 59 * u)}Q${n((chain[i - 1][0] + chain[i][0]) / 2)} ${n((chain[i - 1][1] + chain[i][1]) / 2 - 36 * u)} ${n(chain[i][0] + e)} ${n(chain[i][1] - 59 * u)}`; } } add(ok[1] + 20, lp(power, "transformer", ok[0] - 44 * u, ok[1] + 20, 0.9 * u));
 			add(ok[1] - 140 * u, pp(C("cloud"), ok[0] + 60 * u, ok[1] - 120 * u, 0.5 * u, { cls: "a-drift", st: "--d:6s", a: "#e6fbf7", b: "#aee6dd" })); } }
@@ -252,7 +259,7 @@ function scenery(ctx) {
 	/* 5 castle hill: terraces, hedges, banners up the last climb */
 	for (const [f, hf, nm, s] of [[0.06, g.hillB, "hedge", 1], [0.9, g.hillB, "topiary", 1], [0.3, g.hillC, "hedge", 0.9], [0.95, g.hillC, "hedge", 0.9], [0.62, g.hillB, "hedge", 0.9], [0.2, g.hillA, "topiary", 0.9], [0.48, g.hillA, "hedge", 0.9], [0.05, g.hillC, "topiary", 0.9], [0.78, g.hillA, "hedge", 1]]) { const x = W * f, yy = hf(x) + 26 * u; tryAdd(x, yy, 22, 34, () => lp(castle, nm, x, yy, s * u)); }
 	for (const [dx, dy, nm, s, fl] of [[-150, 96, "banner", 0.9, false], [150, 96, "banner", 0.9, true], [-168, 30, "torch", 1, false], [170, 30, "torch", 1, false], [-176, -60, "turret", 0.8, false], [182, -70, "turret", 0.7, false]]) { const x = lx[5] + dx * v, yy = y[5] + dy * v; if (x > 12 && x < W - 12) tryAdd(x, yy, 10, 40, () => lp(castle, nm, x, yy, s * u, { flip: fl })); }
-	if (big) for (const [f, dy, nm, s] of [[0.1, 20, "pavilion", 1.2], [0.86, 60, "pavilion", 1.1], [0.72, -40, "well", 1.1], [0.2, 130, "shield", 1], [0.93, -80, "turret", 1.1], [0.03, -90, "turret", 1]]) { const x = g.F(f, f), yy = y[5] + dy * v; tryAdd(x, yy, 26, 44, () => lp(castle, nm, x, yy, s * u)); }
+	if (big) for (const [f, dy, nm, s] of [[0.1, 20, "pavilion", 1.2], [0.86, 60, "pavilion", 1.1], [0.72, -40, "well", 1.1], [0.2, 130, "shield", 1], [0.93, -80, "turret", 1.1], [0.03, -90, "turret", 1]]) { const x = g.S(f, f), yy = y[5] + dy * v; tryAdd(x, yy, 26, 44, () => lp(castle, nm, x, yy, s * u)); }
 	for (const f of [0.14, 0.4, 0.68, 0.9]) { const x = W * f, yy = g.hillC(x) + 40 * v; tryAdd(x, yy, 22, 12, () => pp(A.stoneWall, x, yy, u), { pad: 0 }); }
 
 	// ground cover: tufts and flowers, sparse
@@ -315,35 +322,35 @@ export default {
 	id: "roadtrip", title: "The Long Way Up", sky: "#cdbcf2",
 	lairs: [rink, camp, orchard, light, power, castle],
 	layout(W, H, { x, pick }) {
-		const P = plan(pick, x), { v, k, F, y, lx, B1, B2 } = P;
+		const P = plan(pick, x, W), { v, k, F, y, lx, B1, B2, E } = P;
 		const route = [
-			via(F(0.1, 0.04), y[0] + 225 * v + 140),
-			stop(F(0.2, 0.12), y[0] + 225 * v), stop(F(0.86, 0.8), y[0] + 118 * v),
+			via(F(0.1, 0.16), P.s1y + 140),
+			stop(F(0.2, 0.2), P.s1y), stop(F(0.86, 0.8), y[0] + (118 + (P.b - 1) * 60) * v),
 			lair(lx[0], y[0]),
-			via(lx[0], y[0] - 170 * v, { under: true }), // through the donut gate into the car park
-			stop(F(0.36, 0.26), y[0] - 268 * v), stop(F(0.02, 0.44), y[0] - 332 * v),
-			via(F(0.3, 0.68), y[1] + 62 * v),
-			lair(lx[1], y[1], { s: pick({ phone: 0.78, tablet: k }) }),
-			via(F(-0.04, 0.68), y[1] - 110 * v, { under: true }), // behind the tents
-			via(B1[0], B1[1]), via(B2[0], B2[1], { under: true }), // through the covered bridge
-			stop(F(0.62, 0.8), y[1] - 318 * v), stop(F(0.98, 0.44), y[2] + 78 * v),
-			lair(lx[2], y[2], { s: pick({ phone: 0.78, tablet: k }) }),
-			via(F(0.9, 0.3), y[2] - 110 * v, { under: true }), // behind the barn
-			stop(F(0.95, 0.66), y[2] - 200 * v), stop(F(0.36, 0.3), y[3] + 122 * v), // down to the coast, out along the pier
+			via(lx[0], y[0] - 170 * v, { under: true }), // through the donut gate
+			stop(F(0.36, 0.3), y[0] - 268 * v - 0.3 * E[0]), stop(F(0.02, 0.5), y[0] - 332 * v - 0.65 * E[0]),
+			via(F(0.3, 0.68), y[1] + 62 * v + 0.1 * E[0]),
+			lair(lx[1], y[1], { s: pick({ phone: 0.78, tablet: k, desktop: k / P.sk }) }),
+			via(F(-0.04, 0.62), y[1] - 110 * v, { under: true }), // behind the tents
+			via(B1[0], B1[1]), via(B2[0], B2[1], { under: true }), // straight up through the covered bridge
+			stop(F(0.62, 1), y[1] - 318 * v - 0.5 * E[1]), stop(F(0.98, 0.55), y[2] + 78 * v + 0.15 * E[1]),
+			lair(lx[2], y[2], { s: pick({ phone: 0.78, tablet: k, desktop: k / P.sk }), label: pick({ phone: undefined, desktop: [-24 * v, 66 * v] }) }),
+			via(F(0.9, 0.36), y[2] - 110 * v, { under: true }), // behind the barn
+			stop(F(0.95, 0.6), y[2] - 200 * v - 0.2 * E[2]), stop(F(0.36, 0.34), y[3] + 122 * v + 0.3 * E[2]), // down to the coast, out along the pier
 			lair(lx[3], y[3], { label: [66 * v, 68 * v] }),
 			via(lx[3] + 118 * k, y[3] - 64 * v, { under: true }), // round the foot of the tower to the island's east rim, then the causeway
-			stop(F(0.8, 0.74), y[3] - 262 * v), stop(F(0.06, 0.34), y[4] + 135 * v),
-			via(F(0.3, 0.7), y[4] + 60 * v),
+			stop(F(0.8, 0.7), y[3] - 262 * v), stop(F(0.06, 0), y[4] + 135 * v + 0.4 * E[3]),
+			via(F(0.3, 0.4), y[4] + 60 * v + 0.22 * E[3]),
 			lair(lx[4], y[4]),
-			via(F(-0.04, 0.64), y[4] - 115 * v, { under: true }), // behind the cooling tower
-			via(P.S1[0], P.S1[1]), via(P.S2[0], P.S2[1]), via(P.G1[0], P.G1[1]), // open switchback, then straight up the royal approach between torches, topiary and hedges
+			via(F(-0.04, 1), y[4] - pick({ phone: 115, desktop: 150 }) * v, { under: true }), // behind the cooling tower
+			via(P.S1[0], P.S1[1], pick({ phone: {}, desktop: { under: true } })), via(P.S2[0], P.S2[1]), via(P.G1[0], P.G1[1]), // open switchback, then straight up the royal approach
 			lair(lx[5], y[5]),
 		];
-		return { height: P.height, route, lairScale: k };
+		return { height: P.height, route, lairScale: k / P.sk };
 	},
 	scenery: { back: { parallax: 0.8, draw: back }, ground, props: scenery, front: { parallax: 1.1, draw: front } },
 	animate(root, gsap, { zone, lairs, W, viewH, pick, x }) {
-		const P = plan(pick, x), v = P.v;
+		const P = plan(pick, x, W), v = P.v;
 		// the sun's rays turn behind the castle
 		zone(0, lairs[5].y + 200, () => gsap.to(root.querySelectorAll(".rt-rays"), { rotation: 360, svgOrigin: "0 0", duration: 90, repeat: -1, ease: "none" }));
 		zone(lairs[2].y - 400 * v, lairs[2].y + 300 * v, () => gsap.to(root.querySelectorAll("[data-mill]"), { rotation: 360, svgOrigin: "0 0", duration: 14, repeat: -1, ease: "none" }));

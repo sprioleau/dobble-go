@@ -115,6 +115,25 @@ export const CLEAR_OUT = {
 	art: '<path d="M30 5L20 25M12 27l17 8M12 27c-1 6-3 10-7 13 6 3 13 4 19 3 3-2 5-5 5-8M38 22v8M34 26h8"/>',
 };
 
+/** The powers of story heroes who have one of their own. */
+const HERO_POWERS = {
+	clear: CLEAR_OUT,
+	clue: {
+		tint: "#7fe0a4",
+		art: '<circle cx="20" cy="20" r="13"/><path d="M30 30l12 12M14 19q2-5 7-5"/>',
+	},
+	night: {
+		tint: "#8fb4ff",
+		art: '<path d="M22 6A18 18 0 1042 30 16 16 0 0122 6zM31 8h9l-9 10h9"/>',
+	},
+	decree: {
+		tint: "#f9d744",
+		art: '<path d="M7 37L5 14l11 9 8-14 8 14 11-9-2 23zM8 43h32"/>',
+	},
+};
+export type HeroPower = keyof typeof HERO_POWERS;
+const isHeroPower = (kind: string): kind is HeroPower => kind in HERO_POWERS;
+
 const BURST_POINTS = Array.from({ length: 24 }, (_, index) => {
 	const angle = (index / 24) * Math.PI * 2;
 	const radius = index % 2 ? 41 : 48;
@@ -131,8 +150,8 @@ function getLevelSvg(level: number) {
 }
 
 /** The attack's badge as SVG markup. Built only from the constants above, never from user input. */
-export function getBadgeSvg(kind: AttackKind | "clear", level = 1) {
-	const { tint, art } = kind === "clear" ? CLEAR_OUT : ATTACKS[kind];
+export function getBadgeSvg(kind: AttackKind | HeroPower, level = 1) {
+	const { tint, art } = isHeroPower(kind) ? HERO_POWERS[kind] : ATTACKS[kind];
 	return `<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${BURST_POINTS}" fill="${tint}" stroke="#081732" stroke-width="4.5"/><g transform="translate(23 23) scale(1.125)" fill="none" stroke="#081732" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">${art}</g>${level > 1 ? getLevelSvg(level) : ""}</svg>`;
 }
 

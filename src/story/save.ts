@@ -26,7 +26,7 @@ export const KEY = "dobble-go-story:2";
 export const OLD_KEY = "dobble-go-story:1";
 
 const SPEEDS: Speed[] = ["easy", "medium", "hard"];
-const POWERS: Power[] = ["clear", "spin", "blink", "swap", "spotlight", "jitter"];
+const POWERS: Power[] = ["clear", "clue", "night", "decree", "spin", "blink", "swap", "spotlight", "jitter"];
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isCount = (value: unknown, most: number): value is number =>
 	Number.isInteger(value) && Number(value) >= 0 && Number(value) <= most;

@@ -59,8 +59,9 @@ test("the home screen downloads nothing for story mode, and credits name the mus
 	await page.goto("/story");
 	await page.getByRole("button", { name: /^More/ }).click();
 	await page.getByRole("button", { name: "Credits", exact: true }).click();
-	for (const artist of ["Jan125", "Matthew Pablo"]) await expect(page.getByText(`by ${artist}`)).toBeVisible();
-	await expect(page.getByRole("link", { name: "CC BY 4.0" })).toBeVisible();
+	for (const artist of ["Jan125", "Matthew Pablo", "null-painter-error"])
+		await expect(page.getByText(`by ${artist}`)).toBeVisible();
+	await expect(page.getByRole("link", { name: "CC BY 4.0" }).first()).toBeVisible();
 });
 
 /** Wins the first boss battle, with one match left to make. Everything after it is the same for every player. */
@@ -127,4 +128,37 @@ test("a beaten boss can be the hero, in an outfit, and the choice is kept", asyn
 	await page.reload();
 	await expect(page.getByRole("button", { name: /^Your hero: Dizzy/ })).toBeVisible();
 	expect(await readSave(page)).toMatchObject({ hero: "dizzy", outfits: { dizzy: 1 } });
+});
+
+test("Dot can be the hero from the start, and Dot's clue circles the match", async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem("dobble-go:rotation", "off"));
+	await page.goto("/story");
+	await page.getByRole("button", { name: /^Your hero: Slice/ }).click();
+	await page.getByRole("button", { name: "Dot", exact: true }).click();
+	await expect(page.getByText("Circles the match on one disk")).toBeVisible();
+	await page.getByRole("button", { name: "Let's go" }).click();
+	await expect(page.getByRole("button", { name: "Home" })).toBeVisible();
+	// The second half of a double tap is ignored on a new screen
+	await page.waitForTimeout(300);
+	await page.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(page.getByText("Find 3 matches before your rival does.")).toBeVisible();
+	await expect(page.locator(".wipe")).toHaveCount(0);
+	await page.getByRole("button", { name: /^Back/ }).click();
+	await expect(page.getByRole("button", { name: "Home" })).toBeVisible();
+	await expect(page.getByRole("button", { name: /^Your hero: Dot/ })).toBeVisible();
+	// The second level needs seven matches, so there is time for a power
+	await page.evaluate(() => {
+		const save = JSON.parse(localStorage.getItem("dobble-go-story:2") ?? "{}");
+		localStorage.setItem("dobble-go-story:2", JSON.stringify({ ...save, stars: [3], stop: 1 }));
+	});
+	await page.reload();
+	await page.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(page.getByText("Find 7 matches before time runs out.")).toBeVisible();
+	await expect(page.locator(".wipe")).toHaveCount(0);
+	await page.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(page.locator(".countdown")).toHaveCount(0);
+	for (let turn = 0; turn < 3; turn++) await clickSymbol(page, (await getMatch(page)).match);
+	await page.locator('[data-use="0"][data-state="ready"]').dispatchEvent("click");
+	await expect(page.locator("[data-clue]")).toHaveCount(1);
+	expect(Number(await page.locator("[data-clue]").getAttribute("data-symbol"))).toBe((await getMatch(page)).match);
 });
