@@ -2,6 +2,7 @@
 import { onContext } from "@/game/audio";
 import { preferences } from "@/game/preferences";
 import CREDITS from "./credits.json";
+import VERSIONS from "./music-versions.json";
 
 export type Tune =
 	| "map"
@@ -30,10 +31,14 @@ let now:
 	| { tune: Tune; source: AudioBufferSourceNode; gain: GainNode; at: number; from: number; loaded: Loaded }
 	| undefined;
 
+/** The version is made from what is in the file, so browsers can keep it for good. */
+export const getUrl = (path: string, type: "ogg" | "mp3") =>
+	`/music/${path}.${type}?v=${VERSIONS[`${path}.${type}` as keyof typeof VERSIONS]}`;
+
 /** An offline context decodes before the first tap. Ogg loops exactly; phones that can't read it get the MP3, cut to the same length. */
 async function decode(path: string, channels = 2) {
-	const read = async (type: string) => {
-		const response = await fetch(`/music/${path}.${type}`);
+	const read = async (type: "ogg" | "mp3") => {
+		const response = await fetch(getUrl(path, type));
 		if (!response.ok) throw new Error(`${path}.${type} ${response.status}`);
 		return new OfflineAudioContext(channels, 1, 44_100).decodeAudioData(await response.arrayBuffer());
 	};
@@ -62,11 +67,8 @@ function load(tune: Tune) {
 	}
 	return loading;
 }
-export const preload = (tune: Tune) => {
-	load(tune).catch(() => {
-		/* asked for again when it has to play */
-	});
-};
+/** Downloads and decodes a tune that will play soon. */
+export const preload = (tune: Tune) => load(tune);
 
 const where = () => {
 	if (!now || !context) return 0;
@@ -138,14 +140,6 @@ export function duck(seconds = 1.6) {
 }
 /** Listens for the game's audio context. The function it returns stops the music for good. */
 export function startMusic() {
-	for (const name of STARTS)
-		if (!starts.has(name))
-			decode(name, 1).then(
-				(buffer) => starts.set(name, buffer),
-				() => {
-					/* silent, then */
-				},
-			);
 	onContext((next) => {
 		if (!next) {
 			if (now) places.set(now.tune, where());
@@ -169,6 +163,9 @@ export function startMusic() {
 
 const starts = new Map<string, AudioBuffer>();
 const STARTS = ["level-start-a", "boss-start-a"];
+/** The two short sounds that open a level. */
+export const loadStarts = () =>
+	Promise.all(STARTS.filter((name) => !starts.has(name)).map(async (name) => starts.set(name, await decode(name, 1))));
 export function playStart(isBossLevel: boolean) {
 	const name = isBossLevel ? "boss-start-a" : "level-start-a",
 		buffer = starts.get(name);

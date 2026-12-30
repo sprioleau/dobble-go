@@ -2,6 +2,7 @@
    One idea: a round body that really turns (the face and sprinkles travel round it), long lashes, leg warmers. Loose part: the glaze. */
 import { INK, OUT, IN, C, n, shape, line, joint } from "../ink.mjs";
 import * as K from "../parts.mjs";
+import { wear, worn, onLimb } from "./_wear.mjs";
 import { clip, endPose, pin, flashes } from "../anim.mjs";
 
 const DO = C.orange, DO_L = "#ffc23d", DO_D = "#e39200", DO_DD = "#b87400", BOW = C.lilac, BOW_D = "#a986f0", GL = C.pink, GL_D = "#ff9ccb", LID = C.lilac;
@@ -19,19 +20,25 @@ export const rest = {
 	gw: 0, gl: 0, bow: 0, hAbs: 0, gLb: 0,                           // loose parts: glaze swing and stretch, bow tilt. hAbs 1: hLr / hRr are angles on screen
 	dizzy: 0, spin: 0, stars: 0, starP: 0, zzz: 0, zt: 0, zap: 0, sparks: 0, sparkP: 0, q: 0,
 	sw: 0, swA: 0, sw2: 0, wheel: 0,
+	outfit: 0,                                       // 0 her own bow, 1 roller derby, 2 disco star
 };
 const SPR = [[150, -56, -40, 1], [4, -72, 5, 2], [70, -44, 60, 3], [62, -24, -20, 0], [68, 14, 80, 1], [-66, 26, 10, 2], [-46, 52, -55, 3], [50, 46, 35, 2], [8, 66, 80, 0], [-20, 62, 20, 1], [30, 64, -30, 3], [-70, -6, 70, 0],
 	[110, -50, 20, 1], [140, -10, 70, 2], [165, 40, -30, 0], [195, -60, 40, 3], [215, 10, -60, 1], [240, 50, 10, 2], [265, -30, 50, 0], [285, 30, -10, 3], [180, 62, 0, 2], [125, 30, 45, 3], [230, -44, 0, 0], [262, -58, 30, 1]];
 const SPR_C = [K.WHITE, C.blue, C.yellow, C.green];
 
+/* skates per outfit; {} is the skate as it always was */
+const SKATES = [{}, { trim: C.blue, wheel: C.red, wheelDark: "#c04a1c", warmer: C.yellow, warmerDark: "#e0b400", stop: C.blue }, { boot: C.yellow, trim: C.red, wheel: C.pink, wheelDark: "#ff7fbb", warmer: "#8a5cf0", warmerDark: "#6d3fd6" }];
+
 function draw(p) {
+	const [own, w1, w2] = worn(p.outfit);
 	const body = { x: p.bx, y: p.by, r: p.br, sx: p.sx, sy: p.sy }, toRoot = K.through(...PIV, body);
 	const at = (dy) => Math.sqrt(Math.max(0, 76 * 76 - dy * dy)), lon = (deg, rr = 76) => { const a = rad(deg + p.turn), c = Math.cos(a); return { x: CX + rr * Math.sin(a), c, k: Math.max(0.05, c), op: K.clamp(c * 6) }; };
 	/* legs and skates */
 	const roll = (x) => x * 360 / (2 * Math.PI * 8.5);
 	const feet = [[p.fLx, p.fLy, { r: p.fLr, flip: -1, roll: -roll(p.fLx + p.x) - p.wheel }, [183, 244], p.kL], [p.fRx, p.fRy, { r: p.fRr, flip: 1, roll: roll(p.fRx + p.x) + p.wheel * 0.8 }, [217, 244], p.kR]];
-	let legs = "", skates = "";
-	for (const [fx, fy, o, hip, side] of feet) { const a = K.skateAnkle(fx, fy, o), h = toRoot(...hip); legs += K.limb(h[0], h[1], a[0], a[1], { len: 56, side, width: 11, color: DO, end: K.intoShoe(o) }).svg; skates += K.skate(fx, fy, o); }
+	let legs = "", skates = "", pads = "";
+	for (const [fx, fy, o, hip, side] of feet) { const a = K.skateAnkle(fx, fy, o), h = toRoot(...hip), leg = K.limb(h[0], h[1], a[0], a[1], { len: 56, side, width: 11, color: DO, end: K.intoShoe(o) }).svg, kn = onLimb(leg, 0.6); legs += leg; skates += K.skate(fx, fy, { ...o, ...SKATES[w1 ? 1 : w2 ? 2 : 0] });
+		pads += shape(K.ell(kn.x, kn.y, 11, 13.5, kn.a), C.blue, { inside: `<path d="${K.ell(kn.x, kn.y, 5, 7, kn.a)}" fill="${K.WHITE}"/>` }); }
 	/* arms */
 	const armL = K.limb(CX - 84, 172, p.aLx, p.aLy, { len: 84, side: p.aLs, color: DO }), armR = K.limb(CX + 84, 172, p.aRx, p.aRy, { len: 84, side: p.aRs, color: DO });
 	const layer = (s, op) => `<g opacity="${n(op)}">${s}</g>`;
@@ -61,16 +68,27 @@ function draw(p) {
 		+ K.eye(eq[1].x, ey + p.eRy, { ...eyeO, rx: 20 * eq[1].k, lid: p.lidR, px: p.px - p.cross, lash: p.lash * K.clamp((eq[1].c - 0.62) * 6), side: 1, spin: p.spin + 140, op: eq[1].op })
 		+ K.brow(eq[0].x, ey - 37 + p.eLy + p.bLy, { w: 26 * eq[0].k, r: p.bLr, arch: 5, thick: 4.5, op: eq[0].op }) + K.brow(eq[1].x, ey - 37 + p.eRy + p.bRy, { w: 26 * eq[1].k, r: p.bRr, arch: 5, thick: 4.5, op: eq[1].op })
 		+ K.mouth(mq.x, CY + 53 + p.faceY + p.my, { w: p.mw * mq.k, open: p.mo, curve: p.mc, skew: p.ms, teeth: p.teeth, op: mq.op, drop: 26 });
+	/* outfit 1: derby helmet. outfit 2: star glasses pushed up on her head and a cape that hangs down whichever way up she is */
+	const wx = (x, y) => [CX + x, y], hs = lon(0, 78), hf = K.clamp(hc * 6);
+	const helmet = shape(K.tp(wx, "M-91 121C-99 76 -58 50 0 50C58 50 99 76 91 121C89 128 82 127 79 121C66 97 38 87 0 87C-38 87 -66 97 -79 121C-82 127 -89 128 -91 121Z"), C.blue, { inside: `<path d="${K.tp(wx, "M34 40L110 40L110 140L82 140C84 106 66 74 34 58Z")}" fill="#1f5fe0"/><path d="${K.tp(wx, "M-100 128C-84 92 -50 79 0 79C50 79 84 92 100 128L80 130C64 97 40 87 0 87C-40 87 -64 97 -80 130Z")}" fill="${C.yellow}"/><path d="${K.tp(wx, "M-74 84C-66 73 -56 66 -44 61")}" fill="none" stroke="#8fb6ff" stroke-width="6" stroke-linecap="round"/>` })
+		+ `<g opacity="${n(hf)}">` + K.star(hs.x * 0.75 + CX * 0.25, 67, 13, { color: K.WHITE }) + `</g>`;
+	const down = Math.cos(rad(p.tumble + p.r + p.br)), hang = down > 0 ? down : down * 0.28, capeK = 0.72 + 0.28 * Math.abs(hc), cs = p.gw * 0.55;
+	const cw = (x, y) => { const t = Math.max(0, (y - 100) / 184); return [CX + x * (hang < 0.5 && y < 90 ? 0.78 + 0.44 * Math.max(0, hang) : 1) * capeK * (1 + (1 - Math.abs(hang)) * 0.12 * t) + cs * t * t, y > 100 ? 100 + (y - 100) * hang : y]; };
+	const capeD = K.tp(cw, "M0 92L-64 84L-116 66C-102 96 -102 124 -104 150C-108 200 -122 244 -126 280C-106 296 -86 294 -66 282C-46 296 -22 296 0 284C22 296 46 296 66 282C86 294 106 296 126 280C122 244 108 200 104 150C102 124 102 96 116 66L64 84Z");
+	const cape = shape(capeD, "#8a5cf0", { inside: `<path d="${K.tp(cw, "M60 60L140 60L140 310L84 310C96 230 92 150 60 60Z")}" fill="#6d3fd6"/>` });
+	const capeB = `<g opacity="${n(K.clamp(-hc * 7))}">` + shape(capeD, "#6d3fd6", { inside: `<path d="${K.tp(cw, "M-60 120C-66 180 -74 230 -80 280M0 120L0 284M60 120C66 180 74 230 80 280")}" fill="none" stroke="#5a2fc0" stroke-width="${IN}"/>` }) + `</g>`;
+	const sq = [lon(-19, 62), lon(19, 62)], star5 = (q, r, R) => { let d = ""; for (let i = 0; i < 10; i++) { const a = rad(r - 90 + i * 36), k = i % 2 ? R * 0.58 : R; d += (i ? "L" : "M") + `${n(q.x + k * Math.cos(a) * Math.max(0.3, q.k))} ${n(73 + k * Math.sin(a))}`; } return d + "Z"; };
+	const shades = `<g opacity="${n(hf)}">` + sq.map((q, i) => shape(star5(q, i ? 8 : -8, 23), C.yellow, { inside: `<path d="${star5(q, i ? 8 : -8, 13.5)}" fill="${INK}"/><path d="M${n(q.x - 5)} 74L${n(q.x)} 68" fill="none" stroke="${K.WHITE}" stroke-width="3" stroke-linecap="round"/>` })).join("") + `</g>`;
 	const zap = `<g opacity="${n(p.zap)}"><path d="${dough}" fill="${INK}"/><path d="${K.ell(CX, CY, 58, 58)}${K.ell(hx, hy, hrx + 9, hry + 9)}" fill="none" stroke="${C.cream}" stroke-width="${OUT}"/></g>`;
 	const bodyG = joint(...PIV, body,
-		layer(armL.to((p.hAbs ? 0 : armL.angle) + p.hLr), 1 - p.aLf) + layer(gL, p.gLb) + layer(armR.to((p.hAbs ? 0 : armR.angle) + p.hRr), 1 - p.aRf) + bowS + rim
+		layer(armL.to((p.hAbs ? 0 : armL.angle) + p.hLr), 1 - p.aLf) + layer(gL, p.gLb) + layer(armR.to((p.hAbs ? 0 : armR.angle) + p.hRr), 1 - p.aRf) + wear(bowS, own) + rim
 		+ shape(dough, DO, { inside: `<path d="M${CX - 10} ${CY + 110}C${CX + 60} ${CY + 80} ${CX + 92} ${CY + 20} ${CX + 82} ${CY - 60}L${CX + 130} ${CY - 60}L${CX + 130} ${CY + 110}Z" fill="${DO_D}"/>` })
-		+ glaze + backS + zap + face + layer(armL.to((p.hAbs ? 0 : armL.angle) + p.hLr), p.aLf) + layer(armR.to((p.hAbs ? 0 : armR.angle) + p.hRr), p.aRf) + layer(gL, 1 - p.gLb) + gR);
+		+ glaze + backS + zap + wear(helmet, w1) + wear(shades + capeB, w2) + face + layer(armL.to((p.hAbs ? 0 : armL.angle) + p.hLr), p.aLf) + layer(armR.to((p.hAbs ? 0 : armR.angle) + p.hRr), p.aRf) + layer(gL, 1 - p.gLb) + gR);
 	const top = toRoot(CX, CY - R), cx = 200 + p.x, cy = 360 + p.y;
 	const fx = K.swoosh(cx + p.bx, cy - 272 + p.by, { r: 122, ry: 22, a0: p.swA, a1: p.swA + 150, op: p.sw, width: 20 }) + K.swoosh(cx + p.bx, cy - 96 + p.by, { r: 128, ry: 24, a0: p.swA + 170, a1: p.swA + 330, op: p.sw2, width: 20 })
 		+ K.orbit(top[0] + p.x, top[1] + p.y - 4, { op: p.stars, phase: p.starP, rx: 70 }) + K.zzz(top[0] + p.x - 70, top[1] + p.y + 6, { op: p.zzz, t: p.zt, color: "#fff3d6", dir: -1 })
 		+ K.sparks(cx, cy - 190, { op: p.sparks, phase: p.sparkP, r: 140, ry: 140 }) + K.qmark(top[0] + p.x - 112, top[1] + p.y - 6, { op: p.q, s: 1.8, r: -14 });
-	return K.shadow(200 + p.x + p.bx * 0.4, 361, { rx: 84, lift: -p.y }) + joint(...PIV, { x: p.x, y: p.y, r: p.r }, joint(200, 200, { r: p.tumble }, legs + skates + bodyG)) + fx;
+	return K.shadow(200 + p.x + p.bx * 0.4, 361, { rx: 84, lift: -p.y }) + joint(...PIV, { x: p.x, y: p.y, r: p.r }, joint(200, 200, { r: p.tumble }, wear(joint(...PIV, body, cape), w2) + legs + wear(pads, w1) + skates + bodyG)) + fx;
 }
 
 /* ---------- clips ---------- */

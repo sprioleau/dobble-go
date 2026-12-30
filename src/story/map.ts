@@ -1,24 +1,23 @@
 /** The map screen: a long scrolling map that fills the window, with the story's own progress in its header and card. */
 // @ts-nocheck the drawings are plain JavaScript
 import { mount } from "./drawings/maps/engine.mjs";
-import roadtrip from "./drawings/maps/maps/roadtrip.mjs";
-import skyway from "./drawings/maps/maps/skyway.mjs";
+import { drawings } from "./maps";
 import type { MapName } from "./save";
 
-/** The maps show the same sixteen levels, so progress carries over from one to the other. */
-export const MAPS: Record<MapName, { title: string; idea: string; drawing: object }> = {
-	roadtrip: { title: "The Long Way Up", idea: "One winding road to the castle", drawing: roadtrip },
-	skyway: { title: "Skyway Islands", idea: "Hop from island to island", drawing: skyway },
-};
 const TOTAL = 16;
-export function mountMap(host: HTMLElement, name: MapName, { from, to, stars, header, card, onWorld, onLand }) {
+export function mountMap(
+	host: HTMLElement,
+	name: MapName,
+	{ from, to, stars, header, card, onWorld, onLand, ...cast },
+) {
 	/** The level on the card. While Slice walks it is already the next one. */
 	let picked = Math.min(to, TOTAL - 1),
 		isGone = false,
 		timer = 0;
-	const map = mount(host, MAPS[name].drawing, {
+	const map = mount(host, drawings[name], {
 		won: from,
 		stars,
+		...cast,
 		onPick: (index) => {
 			picked = index;
 			dress();

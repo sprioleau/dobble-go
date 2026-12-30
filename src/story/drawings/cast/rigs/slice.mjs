@@ -2,6 +2,7 @@
    One idea: a wedge with a quiff of crust, a blue headband and blue sneakers. Loose parts: headband tails, a cheese string, the soft tip. */
 import { INK, OUT, IN, C, n, shape, line, joint } from "../ink.mjs";
 import * as K from "../parts.mjs";
+import { wear, worn } from "./_wear.mjs";
 import { clip, endPose, pin, flashes } from "../anim.mjs";
 import { pose as poseAt } from "../engine.mjs";
 
@@ -19,10 +20,15 @@ export const rest = {
 	bLy: -4, bLr: -8, bRy: -8, bRr: 10, mw: 50, mo: 0.24, mc: 0.95, ms: 0.5, teeth: 1, mx: 0, my: 0, blush: 0.5,
 	drip: 0, dripL: 0, tail: 0, tailW: 0,
 	dizzy: 0, spin: 0, stars: 0, starP: 0, zzz: 0, zt: 0, zap: 0, sparks: 0, sparkP: 0, q: 0,
-	sw: 0, swA: 205, swB: 204, swR: 150, gl: 0, glR: 0, hAbs: 0, // hAbs 1: hLr / hRr are the hands' angles on screen, not relative to the forearm
+	sw: 0, swA: 205, swB: 204, swR: 150, gl: 0, glR: 0, outfit: 0, hAbs: 0, // hAbs 1: hLr / hRr are the hands' angles on screen, not relative to the forearm
 };
 
+/* outfits: 0 his own look, 1 chef, 2 astronaut. Headband and sneakers change colour with them. */
+const BANDS = [[BAND, BAND_D], [C.red, PEP_D], [C.red, PEP_D]], SHOES = [{}, { color: C.red, dark: PEP_D }, { color: "#eef1fa", dark: "#c9d0e6", sole: C.red }];
+const SUIT = "#eef1fa", SUIT_D = "#c9d0e6";
+
 function draw(q) {
+	const [own, w1, w2] = worn(q.outfit), fit = w1 ? 1 : w2 ? 2 : 0, [BAND, BAND_D] = BANDS[fit];
 	const p = Math.abs(q.tw) < 0.08 ? { ...q, tw: q.tw < 0 ? -0.08 : 0.08 } : q; // never quite edge-on: keep a sliver
 	const warp = (x, y) => { const t = (306 - y) / 236, u = K.clamp((y - 236) / 70); return [200 + (x + p.bend * t * Math.abs(t) + p.tip * u * u - 200) * p.tw, y + Math.abs(p.tip) * u * u * 0.12]; };
 	const tk = Math.max(0.04, Math.abs(p.tw)), frontOp = K.clamp(p.tw * 7), hx = (x) => 200 + (x - 200) * p.tw, aLx = hx(p.aLx), aRx = hx(p.aRx);
@@ -31,7 +37,7 @@ function draw(q) {
 	/* legs and shoes: in the root space, so feet stay put while the body moves over them */
 	const feet = [[p.fLx, p.fLy, { r: p.fLr, flip: -1, s: 0.98 }, [189, 291], p.kL], [p.fRx, p.fRy, { r: p.fRr, flip: 1, s: 1.04 }, [213, 291], p.kR]];
 	let legs = "", shoes = "";
-	for (const [fx, fy, o, hip, side] of feet) { const a = K.shoeAnkle(fx, fy, o), h = toRoot(...warp(...hip)); legs += K.limb(h[0], h[1], a[0], a[1], { len: 50, side, width: 11, color: CH, end: K.intoShoe(o) }).svg; shoes += K.shoe(fx, fy, o); }
+	for (const [fx, fy, o, hip, side] of feet) { const a = K.shoeAnkle(fx, fy, o), h = toRoot(...warp(...hip)); legs += K.limb(h[0], h[1], a[0], a[1], { len: 50, side, width: 11, color: CH, end: K.intoShoe(o) }).svg; shoes += K.shoe(fx, fy, { ...o, ...SHOES[fit] }); }
 	/* arms */
 	const shL = warp(133, 192), shR = warp(275, 190);
 	const armL = K.limb(shL[0], shL[1], aLx, p.aLy, { len: 80, side: p.aLs, color: CH }), armR = K.limb(shR[0], shR[1], aRx, p.aRy, { len: 80, side: p.aRs, color: CH });
@@ -71,11 +77,24 @@ function draw(q) {
 		+ K.brow(eL[0] - 1, eL[1] - 37 + p.bLy, { w: 30 * tk, r: p.bLr + tw, arch: 4 }) + K.brow(eR[0] + 1, eR[1] - 36 + p.bRy, { w: 27 * tk, r: p.bRr + tw, arch: 4 })
 		+ K.mouth(mo[0], mo[1], { w: p.mw * tk, open: p.mo, curve: p.mc, skew: p.ms, teeth: p.teeth, r: tw - 2 }) + `</g>`;
 	const back = `<g opacity="${n(K.clamp(-p.tw * 7))}">` + shape(cheese, "#f3c36b", { inside: `<path d="${W("M330 60L330 330L180 330C236 276 276 196 286 90Z")}" fill="#e0a94e"/><path d="${W("M92 119C150 96 254 96 312 119L312 132C254 110 150 110 92 132Z")}" fill="${BAND}"/>${line(W("M92 132C150 110 254 110 312 132"))}<path d="${W(K.ell(170, 170, 9, 7))}${W(K.ell(214, 214, 7, 5.5))}${W(K.ell(226, 150, 6, 5))}${W(K.ell(196, 256, 5, 4))}" fill="#d09a45"/>` }) + `</g>`;
+	/* chef: tall hat and a waist apron. Astronaut: helmet with the visor up, belt with buttons, backpack */
+	const toque = shape(W("M157 50C116 50 112 4 150 4C158 -20 206 -26 224 -6C254 -20 290 14 258 46Z"), K.WHITE, { inside: `<path d="${W("M232 -30L300 -30L300 60L226 60C250 40 250 10 232 -8Z")}" fill="#dcdff0"/>` + line(W("M184 40C182 30 180 24 176 18M222 38C223 28 226 22 230 16")) })
+		+ shape(W("M153 80C151 66 152 54 156 42C190 30 224 28 258 38C262 50 263 62 262 76C228 64 188 66 153 80Z"), K.WHITE, { inside: `<path d="${W("M238 20L280 20L280 90L240 90C244 70 243 50 238 20Z")}" fill="#dcdff0"/>` });
+	const apron = `<g opacity="${n(frontOp)}">` + shape(W("M152 244C184 253 224 252 254 241C260 264 264 284 266 303C228 317 180 318 142 306C144 286 147 266 152 247Z"), K.WHITE, { inside: `<path d="${W("M242 230L280 230L280 330L240 330C246 300 246 262 242 230Z")}" fill="#dcdff0"/><path d="${W("M130 297C180 311 228 310 280 294L280 330L130 330Z")}" fill="${C.red}"/>` })
+		+ shape(W("M190 272C200 274 212 274 222 272L220 290C212 295 200 295 192 291Z"), C.red, { line: IN }) + `</g>`;
+	const packD = W("M124 150L284 150C296 150 300 158 300 168L292 244C290 256 284 262 274 262L136 262C126 262 120 256 118 244L108 168C108 158 112 150 124 150Z");
+	const pack = shape(packD, SUIT, { inside: `<path d="${W("M100 226L310 226L310 280L100 280Z")}" fill="${SUIT_D}"/>` + line(W("M100 226L310 226")) });
+	const packB = `<g opacity="${n(K.clamp(-p.tw * 7))}">` + shape(packD, SUIT, { inside: `<path d="${W("M100 226L310 226L310 280L100 280Z")}" fill="${SUIT_D}"/>` + line(W("M100 226L310 226M160 176L248 176")) }) + `</g>`;
+	const dome = shape(W("M84 126C58 44 128 20 203 20C280 20 344 46 318 124C314 134 304 132 296 126C250 104 154 104 106 128C98 134 88 134 84 126Z"), SUIT, { inside: `<path d="${W("M262 10L350 10L350 150L292 150C306 100 300 50 262 30Z")}" fill="${SUIT_D}"/>` })
+		+ `<g opacity="${n(frontOp)}">` + shape(W("M112 88C106 60 150 42 203 42C256 42 300 58 294 86C292 98 284 98 274 94C230 80 176 80 132 95C122 99 114 98 112 88Z"), C.blue, { inside: `<path d="${W("M250 30L310 30L310 110L262 110C274 84 270 58 250 40Z")}" fill="#1f5fe0"/><path d="${W("M134 76C142 66 154 60 168 57")}" fill="none" stroke="${K.WHITE}" stroke-width="7" stroke-linecap="round"/>` }) + `</g>`
+		+ shape(W(K.ell(94, 116, 14, 17)) + W(K.ell(309, 114, 14, 17)), C.red);
+	const belt = `<g opacity="${n(frontOp)}">` + shape(cheese, "none", { inside: `<path d="${W("M120 246C170 262 236 262 290 244L290 262C236 280 170 280 120 264Z")}" fill="${SUIT}" stroke="${INK}" stroke-width="${IN}"/>` })
+		+ shape(W("M184 250L226 250C231 250 233 252 233 257L230 280C229 285 227 287 222 287L188 287C183 287 181 285 180 280L177 257C177 252 179 250 184 250Z"), SUIT_D, { inside: `<path d="${W(K.ell(194, 269, 5.5, 5.5))}" fill="${C.red}"/><path d="${W(K.ell(216, 269, 5.5, 5.5))}" fill="${C.blue}"/>` }) + `</g>`;
 	/* zap: a dark flash with the bones showing */
 	const zap = `<g opacity="${n(p.zap)}"><path d="${cheese}" fill="${INK}"/><path d="${crustD}" fill="${INK}"/><path d="${W("M204 240C201 256 206 276 203 296M204 250C197 245 188 246 182 252M204 250C211 245 220 246 226 252M204 265C198 261 192 262 188 267M204 265C210 261 216 262 220 267M204 280C200 277 197 278 195 281M204 280C208 277 211 278 213 281M120 104C160 84 244 84 286 104")}${W(K.ell(137, 158, 12.5, 12))}${W(K.ell(262, 212, 10.5, 10))}" fill="none" stroke="${C.cream}" stroke-width="${OUT}" stroke-linecap="round"/></g>`;
 	const bodyG = joint(...PIV, body,
-		layer(armL.to((p.hAbs ? 0 : armL.angle) + p.hLr), 1 - p.aLf) + layer(armR.to((p.hAbs ? 0 : armR.angle) + p.hRr), 1 - p.aRf) + tails
-		+ shape(cheese, CH, { inside }) + back + drip + crust + knotS + zap + face
+		wear(pack, w2) + layer(armL.to((p.hAbs ? 0 : armL.angle) + p.hLr), 1 - p.aLf) + layer(armR.to((p.hAbs ? 0 : armR.angle) + p.hRr), 1 - p.aRf) + wear(tails, 1 - w2)
+		+ shape(cheese, CH, { inside }) + back + drip + crust + wear(knotS, 1 - w2) + zap + wear(apron + toque, w1) + wear(packB + belt + dome, w2) + face
 		+ layer(armL.to((p.hAbs ? 0 : armL.angle) + p.hLr), p.aLf) + layer(armR.to((p.hAbs ? 0 : armR.angle) + p.hRr), p.aRf) + gL + gR);
 	/* effects ride with the figure but do not tumble */
 	const top = toRoot(...warp(205, 70)), cx = 200 + p.x, cy = 360 + p.y;

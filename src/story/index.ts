@@ -1,20 +1,51 @@
 import { ATTACKS, type AttackKind, getBadgeSvg } from "@/game/attacks";
-import { getComboPitch, playEffect, playIncoming } from "@/game/audio";
-import { Board } from "@/game/board";
+import { getComboPitch, loadEffects, playEffect, playIncoming } from "@/game/audio";
 import type { Point } from "@/game/deal";
 import { setSymbolPool } from "@/game/deal";
-import { celebrate, clearEffects, showPoints } from "@/game/effects";
-import { boo, cheer } from "@/game/feedback";
 import { preferences } from "@/game/preferences";
-import { addSymbols, createSymbolImage } from "@/game/symbols";
-import { type Actor, cost, forgetFrames, isStill, onFrame, uniq, warmUp } from "./anim";
-import { BOSSES, BURST, FACE, face, HERO, ICONS, LANDS, RIGS, Stage, StageFx, star, sym } from "./art";
+import { addSymbols, createSymbolImage, loadSymbols } from "@/game/symbols";
+import { getAhead, whenIdle } from "./ahead";
+import { type Actor, cost, forgetFrames, isStill, learnMoves, onFrame, uniq, warmUp } from "./anim";
+import { BOSSES, dress, FACE, face, figure, LANDS, onMap, RIGS, sym, towards } from "./cast";
 import CREDITS from "./credits.json";
-import { cutIn, Film, SCENES } from "./films";
-import { MAPS, mountMap } from "./map";
-import { duck, holdTune, music, playStart, preload, refreshSound, setTune, startMusic, type Tune } from "./music";
+import * as StageFx from "./drawings/cast/fx/stagefx.mjs";
+import { BOSS_IDS, canPlay, getHero, getRivalId, HEROES, type HeroId } from "./heroes";
+import { BURST, ICONS, star } from "./icons";
+import { mountMap } from "./map";
+import { loadMap, MAPS } from "./maps";
+import {
+	duck,
+	holdTune,
+	loadStarts,
+	music,
+	playStart,
+	preload,
+	refreshSound,
+	setTune,
+	startMusic,
+	type Tune,
+} from "./music";
+import {
+	Board,
+	boo,
+	celebrate,
+	cheer,
+	clearEffects,
+	cutIn,
+	FILM_IDS,
+	Film,
+	loadFilms,
+	loadLevel,
+	REVEAL,
+	revealFx,
+	SCENES,
+	SHADOWS,
+	Stage,
+	showPoints,
+	TURN,
+	warmWorld,
+} from "./parts";
 import { type MapName, readSave, writeSave } from "./save";
-import { REVEAL, revealFx, SHADOWS, TURN } from "./shadow";
 import "./story.scss";
 import { createRound, getKingPhases, isBoss, LEVELS, type Power, type Round, type Speed, WORLDS } from "./rules";
 
@@ -71,6 +102,11 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	const countBack = () => START + LEVELS.filter((_, index) => isDone(index)).length * PER_LEVEL;
 	/** `squad`: whose buttons are on the screen. Their badges stay off the disks, so that "tap to match" never looks like "tap to use". */
 	function updatePool(squad: Power[] = []) {
+		badgeSymbols ??= addSymbols(
+			BADGES.map((kind) =>
+				getBadgeSvg(kind).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" '),
+			),
+		);
 		const badges = BADGES.flatMap((kind, world) =>
 			isBeaten(world) && !squad.includes(kind) ? (badgeSymbols?.[world] ?? []) : [],
 		);
@@ -89,7 +125,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		spotlight: "iris",
 		jitter: "zap",
 	} as Record<Power, string>;
-	const CAST = ["dizzy", "flick", "twins", "iris", "zap", "king"];
+	const CAST: readonly string[] = BOSS_IDS;
 	/** What each power does to whoever it lands on. */
 	const CLIP = {
 		spin: "hitSpin",
@@ -100,11 +136,26 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	} as Record<string, string>;
 	/** A boss stays a shadow until the battle with them, on every screen. */
 	const isHidden = (world: number) => !isBeaten(world) && !save.met.includes(world);
-	const getCast = (world: number) => `${CAST[world]!}${isHidden(world) ? "-shadow" : ""}`;
-	const getRival = (world: number) => (isHidden(world) ? "Your rival" : WORLDS[world]!.bossName);
+	const getCast = (world: number) =>
+		isHidden(world) ? `${CAST[world]!}-shadow` : (getRivalId(world, save.hero) as string);
+	const getRival = (world: number) =>
+		isHidden(world) ? "Your rival" : getRivalId(world, save.hero) === "slice" ? "Slice" : WORLDS[world]!.bossName;
+	/** The hero, in what they wear. */
+	const getOutfit = (id: HeroId = save.hero) => save.outfits[id] ?? 0;
+	const getHeroRig = () => dress(save.hero, getOutfit());
+	const heroFace = (mood = "calm") => face(save.hero, mood, getOutfit());
+	/** A teammate's face. The hero looks the same everywhere. */
+	const teamFace = (kind: Power, mood?: string) => (WHO[kind] === save.hero ? heroFace(mood) : face(WHO[kind]!, mood));
+	/** The rival, who is Slice when the hero is this world's boss. */
+	const isSwapped = (world: number) => getRivalId(world, save.hero) === "slice" && !isHidden(world);
 	const getName = (level: (typeof LEVELS)[number]) =>
-		isBoss(level) && isHidden(level.world) ? "Boss battle" : level.name;
+		isBoss(level) && isHidden(level.world)
+			? "Boss battle"
+			: isSwapped(level.world)
+				? level.name.replace(WORLDS[level.world]!.bossName, "Slice")
+				: level.name;
 	const getText = (level: (typeof LEVELS)[number]) => {
+		if (isSwapped(level.world)) return level.text.replace(new RegExp(WORLDS[level.world]!.bossName, "i"), "Slice");
 		if (!isHidden(level.world)) return level.text;
 		if (isBoss(level))
 			return level.slots
@@ -172,6 +223,34 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	let stop: (() => void) | undefined;
 	let shown = "",
 		shownAt = 0;
+	/** How many screens there have been, so that something that took a while never replaces a newer one. */
+	let screens = 0;
+	/** Goes on once what a screen needs has been downloaded, which is at once when it is here. */
+	function when(need: Promise<unknown> | undefined, next: () => void) {
+		if (!need) {
+			next();
+			return;
+		}
+		const from = screens;
+		const wait = document.createElement("div");
+		// Its style keeps it out of sight for the first 300 ms
+		wait.className = "waiting";
+		wait.innerHTML = word("Loading");
+		app.append(wait);
+		need.then(
+			() => {
+				if (from === screens && !signal.aborted) next();
+			},
+			() => {
+				if (from !== screens || signal.aborted) return;
+				wait.innerHTML = `<button class="go" type="button">${word("Try again")}</button>`;
+				wait.classList.add("failed");
+				$("button", wait).onclick = () => location.reload();
+			},
+		);
+	}
+	/** Everything for a cutaway or a power-up screen. */
+	const getFilms = (ids: string[]) => loadLevel()?.then(() => loadFilms(ids)) ?? loadFilms(ids);
 	// The second half of a double tap must not press whatever the next screen has in that place
 	app.addEventListener(
 		"click",
@@ -184,6 +263,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		{ capture: true, signal },
 	);
 	function show(html: string) {
+		screens++;
 		round?.destroy();
 		round = undefined;
 		stop?.();
@@ -242,6 +322,14 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	};
 	/** Some are bigger than the rest in their own drawing. */
 	const TALL: Record<string, number> = { king: 0.88 };
+	/** The hero on a screen, looking to the right. */
+	const placeHero = (stage: Stage, at: At) => {
+		const actor = stage.add(getHeroRig(), { x: at.x, y: 306, h: 150 });
+		return Object.assign(actor, { at: { ...at, flip: towards(save.hero, 1) } });
+	};
+	/** The rival, looking to the left. */
+	const placeRival = (stage: Stage, world: number, at: At) =>
+		place(stage, getCast(world), { ...at, flip: isSwapped(world) ? -1 : 1 });
 	const place = (stage: Stage, id: string, at: At) => {
 		const actor = stage.add((RIGS as Record<string, unknown>)[id], { x: at.x, y: 306, h: 150 });
 		return Object.assign(actor, { at });
@@ -260,6 +348,10 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			from: Math.min(save.stop, at),
 			to: at,
 			stars: total,
+			heroRig: onMap(getHeroRig()),
+			heroFlip: towards(save.hero, 1),
+			bossRig: (world: number) => onMap((RIGS as Record<string, unknown>)[getRivalId(world, save.hero)]),
+			bossFlip: (world: number) => (getRivalId(world, save.hero) === "slice" ? -1 : 1),
 			header(ui: HTMLElement) {
 				const speed = $('[data-do="speed"]', ui),
 					sound = $('[data-do="sound"]', ui);
@@ -289,6 +381,13 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				start.className = "pair";
 				speed.replaceWith(start);
 				start.append(home, speed);
+				const who = document.createElement("button");
+				who.type = "button";
+				who.className = "m5-pill hero";
+				who.dataset.do = "heroes";
+				who.setAttribute("aria-label", `Your hero: ${getHero(save.hero).name}. Tap to change`);
+				who.innerHTML = heroFace();
+				ui.append(who);
 			},
 			card(card: HTMLElement, index: number) {
 				const level = LEVELS[index]!,
@@ -304,7 +403,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				if (!isOpen(index) || !(isBoss(LEVELS[index]!) || isBeaten(world) || save.open)) return;
 				playEffect("select");
 				const box = $(`.m5-taps [data-stop="${index}"]`).getBoundingClientRect();
-				wipe(box.x + box.width / 2, box.y + box.height / 2, () => showWorld(world));
+				wipe(box.x + box.width / 2, box.y + box.height / 2, () => when(loadLevel(), () => showWorld(world)));
 			},
 			onLand() {
 				mapHops++;
@@ -318,7 +417,17 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			dressMap = undefined;
 			map.destroy();
 		};
-		preload(at === LEVELS.length ? "map" : tuneBefore(at));
+		const next = Math.min(at, LEVELS.length - 1);
+		getAhead([
+			() => preload("map"),
+			loadLevel,
+			() => warmWorld(LEVELS[next]!.world),
+			...learnMoves(getHeroRig()),
+			...learnMoves(BOSSES[LEVELS[next]!.world]),
+			loadStarts,
+			() => preload(tuneBefore(next)),
+			() => preload(tuneFor(next)),
+		]);
 	}
 	/** For people who want to see everything without playing it all. */
 	function showLook() {
@@ -342,9 +451,11 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 					$(".sheet").remove();
 					return;
 				}
-				save.map = name;
-				store();
-				showMap();
+				when(loadMap(name), () => {
+					save.map = name;
+					store();
+					showMap();
+				});
 			};
 		$(`[data-map="${save.map}"]`).focus({ preventScroll: true });
 	}
@@ -381,16 +492,75 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			`<div class="screen world">${header("")}<div class="big"></div><section class="card"><h2>${name}</h2>${rows}</section></div>`,
 		);
 		setStage(world, (stage) => {
-			const boss = place(stage, getCast(world), { x: 195 });
+			const boss = placeRival(stage, world, { x: 195 });
 			if (isBeaten(world)) boss.play("cheer");
 		});
+	}
+
+	/** Opens the choice of heroes from any screen. */
+	const heroChip = () =>
+		`<button class="tool hero" data-do="heroes" aria-label="Your hero: ${getHero(save.hero).name}. Tap to change">${heroFace()}</button>`;
+	/** Who the player is, and what they wear. `back` shows the screen it was opened from. */
+	function showHeroes(back: () => void = showMap, id: HeroId = save.hero, isMoving = false) {
+		const isFree = (each: HeroId) => save.open || canPlay(each, isBeaten);
+		const { name, outfits, world = 0 } = getHero(id),
+			rig = dress(id, 1),
+			hasOutfits = rig !== dress(id);
+		show(
+			`<div class="screen heroes">${header(word("Choose your hero", "title small"))}<div class="big"></div><section class="card"><h2>${name}</h2>${hasOutfits ? `<div class="wear" role="group" aria-label="Outfit">${outfits.map((outfit, n) => `<button data-wear="${n}" aria-pressed="${n === getOutfit(id)}">${figure(id, n)}<span>${outfit}</span></button>`).join("")}</div>` : ""}<div class="people">${HEROES.map(
+				(each) =>
+					isFree(each.id)
+						? `<button data-hero="${each.id}" aria-label="${each.name}" aria-pressed="${each.id === id}">${face(each.id, "calm", getOutfit(each.id))}</button>`
+						: `<button data-locked="${each.world}" aria-label="Locked. Beat them to play">${face(`${each.id}-shadow`)}</button>`,
+			).join(
+				"",
+			)}</div><p class="hint" aria-live="polite">${HEROES.every((each) => isFree(each.id)) ? "Your hero brings their power along" : "Beat them to play"}</p><button class="go" data-do="ready">${word("Let's go")}</button></section></div>`,
+		);
+		$('header [data-do="map"]').dataset.do = "back";
+		const leave = () => {
+			playEffect("navigate");
+			back();
+		};
+		$('[data-do="back"]').onclick = leave;
+		$('[data-do="back"]').setAttribute("aria-label", "Back");
+		$('[data-do="ready"]').onclick = leave;
+		const stage = setStage(world, (each) => {
+			placeHero(each, { x: 195, k: 0.94 });
+		});
+		if (isMoving) stage.actors[0]!.play("cheer", { force: true });
+		const change = (next: HeroId, outfit: number, focus: string) => {
+			if (next !== save.hero) {
+				const { power } = getHero(next);
+				// Their power comes along. It can still be left behind before a level
+				if (power) save.squad = [power, ...save.squad.filter((each) => each !== power)].slice(0, 3);
+			}
+			save.hero = next;
+			if (outfit) save.outfits[next] = outfit;
+			else delete save.outfits[next];
+			store();
+			playEffect("select");
+			showHeroes(back, next, true);
+			$(focus).focus({ preventScroll: true });
+		};
+		for (const button of app.querySelectorAll<HTMLElement>("[data-hero]")) {
+			const next = button.dataset.hero as HeroId;
+			button.onclick = () => change(next, getOutfit(next), `[data-hero="${next}"]`);
+		}
+		for (const button of app.querySelectorAll<HTMLElement>("[data-wear]"))
+			button.onclick = () => change(id, Number(button.dataset.wear), `[data-wear="${button.dataset.wear}"]`);
+		for (const button of app.querySelectorAll<HTMLElement>("[data-locked]"))
+			button.onclick = () => {
+				playEffect("navigate", -5);
+				$(".hint").textContent = `Beat the ${LANDS[Number(button.dataset.locked)]!.name} boss to play as them`;
+				button.animate({ transform: ["none", "translateX(-4px)", "translateX(4px)", "none"] }, 200);
+			};
 	}
 
 	/* Before a level: the goal, and who comes along */
 	function showLevel(index: number) {
 		setTune(tuneBefore(index));
-		preload(tuneFor(index));
 		const level = LEVELS[index]!;
+		getAhead([() => preload(tuneFor(index)), loadStarts, () => warmWorld(level.world)]);
 		const { power } = WORLDS[level.world]!;
 		const slots = level.slots ?? 2;
 		const powers = getPowers();
@@ -404,18 +574,21 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				: isBoss(level)
 					? [{ kind: power, level: level.goal.type === "boss" ? level.goal.phases[0]!.level : 1 }]
 					: (level.always ?? []);
-			show(`<div class="screen ready">${header("")}<div class="big"><span class="against">${against.map((each) => badge(each.kind, each.level)).join("")}</span></div>
+			show(`<div class="screen ready">${header("", heroChip())}<div class="big"><span class="against">${against.map((each) => badge(each.kind, each.level)).join("")}</span></div>
 		<section class="card"><h2>${getName(level)}</h2><p class="goal">${getText(level)}</p>
-		${powers.length > 1 ? `<h3>${powers.length > slots ? `Pick ${slots} to come along` : "Your squad"}</h3><div class="squad">${powers.map((each) => `<button data-power="${each}" aria-pressed="${squad.includes(each)}" ${powers.length > slots ? "" : "disabled"}>${face(WHO[each]!, squad.includes(each) ? "happy" : "calm")}${chip(each)}<span>${NAMES[each]}</span></button>`).join("")}</div>` : `<div class="tip">${face("slice", "happy")}<p>Three matches charge Slice up. Then tap Slice to clear away some wrong symbols.</p></div>`}
+		${powers.length > 1 ? `<h3>${powers.length > slots ? `Pick ${slots} to come along` : "Your squad"}</h3><div class="squad">${powers.map((each) => `<button data-power="${each}" aria-pressed="${squad.includes(each)}" ${powers.length > slots ? "" : "disabled"}>${teamFace(each, squad.includes(each) ? "happy" : "calm")}${chip(each)}<span>${NAMES[each]}</span></button>`).join("")}</div>` : `<div class="tip">${teamFace("clear", "happy")}<p>Three matches charge Slice up. Then tap Slice to clear away some wrong symbols.</p></div>`}
 		<button class="go" data-do="start">${word("Play")}</button></section></div>`);
 			setStage(level.world, (stage) => {
-				place(stage, "slice", king ? { x: 58, k: 0.5, edge: "left" } : { x: 78, k: 0.56, edge: "left" });
-				place(
-					stage,
-					getCast(level.world),
-					king ? { x: 250, k: 0.8, edge: "right" } : { x: 215, k: 0.94, edge: "right" },
-				);
+				placeHero(stage, king ? { x: 58, k: 0.5, edge: "left" } : { x: 78, k: 0.56, edge: "left" });
+				placeRival(stage, level.world, king ? { x: 250, k: 0.8, edge: "right" } : { x: 215, k: 0.94, edge: "right" });
 			});
+			$('.tools [data-do="heroes"]').onclick = (event) => {
+				event.stopPropagation();
+				playEffect("navigate");
+				// The squad on the screen is kept
+				save.squad = squad;
+				showHeroes(() => showLevel(index));
+			};
 			$('[data-do="start"]').onclick = () => {
 				save.squad = squad;
 				store();
@@ -453,9 +626,11 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		const level = LEVELS[index]!;
 		const { goal } = level;
 		const isMystery = isHidden(level.world),
-			id = CAST[level.world]!,
+			isSlice = isSwapped(level.world),
+			id = isSlice ? "slice" : CAST[level.world]!,
 			isTwins = id === "twins";
-		const bossName = isMystery && !isBoss(level) ? "Your rival" : WORLDS[level.world]!.bossName,
+		const rivalRig = isSlice ? RIGS.slice : BOSSES[level.world];
+		const bossName = isSlice ? "Slice" : isMystery && !isBoss(level) ? "Your rival" : WORLDS[level.world]!.bossName,
 			short = isMystery ? "Rival" : bossName,
 			isPair = isTwins && bossName !== "Your rival";
 		const game = createRound(level, squad, { speed: save.speed, help: save.losses[index] ?? 0 });
@@ -465,9 +640,9 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		const hasRival = level.pace !== undefined;
 		show(`<div class="screen play" data-goal="${goal.type}">
 	${header(`<img class="logo" src="/images/logo.svg" alt="Dobble Go">`, `<button class="tool" data-do="pause" aria-label="Pause">${ICONS.pause}</button>`)}
-	${isBattle ? `<div class="beam">${face("slice")}<div class="bar" role="img" aria-label="The star"><i class="mine"></i><b class="burst">${BURST}</b></div>${face(getCast(level.world))}</div>` : `<div class="card goalcard">${word(level.name)}<div class="meter"></div></div>`}
+	${isBattle ? `<div class="beam">${heroFace()}<div class="bar" role="img" aria-label="The star"><i class="mine"></i><b class="burst">${BURST}</b></div>${face(getCast(level.world))}</div>` : `<div class="card goalcard">${word(level.name)}<div class="meter"></div></div>`}
 	<div class="stage"></div>
-	<footer><div class="squadbar">${squad.map((kind, slot) => `<button data-use="${slot}" aria-label="${NAMES[kind]}: ${DOES[kind]}">${face(WHO[kind]!)}${chip(kind)}</button>`).join("")}</div><div class="say"><p aria-live="polite">${isBattle ? "Match to push the star" : getText(level).split(".")[0]}</p></div>${game.limit ? `<div class="clock">${ICONS.clock}${word("", "time")}</div>` : ""}</footer></div>`);
+	<footer><div class="squadbar">${squad.map((kind, slot) => `<button data-use="${slot}" aria-label="${NAMES[kind]}: ${DOES[kind]}">${teamFace(kind)}${chip(kind)}</button>`).join("")}</div><div class="say"><p aria-live="polite">${isBattle ? "Match to push the star" : getText(level).split(".")[0]}</p></div>${game.limit ? `<div class="clock">${ICONS.clock}${word("", "time")}</div>` : ""}</footer></div>`);
 		const isFake = goal.type === "fake";
 		const table = $(".stage");
 		const elements = {
@@ -486,8 +661,10 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		/* The two fighters, above the disks */
 		const scene = new Stage(level.world);
 		app.prepend(scene.element);
-		const slice = scene.add(HERO, { x: SLICE_X, y: 306, h: 90 });
-		const boss = scene.add(isMystery ? SHADOWS[level.world] : BOSSES[level.world], { x: 200, y: 306, h: 170 });
+		const heroFlip = towards(save.hero, 1),
+			heroWide = ["king", "twins"].includes(save.hero) ? 0.56 : 0.47;
+		const slice = scene.add(getHeroRig(), { x: SLICE_X, y: 306, h: 90 });
+		const boss = scene.add(isMystery ? SHADOWS[level.world] : rivalRig, { x: 200, y: 306, h: 170 });
 		boss.element.after(slice.element);
 		const spots = { slice: { x: SLICE_X, y: 306, h: 90 }, boss: { x: 200, y: 306, h: 170 } };
 		refit = () => {
@@ -501,18 +678,16 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				y: 306,
 				h: (tall * (isTwins ? (isBattle ? 1 : 0.72) : 0.98) * (TALL[id] ?? 1)) / scale,
 			};
-			const small = (isBattle ? tall * 0.62 : Math.min(88, tall - 78)) / scale;
-			spots.slice = { x: edgeX(scene, small, "left"), y: 306, h: small };
-			boss.put(spots.boss);
-			slice.put(spots.slice);
+			const small = ((isBattle ? tall * 0.62 : Math.min(88, tall - 78)) * (save.hero === "twins" ? 1.15 : 1)) / scale;
+			spots.slice = { x: edgeX(scene, small, "left", heroWide), y: 306, h: small };
 			if (size.play > size.col * 1.2) {
 				// A wide window has room for a wide fight
 				const half = size.play / 2 / scale;
 				spots.slice.x = 195 - Math.min(half - small * 0.5, isBattle ? 160 : 260);
 				spots.boss.x = 195 + Math.min(half - spots.boss.h * 0.55, isBattle ? 62 : 250);
 			}
-			boss.put(spots.boss);
-			slice.put(spots.slice);
+			boss.put({ ...spots.boss, flip: isSlice ? -1 : 1 });
+			slice.put({ ...spots.slice, flip: heroFlip });
 			// His glove has to arrive where the star lands
 			slice.reach = Math.max(0, spots.boss.x - spots.boss.h * 0.29 - spots.slice.x - small * 0.68);
 			table.style.top = `${bottom}px`;
@@ -520,7 +695,19 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		refit();
 		const mine = squad.flatMap((kind) => CLIP[kind] ?? []),
 			theirs = game.phases.flatMap(({ kinds }) => kinds.map((kind) => CLIP[kind] ?? "hitJitter"));
-		const lit = isBattle && isMystery ? ({ rig: BOSSES[level.world], line: boss.line } as unknown as Actor) : boss;
+		const lit = isBattle && isMystery ? ({ rig: rivalRig, line: boss.line } as unknown as Actor) : boss;
+		// Winning a battle for the first time brings a cutaway and a power-up, so they are fetched while it is fought
+		const isFirstWin = isBoss(level) && !isDone(index);
+		getAhead([
+			loadStarts,
+			...(isFirstWin ? [() => loadFilms(filmsAfter(level.world)), () => preload(tuneAfter(level.world))] : []),
+			// The way back, and what the map offers next
+			() => preload("map"),
+			() => {
+				const { world } = LEVELS[Math.min(index + 1, LEVELS.length - 1)]!;
+				if (world !== level.world) warmWorld(world);
+			},
+		]);
 		const endWarmUp = warmUp(
 			[
 				...((lit === boss
@@ -764,7 +951,9 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			const leave = () => showResult(index, game, squad);
 			// The ring closes on whoever just fell, or on the boss who won
 			later(won ? (isBattle ? 2.2 : 1.5) : 0.9, () =>
-				wipe(size.w / 2 + (spots.boss.x - 195) * scene.scale, scene.floor - spots.boss.h * 0.3 * scene.scale, leave),
+				wipe(size.w / 2 + (spots.boss.x - 195) * scene.scale, scene.floor - spots.boss.h * 0.3 * scene.scale, () =>
+					when(won && isFirstWin ? loadFilms(filmsAfter(level.world)) : undefined, leave),
+				),
 			);
 		}
 		function use(slot: number) {
@@ -996,8 +1185,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			save.stars[index] = Math.max(save.stars[index] ?? 0, result.count);
 			delete save.losses[index];
 		} else save.losses[index] = (save.losses[index] ?? 0) + 1;
-		const bossName = getRival(level.world),
-			id = getCast(level.world);
+		const bossName = getRival(level.world);
 		store();
 		updatePool();
 		forgetFrames();
@@ -1012,11 +1200,11 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	${result.won ? `<button class="go" data-do="map">${word("Next")}</button><button class="link" data-level="${index}">Play again</button>` : `<button class="go" data-level="${index}">${word("Try again")}</button><button class="link" data-do="map">Back to the map</button>`}</section></div>`);
 		setStage(level.world, (stage) => {
 			if (result.won) {
-				place(stage, "slice", { x: 150, k: 0.8, edge: "left" }).play("cheer", { stay: true });
-				place(stage, id, { x: 300, k: 0.62, edge: "right" });
+				placeHero(stage, { x: 150, k: 0.8, edge: "left" }).play("cheer", { stay: true });
+				placeRival(stage, level.world, { x: 300, k: 0.62, edge: "right" });
 			} else {
-				place(stage, "slice", { x: 66, k: 0.5, edge: "left" });
-				place(stage, id, { x: 250, k: 0.94, edge: "right" }).play("cheer", { stay: true });
+				placeHero(stage, { x: 66, k: 0.5, edge: "left" });
+				placeRival(stage, level.world, { x: 250, k: 0.94, edge: "right" }).play("cheer", { stay: true });
 			}
 		});
 		if (result.won) stickers($(".big").offsetTop + $(".big").offsetHeight - 6);
@@ -1041,7 +1229,8 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			layer.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" aria-hidden="true">${StageFx.iris(part, way, way === "out" ? x : w / 2, way === "out" ? y : h * 0.36, { w, h, hold: 40 }) ?? ""}</svg>`;
 		};
 		let time = 0,
-			isOpening = false;
+			isOpening = false,
+			isHeld = false;
 		paint(0, "out");
 		app.append(layer);
 		const end = onFrame((seconds) => {
@@ -1059,6 +1248,19 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				time = 0;
 				layer.style.pointerEvents = "none";
 				next();
+				// Still downloading: the ring stays shut until the next screen is there
+				if (layer.isConnected) {
+					isHeld = true;
+					return;
+				}
+				paint(0, "in");
+				app.append(layer);
+				return;
+			}
+			if (isHeld) {
+				if (layer.isConnected) return;
+				isHeld = false;
+				time = 0;
 				paint(0, "in");
 				app.append(layer);
 				return;
@@ -1140,9 +1342,15 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 
 	/* After a boss: a short film where there is one, then the power-up */
 	const FILMS: Record<number, string> = { 0: "dizzy-joins", 2: "king-looms", 5: "king-plays" };
+	/** The pictures that follow a boss, and their tune. */
+	const filmsAfter = (world: number) => [
+		...(FILMS[world] ? [FILMS[world]!] : []),
+		...(world < 5 ? [`power-${WORLDS[world]!.power}`] : []),
+	];
+	const tuneAfter = (world: number): Tune => (world === 5 ? "ending" : world === 2 ? "castle-arrive" : TUNES[world]!);
 	function showAfterBoss(world: number) {
 		const next = world === 5 ? showEnding : () => showReward(world);
-		setTune(world === 5 ? "ending" : world === 2 ? "castle-arrive" : TUNES[world]!);
+		setTune(tuneAfter(world));
 		if (FILMS[world]) showFilm(FILMS[world]!, next);
 		else next();
 	}
@@ -1180,8 +1388,18 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		stop = end;
 		return film;
 	}
+	const skipButton = (action: string) =>
+		`<button class="skip" type="button" data-do="${action}">Skip<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M3 5l9 7-9 7zM12 5l9 7-9 7z"/></svg></button>`;
+	/** Escape does what the Skip button does, or the only button there is. */
+	addEventListener(
+		"keydown",
+		({ key, repeat }) => {
+			if (key === "Escape" && !repeat) $$(".cinema .skip")?.click();
+		},
+		{ signal },
+	);
 	function showFilm(id: string, next: () => void) {
-		show(`<div class="screen cinema"><button class="skip" data-do="skip">Skip</button></div>`);
+		show(`<div class="screen cinema">${skipButton("skip")}</div>`);
 		let isLeft = false;
 		const leave = () => {
 			if (isLeft) return;
@@ -1196,9 +1414,11 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		const { power } = WORLDS[world]!;
 		setTune(TUNES[world]!);
 		show(
-			`<div class="screen cinema reward"><button class="skip" data-do="map">Skip</button><button class="go" data-do="map">${word("On we go")}</button></div>`,
+			`<div class="screen cinema reward">${skipButton("map")}<button class="go" data-do="map">${word("On we go")}</button></div>`,
 		);
 		const film = mountFilm(`power-${power}`);
+		// The map comes next, with the road to the next world
+		getAhead([() => preload("map"), () => warmWorld(Math.min(world + 1, 5)), () => preload(tuneBefore(current()))]);
 		const button = $(".go");
 		const ready = film.scene.loopFrom ?? film.scene.dur * 0.6;
 		const show_ = onFrame(() => {
@@ -1213,7 +1433,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	function showEnding() {
 		setTune("ending");
 		show(
-			`<div class="screen cinema ending"><button class="go" data-do="map" data-on="true">${word("See the map")}</button></div>`,
+			`<div class="screen cinema ending">${skipButton("map")}<button class="go" data-do="map" data-on="true">${word("See the map")}</button></div>`,
 		);
 		const film = mountFilm("king-plays");
 		film.time = film.scene.dur;
@@ -1242,15 +1462,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		strike: "Strike",
 		offered: "Offered",
 	};
-	const CAST_NAMES: Record<string, string> = {
-		slice: "Slice",
-		dizzy: "Dizzy",
-		flick: "Flick",
-		twins: "The twins",
-		iris: "Iris",
-		zap: "Zap",
-		king: "The King",
-	};
+	const CAST_NAMES: Record<string, string> = Object.fromEntries(HEROES.map(({ id, name }) => [id, name]));
 	const FILM_NAMES: Record<string, string> = {
 		"dizzy-joins": "Dizzy joins",
 		"king-looms": "The King looms",
@@ -1275,8 +1487,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				rig.clips,
 			)
 				.map((each) => `<button data-clip="${each}">${CLIP_NAMES[each] ?? each}</button>`)
-				.join("")}</div><div class="clips films">${Object.keys(SCENES)
-				.filter(hasSeen)
+				.join("")}</div><div class="clips films">${FILM_IDS.filter(hasSeen)
 				.map((each) => `<button data-film="${each}">${FILM_NAMES[each]}</button>`)
 				.join("")}</div></section></div>`,
 		);
@@ -1309,7 +1520,8 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				$(`[data-who="${button.dataset.who}"]`).focus({ preventScroll: true });
 			};
 		for (const button of app.querySelectorAll<HTMLElement>("[data-film]"))
-			button.onclick = () => showFilm(button.dataset.film!, () => showGallery(id));
+			button.onclick = () =>
+				when(loadFilms([button.dataset.film!]), () => showFilm(button.dataset.film!, () => showGallery(id)));
 		start(clip);
 	}
 
@@ -1327,10 +1539,10 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				wipe((box.x + box.width / 2 - base.x) / zoom, (box.y + box.height / 2 - base.y) / zoom, next);
 			if (level !== undefined) {
 				playEffect("select");
-				go(() => showLevel(Number(level)));
+				go(() => when(loadLevel(), () => showLevel(Number(level))));
 			} else if (world !== undefined) {
 				playEffect("select");
-				go(() => showWorld(Number(world)));
+				go(() => when(loadLevel(), () => showWorld(Number(world))));
 			} else if (action === "map") {
 				playEffect("navigate");
 				go(showMap);
@@ -1346,8 +1558,11 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				showMap();
 			} else if (action === "look") showLook();
 			else if (action === "close") $(".sheet")?.remove();
-			else if (action === "gallery") showGallery();
-			else if (action === "credits") showCredits();
+			else if (action === "gallery") when(loadLevel(), () => showGallery());
+			else if (action === "heroes") {
+				playEffect("navigate");
+				when(loadLevel(), () => showHeroes());
+			} else if (action === "credits") showCredits();
 			else if (action === "sound") {
 				preferences.setSoundOn(!preferences.isSoundOn());
 				button.setAttribute("aria-pressed", String(preferences.isSoundOn()));
@@ -1360,14 +1575,16 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		},
 		{ signal },
 	);
-	badgeSymbols ??= addSymbols(
-		BADGES.map((kind) =>
-			getBadgeSvg(kind).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" '),
-		),
-	);
 	const endMusic = startMusic();
-	updatePool();
-	showMap();
+	when(loadMap(save.map), () => {
+		showMap();
+		// The map is on the screen, so now the sounds and symbols that every page has
+		whenIdle(() => {
+			void loadEffects();
+			loadLevel()?.catch(() => {});
+			void loadSymbols();
+		});
+	});
 	if (process.env.NODE_ENV !== "production") {
 		/** For the robot players that test this. */
 		(globalThis as Record<string, unknown>).story = {
@@ -1375,23 +1592,26 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				return round;
 			},
 			save,
-			showLevel,
-			showReward,
-			showAfterBoss,
-			showFilm,
-			showEnding,
-			showGallery,
+			showLevel: (index: number) => when(loadLevel(), () => showLevel(index)),
+			showReward: (world: number) => when(getFilms(filmsAfter(world)), () => showReward(world)),
+			showAfterBoss: (world: number) => when(getFilms(filmsAfter(world)), () => showAfterBoss(world)),
+			showFilm: (id: string, next: () => void) => when(getFilms([id]), () => showFilm(id, next)),
+			showEnding: () => when(getFilms(filmsAfter(5)), showEnding),
+			showGallery: (id?: string, clip?: string) => when(loadLevel(), () => showGallery(id, clip)),
+			showHeroes: () => when(loadLevel(), () => showHeroes()),
 			showMap,
-			showWorld,
+			showWorld: (world: number) => when(loadLevel(), () => showWorld(world)),
 			showCredits,
 			music,
 			get film() {
 				return lastFilm;
 			},
-			play,
+			play: (index: number, squad: Power[]) => when(loadLevel(), () => play(index, squad)),
 			updatePool,
 			LEVELS,
-			SCENES,
+			get SCENES() {
+				return SCENES;
+			},
 			cost,
 			get mapHops() {
 				return mapHops;
@@ -1405,6 +1625,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		endMusic();
 		clearEffects();
 		setSymbolPool();
+		getAhead([]);
 		app.replaceChildren();
 	};
 }

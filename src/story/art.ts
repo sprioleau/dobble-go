@@ -1,73 +1,13 @@
-/** Everything drawn: the cast, their faces, the small icons, and the stage a fight happens on. */
+/** The stage a fight happens on. */
 // @ts-nocheck the drawings are plain JavaScript
 
-import { Actor, Drawing, isStill, type Place, still, uniq } from "./anim";
+import { Actor, Drawing, isStill, type Place, uniq } from "./anim";
 import * as Hit from "./drawings/cast/fx/hit.mjs";
 import * as StageFx from "./drawings/cast/fx/stagefx.mjs";
-import { beam, WORLDS as LANDS, sym } from "./drawings/cast/maps/_lib.mjs";
+import { beam } from "./drawings/cast/maps/_lib.mjs";
 import { backdrop, KEYS, STAGE } from "./drawings/cast/maps/backdrops.mjs";
-import dizzy from "./drawings/cast/rigs/dizzy.mjs";
-import flick from "./drawings/cast/rigs/flick.mjs";
-import iris from "./drawings/cast/rigs/iris.mjs";
-import king from "./drawings/cast/rigs/king.mjs";
-import HERO from "./drawings/cast/rigs/slice.mjs";
-import twins from "./drawings/cast/rigs/twins.mjs";
-import zap from "./drawings/cast/rigs/zap.mjs";
 import { WARN_SECONDS } from "./rules";
 import { wideBackdrop } from "./wide";
-
-/* The full-size cast. The map draws its own small copies with wider limbs (mapRig). */
-const BOSSES = [dizzy, flick, twins, iris, zap, king];
-
-export { BOSSES, HERO, LANDS, StageFx, sym };
-export const RIGS = {
-	slice: HERO,
-	dizzy: BOSSES[0],
-	flick: BOSSES[1],
-	twins: BOSSES[2],
-	iris: BOSSES[3],
-	zap: BOSSES[4],
-	king: BOSSES[5],
-};
-/** Which part of the drawing is the face. */
-const FACE = {
-	slice: "104 74 192 192",
-	dizzy: "105 78 180 180",
-	flick: "105 130 190 190",
-	twins: "36 150 170 170",
-	iris: "85 95 230 230",
-	zap: "100 55 200 200",
-	king: "76 66 248 248",
-};
-const MOOD = { calm: ["idle", 0], happy: ["talk", 0.3], hurt: ["hit", 0.17] };
-/* Played by posed() in anim.ts */
-HERO.clips.strike ??= { dur: 0.43, keys: {} };
-
-export { FACE };
-
-const faces = new Map<string, string>();
-export function face(id: string, mood = "calm") {
-	const key = `${id}/${mood}`;
-	if (!faces.has(key)) faces.set(key, still(RIGS[id], ...MOOD[mood], FACE[id], 1.6));
-	return `<i class="face">${uniq(faces.get(key))}</i>`;
-}
-
-const icon = (art: string, fill = "none") =>
-	`<svg viewBox="0 0 32 32" width="24" height="24" fill="${fill}" stroke="#081732" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${art}</svg>`;
-export const ICONS = {
-	home: icon('<path d="M5 15.500L16 6l11 9.500M8.500 14v12h15V14M13.500 26v-7h5v7"/>'),
-	back: icon('<path d="M19 7L10 16l9 9M11 16h14"/>'),
-	pause: icon('<path d="M11.500 8v16M20.500 8v16"/>'),
-	sound: icon(
-		'<path d="M5 12.500h5l6.500-5.500v18l-6.500-5.500h-5z" fill="#081732"/><path d="M21 11.500q3.500 4.500 0 9M24.500 8q6.500 8 0 16"/>',
-	),
-	lock: icon('<rect x="7" y="14" width="18" height="13" rx="4" fill="#081732"/><path d="M11 14v-4q0-5 5-5t5 5v4"/>'),
-	clock: icon('<circle cx="16" cy="16" r="11.500" fill="#fff"/><path d="M16 9.500v6.500l4.500 3"/>'),
-	check: icon('<path d="M7 17l6 6L25 9.500"/>'),
-};
-export const star = (on: boolean) =>
-	`<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.500l3.900 8 8.800 1.200-6.400 6.100 1.600 8.700L16 23.300 8.100 27.500l1.600-8.700-6.400-6.100 8.800-1.200z" fill="${on ? "#f9d744" : "#dcd9ce"}" stroke="#081732" stroke-width="2.600" stroke-linejoin="round"/></svg>`;
-export const BURST = `<svg viewBox="0 0 70 70"><path d="M35 5l6 16 16-10-8 16 17 8-17 8 8 16-16-10-6 16-6-16-16 10 8-16-17-8 17-8-8-16 16 10z" fill="#f9d744" stroke="#081732" stroke-width="3" stroke-linejoin="round"/><circle cx="35" cy="35" r="7" fill="#fff"/></svg>`;
 
 const SVG = "http://www.w3.org/2000/svg";
 type Effect = { drawing: Drawing; time: number; dur: number; draw: (time: number) => string; done?: () => void };
@@ -81,6 +21,9 @@ function back(world: number, isWide: boolean) {
 	}
 	return uniq(backs.get(key));
 }
+
+/** Draws a world's picture before it is needed. */
+export const warmWorld = (world: number) => void back(world, false);
 
 /** The first world without its mirror ball, which hung behind Slice's head. */
 function noBall(art: string) {

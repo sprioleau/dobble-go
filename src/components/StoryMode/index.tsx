@@ -2,6 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef } from "react";
+import { warmStory } from "@/story/maps";
+import styles from "./index.module.scss";
+
+// It is large and only runs in a browser. It is asked for right away, before the page comes to life
+if (typeof window !== "undefined") warmStory().catch(() => {});
 
 export default function StoryMode() {
 	const ref = useRef<HTMLDivElement>(null);
@@ -12,7 +17,6 @@ export default function StoryMode() {
 		const element = ref.current;
 		let isGone = false;
 		let stop: (() => void) | undefined;
-		// It only runs in a browser, and it is large, so it is downloaded once somebody opens it
 		import("@/story").then(({ startStory }) => {
 			if (element && !isGone) stop = startStory(element, goHome);
 		});
@@ -28,7 +32,10 @@ export default function StoryMode() {
 			<div
 				ref={ref}
 				className="story"
-			/>
+			>
+				{/* Out of sight for the first 300 ms, and gone as soon as the map is drawn */}
+				<p className={styles.loading}>Loading the map</p>
+			</div>
 		</main>
 	);
 }

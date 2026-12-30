@@ -6,7 +6,8 @@
  * game uses are copied, with their imports pointed at this project. Copies are never edited by hand.
  * With `--music`, the recorded music comes along too: <workspace>/music/game goes to public/music.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const [source, ...flags] = process.argv.slice(2);
@@ -45,11 +46,52 @@ const toSpecifier = (from, to) => {
 	return path.startsWith(".") ? path : `./${path}`;
 };
 
+/**
+ * The workspace works out every clip of every character as it loads, which took a phone over ten seconds. Here a
+ * loose part's movement is worked out when its clip first plays, from only the parts that drive it. The numbers are the same.
+ */
+const CHANGES = {
+	"v2/anim.mjs": [
+		[
+			"const at = (t) => { const p = { ...rest }; for (const k in keys) p[k] = sample(keys[k], t); return p; };",
+			"const raw = { ...keys }, body = { ...rest }; let now = 0; for (const k in raw) Object.defineProperty(body, k, { get: () => sample(raw[k], now) }); const at = (t) => { now = t; return body; };",
+		],
+		["	const out = {};\n	for (const k in spring) {", "	const settle = (k) => {"],
+		["(keys[k] ? sample(keys[k], t) : rest[k])", "(raw[k] ? sample(raw[k], t) : rest[k])"],
+		[
+			"		out[k] = track;\n	}\n	Object.assign(keys, out);",
+			"		return track;\n	};\n	for (const k in spring) { let track; Object.defineProperty(keys, k, { get: () => (track ??= settle(k)), set: (next) => { track = next; }, enumerable: true, configurable: true }); }",
+		],
+	],
+};
+
+/** The story's map shows the hero the player chose, and Slice in a lair whose boss is that hero. */
+CHANGES["maps5/engine.mjs"] = [
+	[
+		"onPlay = () => {}, stars = 0 }",
+		"onPlay = () => {}, stars = 0, heroRig = HERO, heroFlip = 1, bossRig = (w) => BOSSES[w], bossFlip = () => 1 }",
+	],
+	[
+		"new Actor(HERO, { x: 0, y: 0, h: R.size.hero, flip: facing })",
+		"new Actor(heroRig, { x: 0, y: 0, h: R.size.hero, flip: facing * heroFlip })",
+	],
+	["h: R.size.hero, flip: dir });", "h: R.size.hero, flip: dir * heroFlip });"],
+	[
+		"new Actor(BOSSES[w], { x: 0, y: 0, h, flip })",
+		"new Actor(bossRig(w), { x: 0, y: 0, h, flip: flip * bossFlip(w) })",
+	],
+];
+
 const queue = [...START];
 const seen = new Set(queue);
 for (const path of queue) {
 	const target = getTarget(path);
-	const code = readFileSync(join(source, path), "utf8")
+	let art = readFileSync(join(source, path), "utf8");
+	for (const [before, after] of CHANGES[path] ?? []) {
+		if (!art.includes(before)) throw new Error(`${path} has changed, so update CHANGES: ${before}`);
+		art = art.replace(before, () => after);
+	}
+	const code = art
 		.replace(SPECIFIER, (all, before, name) => {
 			if (name.includes("node_modules/gsap/")) return `${before}"gsap"`;
 			if (!name.startsWith(".")) return all;
@@ -84,3 +126,19 @@ if (flags.includes("--music")) {
 			copyFileSync(join(source, `music/out/sfx/${name}.${type}`), join(target, `${name}.${type}`));
 	console.log(`${Object.keys(credits).length} tunes copied`);
 }
+
+/** Each music file's address has a piece of its hash, so browsers can keep it for good. */
+const music = resolve(import.meta.dirname, "../public/music");
+const versions = Object.fromEntries(
+	readdirSync(music)
+		.filter((name) => /\.(ogg|mp3)$/.test(name))
+		.sort()
+		.map((name) => [
+			name,
+			createHash("sha256")
+				.update(readFileSync(join(music, name)))
+				.digest("hex")
+				.slice(0, 10),
+		]),
+);
+writeFileSync(join(STORY, "music-versions.json"), `${JSON.stringify(versions, null, "\t")}\n`);

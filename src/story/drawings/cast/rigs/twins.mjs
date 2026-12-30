@@ -5,6 +5,7 @@
    x of hands and feet is measured from the twin's own centre line, y is the view's y. */
 import { INK, OUT, IN, C, n, shape, line, joint } from "../ink.mjs";
 import * as K from "../parts.mjs";
+import { wear, worn } from "./_wear.mjs";
 import { clip, endPose, pin, flashes } from "../anim.mjs";
 
 const H = K.HAND, rad = (d) => Math.PI * d / 180, GROUND = 360, CY = 250, STEM_LEN = 146;
@@ -27,7 +28,8 @@ const restB = { ...one, by: 10, br: 7, bx: 5, turn: 13, aLx: -56, aLy: 292, aLs:
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const rgb = (a, b, t) => { const A0 = hex(a), B0 = hex(b); return `rgb(${A0.map((v, i) => Math.round(v + (B0[i] - v) * K.clamp(t))).join(",")})`; };
 const suf = (o, S) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k + S, v]));
-export const rest = { ...suf(restA, "A"), ...suf(restB, "B"), jx: 0, jy: 0, leaf: 0, leaf2: 0, bF: 0, cs: 0, grip: 0, gx: 0, gy: 0, sw: 0, swA: 0, sparks: 0, sparkP: 0 };
+export const rest = { ...suf(restA, "A"), ...suf(restB, "B"), jx: 0, jy: 0, leaf: 0, leaf2: 0, bF: 0, cs: 0, grip: 0, gx: 0, gy: 0, sw: 0, swA: 0, sparks: 0, sparkP: 0, outfit: 0 };   // outfit: 0 themselves, 1 sailors, 2 wizards (both twins match)
+const SHOES = [null, { color: K.WHITE, dark: "#d3daee", sole: C.blue }, { color: "#8a5cf0", dark: "#6d3fd6", sole: C.yellow }];
 
 const PTS = [[0, -46], [24, -53], [46, -38], [56, -8], [50, 26], [28, 50], [0, 56], [-28, 50], [-50, 26], [-56, -8], [-46, -38], [-24, -53]];
 
@@ -40,8 +42,10 @@ function frameOf(p, S) {
 	return { body, root, toRoot, toWorld, out: (x, y) => toWorld(...toRoot(x, y)), inn: (x, y) => b2(...b1(x, y)) };
 }
 function twin(p, S, G) {
+	const [own, w1, w2] = worn(p.outfit);
 	const o0 = WHO[S], o1 = WHO[S === "A" ? "B" : "A"], g = (k) => p[k + S], cx = o0.cx, cy = CY, { body, root, toRoot, toWorld, inn } = frameOf(p, S);
 	const mixc = (k) => rgb(o0[k], o1[k], p.cs), o = { ...o0, col: mixc("col"), dark: mixc("dark"), light: mixc("light"), lid: mixc("lid"), shoe: { color: rgb(o0.shoe.color, o1.shoe.color, p.cs), dark: rgb(o0.shoe.dark, o1.shoe.dark, p.cs) } };
+	if (!own) o.shoe = SHOES[w1 ? 1 : 2];
 	const hand = { L: [cx + g("aLx"), g("aLy")], R: [cx + g("aRx"), g("aRy")] }, inner = S === "A" ? "R" : "L", gq = inn(G[0] + (S === "A" ? -10 : 10), G[1] + (S === "A" ? 2 : -2));
 	hand[inner] = [K.clamp(p.grip) * (gq[0] - hand[inner][0]) + hand[inner][0], K.clamp(p.grip) * (gq[1] - hand[inner][1]) + hand[inner][1]];
 	const lon = (deg, rr = 50) => { const a = rad(deg + g("turn")), c = Math.cos(a); return { x: cx + rr * Math.sin(a), c, k: Math.max(0.05, c), op: K.clamp(c * 6) }; };
@@ -67,11 +71,23 @@ function twin(p, S, G) {
 	const dimple = `<path d="M${cx - 10} ${cy - 42}Q${cx} ${cy - 33} ${cx + 10} ${cy - 42}" opacity="${n(fr)}" fill="none" stroke="${INK}" stroke-width="${IN}" stroke-linecap="round"/>`;
 	const backV = `<g opacity="${n(bk)}"><path d="M${cx} ${cy - 43}C${cx + 3} ${cy - 36} ${cx + 3} ${cy - 28} ${cx} ${cy - 20}" fill="none" stroke="${o.dark}" stroke-width="${OUT}" stroke-linecap="round"/><path d="${K.ell(cx - 24, cy - 14, 9, 14, 24)}" fill="${o.light}" opacity="0.8"/><path d="${K.ell(cx - 30, cy + 10, 3.5, 4.5, 20)}" fill="${o.light}" opacity="0.8"/></g>`;
 	const aLsvg = armL.to(armL.angle * (1 - AB) + g("hLr")), aRsvg = armR.to(armR.angle * (1 - AB) + g("hRr")), fL = g("hab") > 0 ? 1 : 0, fR = g("hab") === 1 || g("hab") === 2 ? 1 : 0;   // hab 1, 2: both arms in front of the body; 3: only the left one
-	const bodyG = joint(cx, GROUND, body, `<g opacity="${1 - fL}">${aLsvg}</g><g opacity="${1 - fR}">${aRsvg}</g>` + shape(d, o.col, { inside }) + dimple + backV + zap + face + `<g opacity="${fL}">${aLsvg}</g><g opacity="${fR}">${aRsvg}</g>` + gL + gR);
+	/* hats sit over the dimple, so the stem comes out from behind them */
+	const at = (x, y) => [cx + x, cy + y], T = (d) => K.tp(at, d), em = lon(0, 26), ex = em.x - cx, fo = K.clamp(em.c * 6), sg = S === "A" ? -1 : 1, Tm = (d) => K.tp((x, y) => [cx + x * sg, cy + y], d);
+	const sailor = shape(T("M-31 -52C-40 -84 40 -84 31 -52Z"), K.WHITE, { inside: `<path d="${T("M12 -90L50 -90L50 -40L18 -40C26 -56 24 -70 12 -80Z")}" fill="#d3daee"/>` })
+		+ shape(T("M-42 -43C-44 -52 -43 -60 -39 -66C-14 -57 14 -57 39 -66C43 -60 44 -52 42 -43C16 -37 -16 -37 -42 -43Z"), K.WHITE, { inside: `<path d="${T("M24 -80L60 -80L60 -30L26 -30Z")}" fill="#d3daee"/>` + line(T("M-50 -54C-16 -44 16 -44 50 -54"), OUT * 1.4, C.blue) });
+	const kerchief = shape(d, "none", { inside: `<path d="${T("M-70 30C-34 52 34 52 70 30L70 80L-70 80Z")}" fill="${C.blue}" stroke="${INK}" stroke-width="${IN}"/>` + line(T("M-70 38C-34 59 34 59 70 38"), IN, K.WHITE) })
+		+ `<g opacity="${n(fo)}">` + shape(K.tp((x, y) => [cx + ex + x, cy + y], "M0 52C-8 42 -20 42 -20 52C-20 62 -8 62 0 54C8 62 20 62 20 52C20 42 8 42 0 52Z"), K.WHITE, { line: IN }) + `</g>`;
+	const wizard = shape(Tm("M-35 -48C-28 -66 -14 -84 -4 -98C4 -110 22 -116 38 -106C30 -104 26 -100 26 -94C28 -78 32 -62 35 -48Z"), "#8a5cf0", { inside: `<path d="${T("M10 -130L60 -130L60 -40L14 -40C22 -60 20 -84 10 -100Z")}" fill="#6d3fd6"/><path d="${T("M-50 -62C-16 -52 16 -52 50 -62L50 -40L-50 -40Z")}" fill="${C.yellow}"/>` + line(T("M-50 -62C-16 -52 16 -52 50 -62")) })
+		+ `<g opacity="${n(fo)}">` + K.star(cx + ex * 0.6 + sg * 5, cy - 74, 9.5) + `</g>`
+		+ shape(T("M-58 -44C-56 -54 -40 -54 -30 -51C-10 -46 10 -46 30 -51C40 -54 56 -54 58 -44C58 -37 44 -38 32 -39C10 -41 -10 -41 -32 -39C-44 -38 -58 -37 -58 -44Z"), "#8a5cf0", { inside: `<path d="${T("M24 -60L70 -60L70 -30L28 -30Z")}" fill="#6d3fd6"/>` });
+	const cloakD = K.tp((x, y) => { const q = at(x, y), wy = toWorld(...toRoot(...q))[1]; return y > 0 && wy > 359 ? [q[0], q[1] - (wy - 359) / g("sy")] : q; }, "M0 -34L-40 -22C-62 6 -72 46 -68 80C-54 90 -36 88 -24 80C-10 88 10 88 24 80C36 88 54 90 68 80C72 46 62 6 40 -22Z");
+	const cloak = shape(cloakD, "#8a5cf0", { inside: `<path d="${T("M30 -40L90 -40L90 100L44 100C56 50 50 10 30 -40Z")}" fill="#6d3fd6"/>` });
+	const cloakB = `<g opacity="${n(bk)}">` + shape(cloakD, "#6d3fd6", { inside: `<path d="${T("M-24 -10C-30 30 -34 60 -34 84M24 -10C30 30 34 60 34 84")}" fill="none" stroke="#5a2fc0" stroke-width="${IN}"/>` }) + `</g>`;
+	const bodyG = joint(cx, GROUND, body, `<g opacity="${1 - fL}">${aLsvg}</g><g opacity="${1 - fR}">${aRsvg}</g>` + shape(d, o.col, { inside }) + dimple + backV + zap + wear(kerchief + sailor, w1) + wear(cloakB + wizard, w2) + face + `<g opacity="${fL}">${aLsvg}</g><g opacity="${fR}">${aRsvg}</g>` + gL + gR);
 	const top = toWorld(...toRoot(cx, cy - 43)), head = toWorld(...toRoot(cx, cy - 56));
 	const fx = K.orbit(head[0], head[1] - 6, { op: g("stars"), phase: g("starP"), rx: 48, ry: 11 }) + K.zzz(head[0] + (S === "A" ? -46 : 46), head[1] + 2, { op: g("zzz"), t: g("zt"), dir: S === "A" ? -1 : 1 })
 		+ K.qmark(head[0] + (S === "A" ? -50 : 50), head[1] + 4, { op: g("q"), s: 1.5, r: S === "A" ? -14 : 14 });
-	return { svg: joint(cx, GROUND, root, legs + shoes + bodyG), top, head, fx, shadow: K.shadow(cx + g("x") + g("bx") * 0.4, 361, { rx: 50, lift: -g("y") }) };
+	return { svg: joint(cx, GROUND, root, wear(joint(cx, GROUND, body, cloak), w2) + legs + shoes + bodyG), top, head, fx, shadow: K.shadow(cx + g("x") + g("bx") * 0.4, 361, { rx: 50, lift: -g("y") }) };
 }
 
 function leafShape(J, ang, len, wid, flop) {
