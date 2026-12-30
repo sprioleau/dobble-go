@@ -285,7 +285,7 @@ function props(ctx, w) {
 		fill([["burger.tomato", 1.1], ["burger.fryBox", 1.05], ["burger.pickle", 1.1], ["burger.soda", 1], ["burger.friesFence", 1], ["burger.ketchup", 1.05]], big ? 60000 : 36000, rule);
 		along(E[6], "burger.friesFence", 74, 50, 0.9, undefined, 0.12);
 		// the camper van drives the quay road on the long side of the crossing
-		const qr = (x) => E[5](x) - 25 * u, c = ctx.path.pts.filter((q) => q[3] === 6).reduce((b, q) => (Math.abs(q[1] - qr(q[0])) < Math.abs(b[1] - qr(b[0])) ? q : b)), left = c[0] > W / 2, x0 = left ? -40 * u : c[0] + 52 * u, x1 = left ? c[0] - 52 * u : W + 40 * u, vx = left ? c[0] * 0.45 : (c[0] + W) / 2 + 20;
+		const qr = (x) => E[5](x) - 25 * u, near = ctx.path.pts.filter((q) => Math.abs(q[1] - qr(q[0])) < 62 * u).map((q) => q[0]), lo = Math.min(...near) - 56 * u, hi = Math.max(...near) + 56 * u, left = lo > W - hi, x0 = left ? -40 * u : hi, x1 = left ? lo : W + 40 * u, vx = left ? lo * 0.45 : (hi + W) / 2;
 		extra = `<g class="r10-van" data-x0="${n(x0)}" data-x1="${n(x1)}" transform="translate(${n(vx)} ${n(qr(vx) + 5 * u)})"><g>${put(0, 0, 0.72 * u, A.van)}</g></g>`;
 	}
 	if (w === 7) {
