@@ -284,6 +284,9 @@ function getParts(rig, clip: string, index: number, line = 1) {
 	return parts;
 }
 
+/** Works out how somebody moves before they turn up, one clip at a time. */
+export const learnMoves = (rig) => Object.keys(rig.clips).map((clip) => () => void posed(rig, clip, 0));
+
 /** Draws frames ahead of time, one for each frame of the screen, so that a sudden move costs no more than standing still. */
 export function warmUp(list: [actor: Actor, clips: string[]][], isBusy: () => boolean) {
 	if (isStill()) return () => {};
@@ -374,6 +377,7 @@ export class Actor {
 	/** How far a strike carries the body, in the stage's own units. */
 	reach = 0;
 	private isAway = false;
+	private turned = "";
 	/** Makes the contour about 2 px wide on a stage, however small the figure is. */
 	line = 1;
 	constructor(
@@ -406,6 +410,7 @@ export class Actor {
 	/** Feet at x, y. `h` is how tall a 300-unit body stands. */
 	put({ x, y, h, flip = 1 }: Place) {
 		const k = h / 300;
+		this.turned = flip < 0 ? "scaleX(-1)" : "";
 		if (this.stage) {
 			const line = Math.round(Math.min(3, Math.max(0.6, 2 / (3.2 * k * this.stage.scale))) * 20) / 20;
 			if (line !== this.line) {
@@ -413,7 +418,7 @@ export class Actor {
 				this.shown = "";
 			}
 		}
-		this.element.style.cssText = `position:absolute;overflow:visible;pointer-events:none;width:${400 * k}px;height:${400 * k}px;left:${x - 200 * k}px;top:${y - 360 * k}px;transform-origin:50% 90%;${flip < 0 ? "transform:scaleX(-1);" : ""}${this.rig.edge ? `--edge:${this.rig.edge}` : ""}`;
+		this.element.style.cssText = `position:absolute;overflow:visible;pointer-events:none;width:${400 * k}px;height:${400 * k}px;left:${x - 200 * k}px;top:${y - 360 * k}px;transform-origin:50% 90%;${this.turned ? `transform:${this.turned};` : ""}${this.rig.edge ? `--edge:${this.rig.edge}` : ""}`;
 	}
 	get rank() {
 		return this.isDone ? 0 : (RANK[this.clip] ?? 0);
@@ -452,10 +457,10 @@ export class Actor {
 	draw() {
 		if (this.clip === "strike" && !isStill()) {
 			// Wound up he leans out of his spot, so he starts a step further in
-			this.element.style.transform = `translateX(${(9 * Math.max(0, 1 - this.time / 0.43) + this.reach * dash(this.time)).toFixed(1)}px)`;
+			this.element.style.transform = `translateX(${(9 * Math.max(0, 1 - this.time / 0.43) + this.reach * dash(this.time)).toFixed(1)}px) ${this.turned}`;
 			this.isAway = true;
 		} else if (this.isAway) {
-			this.element.style.transform = "";
+			this.element.style.transform = this.turned;
 			this.isAway = false;
 		}
 		const { rig, clip } = this;

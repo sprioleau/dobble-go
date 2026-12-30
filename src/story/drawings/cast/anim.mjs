@@ -35,20 +35,19 @@ export function clip(rest, dur, { loop = false, hold = false, from = null, shake
 	}
 	for (const { p, t0 = 0, t1 = dur, amp = 1, hz = 14, grow = 0, decay = 0, phase = 0 } of shake)
 		keys[p] = bake(keys[p], t0, t1, (t) => { const u = (t - t0) / (t1 - t0 || 1); return amp * Math.sin((t - t0) * hz * 2 * Math.PI + phase) * (grow ? Math.min(1, u / grow) : 1) * (decay ? Math.min(1, (1 - u) / decay) : 1); });
-	const at = (t) => { const p = { ...rest }; for (const k in keys) p[k] = sample(keys[k], t); return p; };
-	const out = {};
-	for (const k in spring) {
+	const raw = { ...keys }, body = { ...rest }; let now = 0; for (const k in raw) Object.defineProperty(body, k, { get: () => sample(raw[k], now) }); const at = (t) => { now = t; return body; };
+	const settle = (k) => {
 		const { drive, k: stiff = 140, c = 9, gain = 1, max = 1e9 } = spring[k], dt = 1 / 240, steps = Math.round(dur / dt), track = [];
 		let x = drive(at(0)), v = 0;
 		for (let pass = 0; pass < (loop ? 3 : 1); pass++) for (let i = 0; i <= steps; i++) {
 			const t = i * dt, target = drive(at(Math.min(t, dur)));
 			v += (stiff * (target - x) - c * v) * dt; x += v * dt;
-			if (pass === (loop ? 2 : 0) && (i % 8 === 0 || i === steps)) { const fade = loop || hold ? 1 : Math.min(1, (dur - t) / 0.2); track.push([+t.toFixed(4), (keys[k] ? sample(keys[k], t) : rest[k]) + Math.max(-max, Math.min(max, (x - target) * gain)) * fade, "line"]); }
+			if (pass === (loop ? 2 : 0) && (i % 8 === 0 || i === steps)) { const fade = loop || hold ? 1 : Math.min(1, (dur - t) / 0.2); track.push([+t.toFixed(4), (raw[k] ? sample(raw[k], t) : rest[k]) + Math.max(-max, Math.min(max, (x - target) * gain)) * fade, "line"]); }
 		}
 		if (loop) track[track.length - 1][1] = track[0][1];
-		out[k] = track;
-	}
-	Object.assign(keys, out);
+		return track;
+	};
+	for (const k in spring) { let track; Object.defineProperty(keys, k, { get: () => (track ??= settle(k)), set: (next) => { track = next; }, enumerable: true, configurable: true }); }
 	return { dur, ...(loop ? { loop } : {}), ...(hold ? { hold } : {}), keys };
 }
 /** The last pose of a clip (to start the next one from). */

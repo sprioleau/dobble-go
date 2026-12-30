@@ -54,17 +54,22 @@ type RowProps = {
 	href: string;
 	/** Fills the width of the menu, in color. */
 	isFeatured?: boolean;
+	/** Starts downloading the page's code, called when a finger, a pointer or the keyboard reaches the button. */
+	onWarm?: () => void;
 	children: React.ReactNode;
 };
 
 /** A plain button under the tiles. */
-export function MenuRow({ href, isFeatured = false, children }: RowProps) {
+export function MenuRow({ href, isFeatured = false, onWarm, children }: RowProps) {
 	return (
 		<Link
 			href={href}
 			prefetch={href === "/leaderboard" ? false : undefined}
 			className={styles.row}
 			data-featured={isFeatured}
+			onPointerEnter={onWarm}
+			onPointerDown={onWarm}
+			onFocus={onWarm}
 		>
 			<span>{isFeatured ? <OutlinedText>{children}</OutlinedText> : children}</span>
 		</Link>

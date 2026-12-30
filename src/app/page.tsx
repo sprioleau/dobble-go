@@ -3,6 +3,7 @@ import Logo from "@/components/Logo";
 import MenuMusic from "@/components/MenuMusic";
 import ModeMenu, { MenuRow } from "@/components/ModeMenu";
 import OutlinedText from "@/components/OutlinedText";
+import StoryLink from "@/components/StoryLink";
 import styles from "./page.module.scss";
 
 export default function HomePage() {
@@ -19,12 +20,7 @@ export default function HomePage() {
 			</div>
 			<div className={styles.menu}>
 				<ModeMenu>
-					<MenuRow
-						href="/story"
-						isFeatured
-					>
-						Story Mode
-					</MenuRow>
+					<StoryLink />
 					<MenuRow href="/how-to-play">How to Play</MenuRow>
 					<MenuRow href="/leaderboard">Leaderboard</MenuRow>
 				</ModeMenu>

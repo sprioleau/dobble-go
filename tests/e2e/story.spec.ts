@@ -62,3 +62,69 @@ test("the home screen downloads nothing for story mode, and credits name the mus
 	for (const artist of ["Jan125", "Matthew Pablo"]) await expect(page.getByText(`by ${artist}`)).toBeVisible();
 	await expect(page.getByRole("link", { name: "CC BY 4.0" })).toBeVisible();
 });
+
+/** Wins the first boss battle, with one match left to make. Everything after it is the same for every player. */
+async function winFirstBoss(page: Page) {
+	await page.addInitScript(() => {
+		localStorage.setItem("dobble-go:rotation", "off");
+		if (!localStorage.getItem("dobble-go-story:2"))
+			localStorage.setItem("dobble-go-story:2", JSON.stringify({ stars: [3, 3], stop: 2, met: [0] }));
+	});
+	await page.goto("/story");
+	await page.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(page.getByRole("heading", { name: /Dizzy/ })).toBeVisible();
+	await expect(page.locator(".wipe")).toHaveCount(0);
+	await page.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(page.locator(".countdown")).toHaveCount(0);
+	const skip = page.getByRole("button", { name: "Skip" });
+	for (let turn = 0; turn < 40 && !(await page.locator(".cinema").count()); turn++) {
+		try {
+			await clickSymbol(page, (await getMatch(page)).match);
+		} catch {
+			// The battle is over
+			break;
+		}
+	}
+	await expect(skip).toBeVisible({ timeout: 10_000 });
+	const box = await skip.boundingBox();
+	expect(box?.height).toBeGreaterThanOrEqual(43);
+	expect(box?.width).toBeGreaterThanOrEqual(43);
+	await expect(page.locator(".wipe")).toHaveCount(0);
+}
+
+test("a cutaway and a power-up can be skipped, by button or with Escape, and the win still counts", async ({
+	page,
+}) => {
+	test.setTimeout(60_000);
+	await winFirstBoss(page);
+	const before = await readSave(page);
+	await page.getByRole("button", { name: "Skip" }).click();
+	await expect(page.locator(".reward")).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(page.getByText("Flame camp", { exact: true }).first()).toBeVisible();
+	const after = await readSave(page);
+	expect(after.stars).toEqual(before.stars);
+	expect(after).toMatchObject({ stop: 3, met: [0] });
+});
+
+test("a beaten boss can be the hero, in an outfit, and the choice is kept", async ({ page }) => {
+	await page.addInitScript(() => {
+		if (!localStorage.getItem("dobble-go-story:2"))
+			localStorage.setItem("dobble-go-story:2", JSON.stringify({ stars: [3, 3, 3], stop: 3, met: [0] }));
+	});
+	await page.goto("/story");
+	await page.getByRole("button", { name: /^Your hero: Slice/ }).click();
+	await page
+		.getByRole("button", { name: /^Locked/ })
+		.first()
+		.click();
+	await expect(page.getByText("Beat the Flame camp boss to play as them")).toBeVisible();
+	await page.getByRole("button", { name: "Dizzy", exact: true }).click();
+	await page.getByRole("button", { name: "Roller derby" }).click();
+	await expect(page.getByRole("button", { name: "Roller derby" })).toHaveAttribute("aria-pressed", "true");
+	await page.getByRole("button", { name: "Let's go" }).click();
+	await expect(page.getByRole("button", { name: /^Your hero: Dizzy/ })).toBeVisible();
+	await page.reload();
+	await expect(page.getByRole("button", { name: /^Your hero: Dizzy/ })).toBeVisible();
+	expect(await readSave(page)).toMatchObject({ hero: "dizzy", outfits: { dizzy: 1 } });
+});

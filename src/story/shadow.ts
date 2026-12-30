@@ -1,6 +1,6 @@
 /** Bosses nobody has met yet: the same rig and moves, flattened to one dark tint of their world, with only the eyes showing. */
 // @ts-nocheck the drawings are plain JavaScript
-import { BOSSES, FACE, LANDS, RIGS } from "./art";
+import { BOSSES, FACE, LANDS, RIGS } from "./cast";
 
 const INK = "#081732",
 	WHITE = "#ffffff";

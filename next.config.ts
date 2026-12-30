@@ -33,6 +33,12 @@ const nextConfig: NextConfig = {
 				source: "/music/:path*",
 				headers: [{ key: "Cache-Control", value: STATIC_ASSET_CACHE_CONTROL }],
 			},
+			// Story mode asks for its music by a hash of what is in the file
+			{
+				source: "/music/:path*",
+				has: [{ type: "query", key: "v" }],
+				headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+			},
 		];
 	},
 };

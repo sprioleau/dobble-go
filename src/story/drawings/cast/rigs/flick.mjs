@@ -3,6 +3,7 @@
    Loose parts: the tip (lag), the side flame (lkx, lky), the marshmallow stick. */
 import { INK, OUT, IN, C, n, shape, line, joint } from "../ink.mjs";
 import * as K from "../parts.mjs";
+import { wear, worn } from "./_wear.mjs";
 import { clip, endPose, pin, flashes } from "../anim.mjs";
 
 const FL = C.red, FL_D = "#d9501f", FL_L = "#ff9361", CO = C.orange, CO_D = "#ee9600", HOT = C.yellow, LID = "#ea9300", EMBER = "#5a2148", BOOT = C.brown, BOOT_D = "#8c4500", WOOD = "#c98032";
@@ -24,13 +25,17 @@ export const rest = {
 	bLy: 3, bLr: 10, bRy: -6, bRr: 12, mw: 40, mo: 0, mc: 0.75, ms: -1.6, teeth: 0, mx: 0, my: 0, blush: 0.5,
 	smoke: 0, smT: 0, em: 0, emT: 0, sp: 0, spx: 0, spy: 0,
 	dizzy: 0, spin: 0, stars: 0, starP: 0, zzz: 0, zt: 0, zap: 0, sparks: 0, sparkP: 0, q: 0,
+	outfit: 0,                                                  // 0 himself, 1 firefighter, 2 camp scout
 };
 
 const BODY = "M152 48C182 68 236 106 239 158C247 151 256 142 263 126C282 160 297 198 293 238C288 282 248 306 200 306C150 306 109 280 108 234C107 186 160 160 163 114C164 92 160 68 152 48Z";
 const CORE = "M172 148C186 174 226 180 232 206C237 200 242 192 245 183C258 204 263 228 259 250C254 280 230 297 198 297C162 297 134 277 132 243C130 208 164 188 172 148Z";
 const HEART = "M189 230C199 248 227 256 227 275C227 289 212 297 196 297C178 297 163 289 163 275C163 258 184 250 189 230Z";
 
+const BOOTS = [{}, { color: C.yellow, dark: "#e0b400", sole: "#3a4a78" }, { color: C.green, dark: "#015f58" }];
+
 function draw(p) {
+	const [own, w1, w2] = worn(p.outfit);
 	const cAt = (t) => { const c = Math.cos(rad(p.turn + p.twist * t)); return Math.abs(c) < 0.08 ? (c < 0 ? -0.08 : 0.08) : c; };
 	const lean = p.lean + p.lag;
 	const warp = (x, y, dph = 0, amp = 1) => {
@@ -46,7 +51,7 @@ function draw(p) {
 	const body = { x: p.bx, y: p.by, r: p.br, sx: p.sx, sy: p.sy }, toRoot = K.through(...PIV, body);
 	const dk = 1 - K.clamp(p.glow), fl = rgb(FL, "#a22c40", dk), flD = rgb(FL_D, "#84203a", dk), flL = rgb(FL_L, "#c4495a", dk), co = rgb(CO, "#e0702a", dk), coD = rgb(CO_D, "#c85a22", dk), hot = rgb(HOT, "#f39a2c", dk), layer = (s, op) => `<g opacity="${n(op)}">${s}</g>`;
 	/* legs and boots, in root space so that the feet stay put */
-	const boot = { color: BOOT, dark: BOOT_D, sole: C.cream };
+	const boot = { color: BOOT, dark: BOOT_D, sole: C.cream, ...BOOTS[w1 ? 1 : w2 ? 2 : 0] };
 	const feet = [[p.fLx, p.fLy, { r: p.fLr, flip: -1, s: 0.98, ...boot }, [186, 294], p.kL], [p.fRx, p.fRy, { r: p.fRr, flip: 1, s: 1.03, ...boot }, [214, 294], p.kR]];
 	let legs = "", shoes = "";
 	for (const [fx, fy, o, hip, side] of feet) { const a = K.shoeAnkle(fx, fy, o), h = toRoot(...warp(...hip)); legs += K.limb(h[0], h[1], a[0], a[1], { len: 48, side, width: 11, color: fl, end: K.intoShoe(o) }).svg; shoes += K.shoe(fx, fy, o); }
@@ -83,9 +88,22 @@ function draw(p) {
 		+ K.eye(eR[0], eR[1], { ...eyeO, rx: 21.5 * tk, ry: 28 * z, r: 3, lid: p.lidR, px: p.px - p.cross, spin: p.spin + 140 })
 		+ K.brow(eL[0] - 1, eL[1] + (p.bLy - 36) * z, { w: 27 * tk, r: p.bLr, arch: 4 * z, thick: 5.5 * (0.4 + 0.6 * z) }) + K.brow(eR[0] + 1, eR[1] + (p.bRy - 37) * z, { w: 30 * tk, r: p.bRr, arch: 4 * z, thick: 5.5 * (0.4 + 0.6 * z) })
 		+ K.mouth(mo[0], mo[1], { w: p.mw * tk, open: p.mo, curve: p.mc, skew: p.ms, teeth: p.teeth, r: 2, drop: 26 * z }) + `</g>`;
+	/* hats ride on the flame above the brows and keep their own shape (the flame bends, felt does not); the tip burns on behind them */
+	const h0 = warp(190, 163), hA = warp(146, 163, 0, 0.6), hB = warp(234, 163, 0, 0.6), hU = warp(180, 112), hw = (hB[0] - hA[0]) / 88, hh = 0.5 * Math.min(1.05, Math.abs(h0[1] - hU[1]) / 51) + 0.5 * z * Math.min(1.05, p.wide), hk = K.clamp((hU[0] - h0[0]) / Math.max(12, h0[1] - hU[1]), -0.3, 0.3);
+	const hat = (d) => K.tp((x, y) => [h0[0] + x * hw - y * hk * hh * 0.7, h0[1] + y * hh + x * hw * hk * 0.45], d);
+	const helmet = shape(hat("M-54 2C-56 -44 -34 -66 -2 -66C32 -66 54 -44 52 2Z"), C.yellow, { inside: `<path d="${hat("M16 -80L70 -80L70 20L30 20C40 -16 36 -46 16 -66Z")}" fill="#e0b400"/><path d="${hat("M-41 -24C-38 -38 -31 -47 -22 -52")}" fill="none" stroke="${K.WHITE}" stroke-width="6" stroke-linecap="round"/>` + line(hat("M20 -62C32 -48 36 -26 34 0")) })
+		+ shape(hat("M-82 8C-80 -4 -64 -8 -52 -8C-20 -2 20 -2 50 -8C64 -8 80 -4 82 8C84 16 74 16 66 13C24 3 -24 3 -66 13C-74 16 -84 16 -82 8Z"), C.yellow, { inside: `<path d="${hat("M30 -20L100 -20L100 30L40 30Z")}" fill="#e0b400"/>` })
+		+ `<g opacity="${n(frontOp)}">` + shape(hat("M-22 -45C-14 -44 -8 -47 -2 -52C4 -47 10 -44 18 -45C20 -26 14 -11 -2 -3C-18 -11 -24 -26 -22 -45Z"), C.red, { inside: `<path d="${hat("M-2 -43C2 -35 9 -31 9 -23C9 -16 4 -12 -2 -12C-8 -12 -13 -16 -13 -23C-13 -31 -6 -35 -2 -43Z")}" fill="${K.WHITE}"/>` }) + `</g>`;
+	const coat = shape(bodyD, "none", { inside: `<path d="${W("M80 244C140 290 260 290 330 240L330 340L80 340Z")}" fill="#3a4a78" stroke="${INK}" stroke-width="${IN}"/><path d="${W("M80 262C140 306 260 306 330 258")}" fill="none" stroke="${C.yellow}" stroke-width="5.5"/>` });
+	const scout = shape(hat("M-45 0C-44 -18 -42 -30 -36 -40C-28 -54 -14 -66 -1 -67C12 -66 27 -54 34 -40C41 -30 44 -18 45 0Z"), "#d9a441", { inside: `<path d="${hat("M10 -80L70 -80L70 20L28 20C34 -14 30 -40 10 -56Z")}" fill="#bd8628"/><path d="${hat("M-60 -16C-20 -8 20 -8 60 -16L60 10L-60 10Z")}" fill="${C.green}"/>` + line(hat("M-60 -16C-20 -8 20 -8 60 -16M-18 -52C-15 -44 -16 -36 -20 -30M16 -52C13 -44 14 -36 18 -30")) })
+		+ shape(hat("M-88 2C-88 -5 -66 -7 -44 -6C-16 -3 16 -3 44 -6C66 -7 88 -5 88 2C88 9 66 11 44 11C16 10 -16 10 -44 11C-66 11 -88 9 -88 2Z"), "#d9a441", { inside: `<path d="${hat("M30 -20L100 -20L100 30L44 30Z")}" fill="#bd8628"/>` });
+	const Wd = (d) => K.tp((x, y) => { const q = warp(x, Math.min(y, BASE)); return [q[0], q[1] + Math.max(0, y - BASE) * z]; }, d);   // cloth that hangs below the flame
+	const scarf = `<g opacity="${n(frontOp)}">` + shape(Wd("M196 288C186 298 174 308 164 322L186 319L198 330C202 318 206 304 206 290C210 304 218 314 226 326L236 314L254 316C240 304 222 294 208 286Z"), C.blue, { inside: `<path d="${Wd("M206 284L270 284L270 340L214 340Z")}" fill="#1f5fe0"/>` }) + `</g>`
+		+ shape(bodyD, "none", { inside: `<path d="${W("M90 246C140 300 262 300 318 242L318 260C262 314 140 314 90 264Z")}" fill="${C.blue}" stroke="${INK}" stroke-width="${IN}"/>` })
+		+ `<g opacity="${n(frontOp)}">` + shape(W(K.ell(201, 293, 9.5, 8.5)), C.yellow) + `</g>`;
 	const bodyG = joint(...PIV, body,
 		layer(armL.to(armL.angle * (1 - p.hLabs) + p.hLr), 1 - p.aLf) + layer(armRd.svg, 1 - p.aRf)
-		+ shape(bodyD, fl, { inside }) + zap + face
+		+ shape(bodyD, fl, { inside }) + zap + wear(coat + helmet, w1) + wear(scarf + scout, w2) + face
 		+ layer(armL.to(armL.angle * (1 - p.hLabs) + p.hLr), p.aLf) + layer(armRd.svg, p.aRf) + prop + gL + gR);
 	/* effects: in the air, not on the body */
 	const tip = toRoot(...warp(152, 48)), tx = tip[0] + p.x, ty = tip[1] + p.y, cx = 200 + p.x, cy = 360 + p.y;

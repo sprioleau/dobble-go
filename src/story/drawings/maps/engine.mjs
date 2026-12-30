@@ -148,7 +148,7 @@ export function resolve(map, W, H) {
 	return { ...I, size, L, height: Math.round(L.height), path, stops, lairs, items, start: L.route[0] };
 }
 
-export function mount(host, map, { won = 0, flat = false, still = false, onPick = () => {}, onPlay = () => {}, stars = 0 } = {}) {
+export function mount(host, map, { won = 0, flat = false, still = false, onPick = () => {}, onPlay = () => {}, stars = 0, heroRig = HERO, heroFlip = 1, bossRig = (w) => BOSSES[w], bossFlip = () => 1 } = {}) {
 	if (!hasCss) { document.head.append(el("style", "", CSS)); hasCss = true; }
 	const noMotion = () => still || isStill();
 	const root = el("div", "m5"), scroller = el("div", "m5-scroll"), canvas = el("div", "m5-canvas"), ui = el("div", "m5-ui");
@@ -224,7 +224,7 @@ export function mount(host, map, { won = 0, flat = false, still = false, onPick 
 			const { x, y, flip } = R.lairs[w].bossAt, h = R.size.boss, box = el("div", "m5-boss");
 			box.style.transform = `translate(${x}px,${y}px)`; box.dataset.world = w;
 			box.append(Object.assign(el("div", "m5-shade"), { style: `width:${h * 0.52}px;height:${h * 0.16}px` }));
-			const actor = new Actor(BOSSES[w], { x: 0, y: 0, h, flip }); actor.line = lineFor(h); actor.time = w * 0.37; actor.draw();
+			const actor = new Actor(bossRig(w), { x: 0, y: 0, h, flip: flip * bossFlip(w) }); actor.line = lineFor(h); actor.time = w * 0.37; actor.draw();
 			const pop = el("div", "m5-hop"); pop.append(actor.element); box.append(pop); cast.insertBefore(box, heroBox); bossActors.push(actor);
 			if (opened && !noMotion() && !flat) { actor.play("cheer"); // The boss steps out: grows from the feet with a light overshoot
 				gsap.fromTo(pop, { opacity: 0, scale: 0.55 }, { opacity: 1, scale: 1, duration: 0.5, delay: 0.25, ease: "back.out(1.9)", clearProps: "opacity,transform" }); }
@@ -280,7 +280,7 @@ export function mount(host, map, { won = 0, flat = false, still = false, onPick 
 		hop.style.transform = `translateY(${(-lift).toFixed(1)}px) scale(${(2 - squash).toFixed(3)},${squash.toFixed(3)})`;
 		shade.style.transform = `scale(${(1 - Math.min(0.5, lift / 90)).toFixed(3)})`;
 	}
-	const face = (dir) => { if (dir !== facing) { facing = dir; hero.put({ x: 0, y: 0, h: R.size.hero, flip: dir }); } };
+	const face = (dir) => { if (dir !== facing) { facing = dir; hero.put({ x: 0, y: 0, h: R.size.hero, flip: dir * heroFlip }); } };
 	/** Where the view rests for a spot at canvas y: the spot about 60% down, nudged so that no stop, lair or label sits half under a header pill. */
 	const restScroll = (y) => {
 		const top = R.safe.top, room = H - top - R.safe.bottom, max = Math.max(0, R.height - H), base = Math.max(0, Math.min(max, y - top - room * 0.6));
@@ -312,7 +312,7 @@ export function mount(host, map, { won = 0, flat = false, still = false, onPick 
 		dyn.over = plain("over");
 		cast = el("div", "m5-cast"); canvas.append(cast);
 		heroBox = el("div", "m5-hero"); hop = el("div", "m5-hop"); shade = el("div", "m5-shade"); shade.style.cssText = `width:${R.size.hero * 0.5}px;height:${R.size.hero * 0.15}px`;
-		hero = new Actor(HERO, { x: 0, y: 0, h: R.size.hero, flip: facing }); hero.line = lineFor(R.size.hero); hero.draw();
+		hero = new Actor(heroRig, { x: 0, y: 0, h: R.size.hero, flip: facing * heroFlip }); hero.line = lineFor(R.size.hero); hero.draw();
 		hop.append(hero.element); heroBox.append(shade, hop); cast.append(heroBox);
 		scene("front");
 		taps = el("div", "m5-taps"); canvas.append(taps);
