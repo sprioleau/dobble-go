@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { clickSymbol, getMatch } from "./helpers";
 
-const readSave = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("dobble-go-story:2") ?? "{}"));
+const readSave = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("dobble-go-story:3") ?? "{}"));
 
 test("the first level can be won, and the map remembers it", async ({ page }) => {
 	// Symbols hold still for real pointer clicks
@@ -23,7 +23,7 @@ test("the first level can be won, and the map remembers it", async ({ page }) =>
 	}
 	await expect(page.getByText("You did it", { exact: true }).last()).toBeVisible();
 	await expect(page.getByRole("button", { name: "Next" })).toBeVisible();
-	expect((await readSave(page)).stars[0]).toBeGreaterThan(0);
+	expect((await readSave(page)).stars["donut-race"]).toBeGreaterThan(0);
 	await expect(page.locator(".wipe")).toHaveCount(0);
 
 	await page.getByRole("button", { name: "Next" }).click();
@@ -49,7 +49,12 @@ test("progress from the first story mode carries over, and the map can be change
 	await expect(page.getByText("Level 1: First to 5")).toBeVisible();
 	await page.reload();
 	await expect(page.getByText("Level 1: First to 5")).toBeVisible();
-	expect(await readSave(page)).toMatchObject({ map: "skyway", stars: [3, 2, 1], speed: "medium" });
+	expect(await readSave(page)).toMatchObject({
+		map: "skyway",
+		stars: { "donut-race": 3, "donut-clock": 2, "donut-boss": 1 },
+		reached: "flame-race",
+		speed: "medium",
+	});
 });
 
 test("the home screen downloads nothing for story mode, and credits name the musicians", async ({ page }) => {
@@ -109,7 +114,7 @@ test("a cutaway and a power-up can be skipped, by button or with Escape, and the
 	await expect(page.getByText("Flame camp", { exact: true }).first()).toBeVisible();
 	const after = await readSave(page);
 	expect(after.stars).toEqual(before.stars);
-	expect(after).toMatchObject({ stop: 3, met: [0] });
+	expect(after).toMatchObject({ stop: "flame-race", met: ["donut"] });
 });
 
 test("a beaten boss can be the hero, in an outfit, and the choice is kept", async ({ page }) => {
@@ -152,8 +157,11 @@ test("Dot can be the hero from the start, and Dot's clue circles the match", asy
 	await expect(page.getByRole("button", { name: /^Your hero: Dot/ })).toBeVisible();
 	// The second level needs seven matches, so there is time for a power
 	await page.evaluate(() => {
-		const save = JSON.parse(localStorage.getItem("dobble-go-story:2") ?? "{}");
-		localStorage.setItem("dobble-go-story:2", JSON.stringify({ ...save, stars: [3], stop: 1 }));
+		const save = JSON.parse(localStorage.getItem("dobble-go-story:3") ?? "{}");
+		localStorage.setItem(
+			"dobble-go-story:3",
+			JSON.stringify({ ...save, stars: { "donut-race": 3 }, reached: "donut-clock", stop: "donut-clock" }),
+		);
 	});
 	await page.reload();
 	await page.getByRole("button", { name: "Play", exact: true }).click();
@@ -209,9 +217,9 @@ test("the clock is a ring that follows the time, and the number never moves the 
 			seconds: Number(clock.querySelector(".time")?.textContent),
 			fill: getComputedStyle(clock.querySelector(".ring") as Element).backgroundImage,
 		}));
-	const LIMIT = 38;
+	const LIMIT = 19;
 	const seen = [await read()];
-	for (const seconds of [35, 31]) {
+	for (const seconds of [16, 13]) {
 		await expect.poll(async () => (await read()).seconds, { timeout: 20_000 }).toBeLessThanOrEqual(seconds);
 		seen.push(await read());
 	}

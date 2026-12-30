@@ -77,6 +77,13 @@
 	}
 }
 
+/* Everybody in two rows, where a third would push the button off the screen */
+@media (max-height: 580px) {
+	[data-is-compact="true"] .people {
+		grid-template-columns: repeat(10, minmax(0, 1fr));
+	}
+}
+
 /* A phone on its side has the least height of all */
 @media (orientation: landscape) and (max-height: 370px) {
 	.picker[data-is-compact="true"] {

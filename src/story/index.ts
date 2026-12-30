@@ -47,10 +47,24 @@ import {
 	TURN,
 	warmWorld,
 } from "./parts";
-import { isBossBeaten, type MapName, readSave, writeSave } from "./save";
+import { addWin, END, getReached, isBeaten as isBeatenIn, type MapName, readSave, writeSave } from "./save";
 import "./story.scss";
+import { findMatch } from "@/game/deal";
 import { getClockLevel } from "@/game/tension";
-import { createRound, getKingPhases, isBoss, LEVELS, type Power, type Round, type Speed, WORLDS } from "./rules";
+import { drawMeter, getRing } from "./meter";
+import {
+	createRound,
+	ENDINGS,
+	getKingPhases,
+	isBoss,
+	LEVELS,
+	type Level,
+	type Power,
+	type Round,
+	SHUFFLE_CALM,
+	type Speed,
+	WORLDS,
+} from "./rules";
 import { getMoment } from "./tension";
 
 /** The badges can turn up on the disks. They come after the game's own 100 symbols. */
@@ -70,41 +84,52 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	const $$ = (selector: string, root: ParentNode = app) => root.querySelector<HTMLElement>(selector);
 
 	/* What is remembered on this device */
-	const save = readSave(LEVELS.length);
+	const save = readSave();
 	const store = () => writeSave(save);
-	const isDone = (level: number) => (save.stars[level] ?? 0) > 0;
-	const current = () => {
-		const next = LEVELS.findIndex((_, index) => !isDone(index));
-		return next < 0 ? LEVELS.length - 1 : next;
+	const getStars = (level: number) => save.stars[LEVELS[level]!.id] ?? 0;
+	const isDone = (level: number) => getStars(level) > 0;
+	/** The level that comes next. It stays on the last one when everything has been played. */
+	const current = () => Math.min(getReached(save), LEVELS.length - 1);
+	const isOpen = (level: number) => level <= getReached(save);
+	const KING = WORLDS.length - 1;
+	const isBeaten = (world: number) => isBeatenIn(save, world);
+	/**
+	 * The tune of each world, one line for each. Dizzy's battle has another, and the King has one for before and one
+	 * for the fight. The four newest worlds borrow a tune until theirs are in public/music.
+	 */
+	const TUNES: Record<string, Tune> = {
+		donut: "rink",
+		flame: "camp",
+		noodle: "orchard",
+		cherry: "orchard",
+		studio: "rink",
+		eye: "light",
+		burger: "camp",
+		trick: "castle-arrive",
+		plant: "power",
+		king: "castle",
 	};
-	const isOpen = (level: number) => level <= current();
-	const worldsDone = () => {
-		const n = WORLDS.findIndex((_, world) => !LEVELS.every((level, index) => level.world !== world || isDone(index)));
-		return n < 0 ? 6 : n;
-	};
-	/** Each world has its own tune. Dizzy's battle has another, and the King has one for before and one for the fight. */
-	const TUNES: Tune[] = ["rink", "camp", "orchard", "light", "power", "castle"];
+	const tuneOf = (world: number) => TUNES[WORLDS[world]!.key]!;
 	const tuneBefore = (index: number): Tune => {
 		const { world } = LEVELS[index]!;
-		return world === 5 ? "castle-arrive" : TUNES[world]!;
+		return world === KING ? "castle-arrive" : tuneOf(world);
 	};
 	const tuneFor = (index: number): Tune => {
 		const level = LEVELS[index]!;
-		return level.world === 0 && isBoss(level) ? "rink-boss" : TUNES[level.world]!;
+		return level.world === 0 && isBoss(level) ? "rink-boss" : tuneOf(level.world);
 	};
-	const isBeaten = (world: number) => isBossBeaten(save.stars, world);
 
 	/* The symbols that are back. The King took most of them, and every level brings some home. */
 	const DRINKS = [22, 23, 24];
 	const ORDER = Array.from({ length: 100 }, (_, index) => (index * 37) % 100).filter(
 		(symbol) => !DRINKS.includes(symbol),
 	);
-	const START = 49;
-	const PER_LEVEL = 3;
-	const BADGES: AttackKind[] = ["spin", "blink", "swap", "spotlight", "jitter"];
-	const countBack = () => START + LEVELS.filter((_, index) => isDone(index)).length * PER_LEVEL;
+	/** Every match that is passed brings one back, so that all of them are there for the King. */
+	const START = ORDER.length - LEVELS.filter((level) => !isBoss(level)).length;
+	const BADGES = WORLDS.slice(0, KING).map(({ power }) => power as AttackKind);
+	const countBack = () => START + LEVELS.slice(0, getReached(save)).filter((level) => !isBoss(level)).length;
 	/** `squad`: whose buttons are on the screen. Their badges stay off the disks, so that "tap to match" never looks like "tap to use". */
-	function updatePool(squad: Power[] = []) {
+	function updatePool(squad: Power[] = [], wanted: number[] = []) {
 		badgeSymbols ??= addSymbols(
 			BADGES.map((kind) =>
 				getBadgeSvg(kind).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" '),
@@ -113,35 +138,30 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		const badges = BADGES.flatMap((kind, world) =>
 			isBeaten(world) && !squad.includes(kind) ? (badgeSymbols?.[world] ?? []) : [],
 		);
-		setSymbolPool([...ORDER.slice(0, countBack()), ...badges]);
+		setSymbolPool([...new Set([...ORDER.slice(0, countBack()), ...wanted, ...badges])]);
 	}
 
 	const getPowers = (): Power[] => [
 		getFirstPower(save.hero),
-		...WORLDS.slice(0, 5).flatMap(({ power }, world) => (isBeaten(world) ? [power] : [])),
+		...WORLDS.slice(0, KING).flatMap(({ power }, world) => (isBeaten(world) ? [power] : [])),
 	];
-	const WHO = {
-		clear: "slice",
-		clue: "dot",
-		night: "hoot",
-		decree: "king",
-		spin: "dizzy",
-		blink: "flick",
-		swap: "twins",
-		spotlight: "iris",
-		jitter: "zap",
-	} as Record<Power, string>;
+	const WHO = Object.fromEntries(HEROES.map(({ id, power }) => [power, id])) as Record<Power, HeroId>;
+	const NAMES = Object.fromEntries(HEROES.map(({ name, power }) => [power, name])) as Record<Power, string>;
 	const CAST: readonly string[] = BOSS_IDS;
 	/** What each power does to whoever it lands on. */
 	const CLIP = {
 		spin: "hitSpin",
 		blink: "hitBlink",
+		wiggle: "hitSpin",
 		swap: "hitSwap",
+		decoy: "hitSwap",
+		crowd: "hitSpotlight",
+		shuffle: "hitSwap",
 		spotlight: "hitSpotlight",
 		jitter: "hitJitter",
 	} as Record<string, string>;
 	/** A boss stays a shadow until the battle with them, on every screen. */
-	const isHidden = (world: number) => !isBeaten(world) && !save.met.includes(world);
+	const isHidden = (world: number) => !isBeaten(world) && !save.met.includes(WORLDS[world]!.key);
 	const getCast = (world: number) =>
 		isHidden(world) ? `${CAST[world]!}-shadow` : (getRivalId(world, save.hero) as string);
 	const getRival = (world: number) =>
@@ -160,27 +180,23 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			: isSwapped(level.world)
 				? level.name.replace(WORLDS[level.world]!.bossName, "Slice")
 				: level.name;
+	/** Puts somebody else in the sentence, at the start of it as well. */
+	const callThem = (text: string, bossName: string, name: string) =>
+		text
+			.replace(new RegExp(`(^|[.] )${bossName}`), `$1${name[0]!.toUpperCase()}${name.slice(1)}`)
+			.replace(new RegExp(bossName, "i"), name)
+			.replace("He keeps", "They keep");
 	const getText = (level: (typeof LEVELS)[number]) => {
-		if (isSwapped(level.world)) return level.text.replace(new RegExp(WORLDS[level.world]!.bossName, "i"), "Slice");
+		const { bossName } = WORLDS[level.world]!;
+		if (isSwapped(level.world)) return callThem(level.text, bossName, "Slice");
 		if (!isHidden(level.world)) return level.text;
 		if (isBoss(level))
 			return level.slots
 				? "This boss uses the powers you leave behind, so pick your three with care."
 				: level.text.replace(/ to [^.]+\./, " to a mystery rival.");
-		return level.text.replace(new RegExp(WORLDS[level.world]!.bossName, "i"), "your rival");
+		return callThem(level.text, bossName, "your rival");
 	};
 	const MYSTERY = '<i class="badge mystery" role="img" aria-label="a surprise">?</i>';
-	const NAMES = {
-		clear: "Slice",
-		clue: "Dot",
-		night: "Hoot",
-		decree: "The King",
-		spin: "Dizzy",
-		blink: "Flick",
-		swap: "The twins",
-		spotlight: "Iris",
-		jitter: "Zap",
-	} as Record<Power, string>;
 	const DOES = {
 		clear: "Clears some wrong symbols",
 		clue: "Circles the match on one disk",
@@ -188,7 +204,11 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		decree: "Borrows a surprise power",
 		spin: "Spins a rival",
 		blink: "Makes a rival blink",
+		wiggle: "Makes a rival wiggle",
 		swap: "Muddles a rival",
+		decoy: "Gives a rival fakes",
+		crowd: "Piles symbols on a rival",
+		shuffle: "Shuffles a rival's disks",
 		spotlight: "Dims a rival's lights",
 		jitter: "Shakes a rival",
 	} as Record<Power, string>;
@@ -341,7 +361,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		return edge === "left" ? 195 - reach : 195 + reach;
 	};
 	/** Some are bigger than the rest in their own drawing. */
-	const TALL: Record<string, number> = { king: 0.88 };
+	const TALL: Record<string, number> = { king: 0.88, patty: 0.92, ace: 0.92 };
 	/** The hero on a screen, looking to the right. */
 	const placeHero = (stage: Stage, at: At) => {
 		const actor = stage.add(getHeroRig(), { x: at.x, y: 306, h: 150 });
@@ -361,16 +381,31 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	let dressMap: (() => void) | undefined;
 	function showMap() {
 		setTune("map");
-		const at = worldsDone() === 6 ? LEVELS.length : current();
-		const total = save.stars.reduce((sum, count) => sum + (count ?? 0), 0);
+		const at = getReached(save);
+		const total = LEVELS.reduce((sum, _, index) => sum + getStars(index), 0);
 		show(`<div class="screen map"></div>`);
 		const map = mountMap($(".map"), save.map, {
-			from: Math.min(save.stop, at),
+			from:
+				save.stop === END
+					? at
+					: Math.min(
+							at,
+							Math.max(
+								0,
+								LEVELS.findIndex(({ id }) => id === save.stop),
+							),
+						),
 			to: at,
 			stars: total,
 			heroRig: onMap(getHeroRig()),
 			heroFlip: towards(save.hero, 1),
-			bossRig: (world: number) => onMap((RIGS as Record<string, unknown>)[getRivalId(world, save.hero)]),
+			isWon: isDone,
+			bosses: Object.fromEntries(
+				LANDS.map(({ key }: { key: string }, world: number) => [
+					key,
+					onMap((RIGS as Record<string, unknown>)[getRivalId(world, save.hero)]),
+				]),
+			),
 			bossFlip: (world: number) => (getRivalId(world, save.hero) === "slice" ? -1 : 1),
 			header(ui: HTMLElement) {
 				const speed = $('[data-do="speed"]', ui),
@@ -414,8 +449,8 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 					land = LANDS[level.world]!,
 					mine = LEVELS.flatMap((each, n) => (each.world === level.world ? [n] : []));
 				const isAll = at === LEVELS.length && index === LEVELS.length - 1;
-				const wins = level.world < 5 ? (isHidden(level.world) ? MYSTERY : badge(WORLDS[level.world]!.power)) : "";
-				card.innerHTML = `<div class="m5-thumb" style="background:${land.lite}"><svg width="48" height="48" viewBox="-24 -24 48 48" aria-hidden="true">${uniq(sym(land.sym, 0, 0, 44))}</svg></div><div class="m5-mid"><b>${isAll ? "The disk is whole" : land.name}</b><span>${isAll ? "Every symbol is back" : isBoss(level) ? getName(level) : `Level ${mine.indexOf(index) + 1}: ${level.name}`}</span><div class="m5-pips">${mine.map((n) => `<i data-state="${isDone(n) ? "done" : n === index ? "now" : ""}"></i>`).join("")}${wins ? `<small>wins</small>${wins}` : ""}</div></div><button class="m5-play" type="button" data-level="${index}" ${isOpen(index) ? "" : "disabled"}>${isDone(index) ? "Again" : "Play"}</button>`;
+				const wins = level.world < KING ? (isHidden(level.world) ? MYSTERY : badge(WORLDS[level.world]!.power)) : "";
+				card.innerHTML = `<div class="m5-thumb" style="background:${land.lite}"><svg width="48" height="48" viewBox="-24 -24 48 48" aria-hidden="true">${uniq(sym(land.sym, 0, 0, 44))}</svg></div><div class="m5-mid"><b>${isAll ? "The disk is whole" : land.name}</b><span>${isAll ? (LEVELS.every((_, n) => isDone(n)) ? "Every symbol is back" : "New levels to play") : isBoss(level) ? getName(level) : `Level ${mine.indexOf(index) + 1}: ${level.name}`}</span><div class="m5-pips">${mine.map((n) => `<i data-state="${isDone(n) ? "done" : n === index ? "now" : ""}"></i>`).join("")}${wins ? `<small>wins</small>${wins}` : ""}</div></div><button class="m5-play" type="button" data-level="${index}" ${isOpen(index) ? "" : "disabled"}>${isDone(index) ? "Again" : "Play"}</button>`;
 			},
 			/** A lair, or any stop in a finished world, opens that world's levels. Other stops only show on the card. */
 			onWorld(index: number) {
@@ -430,7 +465,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				playEffect("navigate", 4);
 			},
 		});
-		save.stop = at;
+		save.stop = LEVELS[at]?.id ?? END;
 		store();
 		dressMap = map.dress;
 		stop = () => {
@@ -508,7 +543,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		const rows = LEVELS.map((level, index) =>
 			level.world !== world
 				? ""
-				: `<button class="row" data-level="${index}" ${isOpen(index) ? "" : "disabled"}>${isOpen(index) ? `<b>${index + 1}</b>` : ICONS.lock}<span>${getName(level)}</span>${stars(save.stars[index] ?? 0)}</button>`,
+				: `<button class="row" data-level="${index}" ${isOpen(index) ? "" : "disabled"}>${isOpen(index) ? `<b>${index + 1}</b>` : ICONS.lock}<span>${getName(level)}</span>${stars(getStars(index))}</button>`,
 		).join("");
 		show(
 			`<div class="screen world">${header("")}<div class="big"></div><section class="card"><h2>${name}</h2>${rows}</section></div>`,
@@ -595,10 +630,13 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				? [...king[2]!.kinds.map((kind) => ({ kind, level: 1 }))]
 				: isBoss(level)
 					? [{ kind: power, level: level.goal.type === "boss" ? level.goal.phases[0]!.level : 1 }]
-					: (level.always ?? []);
+					: [
+							...(level.always ?? []),
+							...(level.gust && level.gust !== "decree" ? [{ kind: level.gust, level: 1 }] : []),
+						];
 			show(`<div class="screen ready">${header("", heroChip())}<div class="big"><span class="against">${against.map((each) => badge(each.kind, each.level)).join("")}</span></div>
 		<section class="card"><h2>${getName(level)}</h2><p class="goal">${getText(level)}</p>
-		${powers.length > 1 ? `<h3>${powers.length > slots ? `Pick ${slots} to come along` : "Your squad"}</h3><div class="squad">${powers.map((each) => `<button data-power="${each}" aria-pressed="${squad.includes(each)}" ${powers.length > slots ? "" : "disabled"}>${teamFace(each, squad.includes(each) ? "happy" : "calm")}${chip(each)}<span>${NAMES[each]}</span></button>`).join("")}</div>` : `<div class="tip">${teamFace(powers[0]!, "happy")}<p>Three matches charge ${NAMES[powers[0]!]} up. Then tap ${NAMES[powers[0]!]}. ${TIPS[powers[0]!]}</p></div>`}
+		${powers.length > 1 ? `<h3>${powers.length > slots ? `Pick ${slots} to come along` : "Your squad"}</h3><div class="squad" data-many="${powers.length > 6}">${powers.map((each) => `<button data-power="${each}" aria-pressed="${squad.includes(each)}" ${powers.length > slots ? "" : "disabled"}>${teamFace(each, squad.includes(each) ? "happy" : "calm")}${chip(each)}<span>${NAMES[each]}</span></button>`).join("")}</div>` : `<div class="tip">${teamFace(powers[0]!, "happy")}<p>Three matches charge ${NAMES[powers[0]!]} up. Then tap ${NAMES[powers[0]!]}. ${TIPS[powers[0]!]}</p></div>`}
 		<button class="go" data-do="start">${word("Play")}</button></section></div>`);
 			setStage(level.world, (stage) => {
 				placeHero(stage, king ? { x: 58, k: 0.5, edge: "left" } : { x: 78, k: 0.56, edge: "left" });
@@ -676,17 +714,18 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		const bossName = isSlice ? "Slice" : isMystery && !isBoss(level) ? "Your rival" : WORLDS[level.world]!.bossName,
 			short = isMystery ? "Rival" : bossName,
 			isPair = isTwins && bossName !== "Your rival";
-		const game = createRound(level, squad, { speed: save.speed, help: save.losses[index] ?? 0 });
+		const game = createRound(level, squad, { speed: save.speed, help: save.losses[level.id] ?? 0 });
 		const { state } = game;
 		const pressure = createPressure(setTuneStrain);
-		updatePool(squad);
+		updatePool(squad, goal.type === "find" ? [goal.symbol] : []);
 		const isBattle = goal.type === "boss";
-		const hasRival = level.pace !== undefined;
+		const wave = state.wave,
+			firstRing = getRing(level, game, wave);
 		show(`<div class="screen play" data-goal="${goal.type}">
 	${header(`<img class="logo" src="/images/logo.svg" alt="Dobble Go">`, `<button class="tool" data-do="pause" aria-label="Pause">${ICONS.pause}</button>`)}
 	${isBattle ? `<div class="beam">${heroFace()}<div class="bar" role="img" aria-label="The star"><i class="mine"></i><b class="burst">${BURST}</b></div>${face(getCast(level.world))}</div>` : `<div class="card goalcard">${word(level.name)}<div class="meter"></div></div>`}
 	<div class="stage"></div>
-	<footer><div class="squadbar">${squad.map((kind, slot) => `<button data-use="${slot}" aria-label="${NAMES[kind]}: ${DOES[kind]}">${teamFace(kind)}${chip(kind)}</button>`).join("")}</div><div class="say"><p aria-live="polite">${isBattle ? "Match to push the star" : getText(level).split(".")[0]}</p></div>${game.limit ? `<div class="clock"><div class="ring" role="timer" aria-label="Seconds left" data-digits="${String(game.limit).length}">${word(String(game.limit), "time")}</div></div>` : ""}</footer></div>`);
+	<footer><div class="squadbar">${squad.map((kind, slot) => `<button data-use="${slot}" aria-label="${NAMES[kind]}: ${DOES[kind]}">${teamFace(kind)}${chip(kind)}</button>`).join("")}</div><div class="say"><p aria-live="polite">${isBattle ? "Match to push the star" : getText(level).split(".")[0]}</p></div>${firstRing ? `<div class="clock"><div class="ring" role="timer" aria-label="${firstRing.label}" data-digits="${String(Math.ceil(firstRing.left)).length}">${word(String(Math.ceil(firstRing.left)), "time")}</div></div>` : ""}</footer></div>`);
 		const isFake = goal.type === "fake";
 		const table = $(".stage");
 		const elements = {
@@ -855,9 +894,13 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			now.done();
 		}
 
+		/** Tables dealt so far, because only some of them hold the symbol to find. */
+		let deals = 0;
 		const board: Board = new Board(table, {
 			symbolsPerDisk: level.symbols,
+			shuffleCalm: SHUFFLE_CALM[save.speed],
 			...(isFake ? { realDisks: 3, decoys: 1 } : {}),
+			...(goal.type === "find" ? { getWanted: () => ({ match: game.getWanted(deals++), without: goal.symbol }) } : {}),
 			onMatch(point) {
 				if (!isFake) right(point);
 			},
@@ -869,12 +912,19 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		let slips = 0;
 		function right(point: Point) {
 			slips = 0;
-			const value = game.getValue();
+			const value = game.getValue(),
+				before = state.mine;
 			const events = game.match();
 			const isBlock = events.some(({ type }) => type === "blocked");
 			cheer(
 				point,
-				goal.type === "spark" ? "Got it" : `+${value}`,
+				goal.type === "spark" || (goal.type === "find" && state.mine > before)
+					? "Got it"
+					: goal.type === "find"
+						? "Next"
+						: goal.type === "fire"
+							? "Brighter"
+							: `+${value}`,
 				value > 1 ? "bonus" : "good",
 				getComboPitch(state.row),
 			);
@@ -892,7 +942,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 					? "Start over"
 					: goal.type === "basket"
 						? `-${goal.tip}`
-						: goal.type === "boss"
+						: goal.type === "boss" || goal.type === "tug"
 							? "-1"
 							: "Nope",
 			);
@@ -924,19 +974,35 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			elements.say.textContent = text;
 		}
 
+		/** Big words over the disks for a moment. */
+		function shout(text: string) {
+			const box = table.getBoundingClientRect(),
+				label = document.createElement("div");
+			label.className = "blocked shout";
+			label.innerHTML = word(text);
+			Object.assign(label.style, { left: `${box.left + box.width / 2}px`, top: `${box.top + box.height / 2}px` });
+			page.append(label);
+			label.animate([{ opacity: 1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], 1500).onfinish = () =>
+				label.remove();
+		}
+		let lastTheirs = 0;
 		function handle(events: ReturnType<Round["match"]>) {
 			for (const event of events) {
 				if (event.type === "rival") {
+					// In a hunt most of the rival's matches bring them nothing either
+					const hasGained = state.theirs > lastTheirs;
+					lastTheirs = state.theirs;
+					if (goal.type === "find" && !hasGained) continue;
 					boss.play("cheer");
 					const box = boss.element.getBoundingClientRect();
 					showPoints(
 						box.x + box.width / 2,
 						box.y + box.height * 0.45,
-						goal.type === "spark" ? "Mine" : isBattle ? "-1" : "+1",
+						goal.type === "spark" ? "Mine" : isBattle || goal.type === "tug" ? "-1" : "+1",
 						"bad",
 					);
 					playEffect("navigate", -5);
-					say(goal.type === "spark" ? `${bossName} ${isPair ? "have" : "has"} the spark` : `${bossName} found one`);
+					say(goal.type === "spark" ? `${bossName} ${isPair ? "have" : "has"} it now` : `${bossName} found one`);
 				}
 				if (event.type === "warn") {
 					playIncoming(1);
@@ -980,6 +1046,25 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 					});
 					say("Matches count double");
 				}
+				if (event.type === "gust") {
+					playIncoming(1);
+					boss.play("attack", { force: true });
+					say(`${ATTACKS[event.kinds[0]!].name} for a moment`);
+				}
+				if (event.type === "gustEnds") say("Phew. That is over");
+				if (event.type === "wave") {
+					board.redeal();
+					playEffect("incorrect");
+					boss.play("cheer", { force: true });
+					slice.play("hit", { force: true });
+					scene.bump();
+					say("Too late. Here are new disks");
+				}
+				if (event.type === "lap") {
+					playEffect("levelUp", 4);
+					shout("Beat your ghost");
+					say("Now be faster than you were");
+				}
 				if (event.type === "attackEnds") say("Match to push the star");
 				if (event.type === "phase" && game.phases.length > 1) {
 					calm();
@@ -1000,10 +1085,8 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			const { won } = state;
 			say(
 				won
-					? "You did it"
-					: state.time <= 0 && game.limit
-						? "Time is up"
-						: `${bossName} ${isPair ? "win" : "wins"} this one`,
+					? (ENDINGS[goal.type]?.win ?? "You did it")
+					: (getLoss(level, game) ?? `${bossName} ${isPair ? "win" : "wins"} this one`),
 			);
 			duck();
 			if (won) {
@@ -1044,7 +1127,13 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 					say(kind === "clear" ? "Wrong symbols cleared" : "Find the one in the circle on the other disk");
 					slice.play("attack", { force: true });
 				} else if (kind === "night") {
-					say(level.pace ? `Shh. ${bossName} ${isPair ? "are" : "is"} asleep` : "Shh. The clock is asleep");
+					say(
+						level.pace
+							? `Shh. ${bossName} ${isPair ? "are" : "is"} asleep`
+							: level.seconds
+								? "Shh. The clock is asleep"
+								: "Shh. Everything is asleep",
+					);
 					slice.play("attack", { force: true });
 					boss.play("hitBlink", { force: events.some(({ type }) => type === "blocked") });
 					if (!isStill()) scene.effect((time) => sleepFx(time, spots.boss), 3);
@@ -1054,7 +1143,11 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 							? `The King borrows ${ATTACKS[borrowed as AttackKind].name}`
 							: level.seconds
 								? "The clock stops for 4 seconds"
-								: `${bossName} ${isPair ? "slow" : "slows"} down`,
+								: !level.pace
+									? goal.type === "ghost"
+										? "The clock waits a moment"
+										: "Everything waits for 4 seconds"
+									: `${bossName} ${isPair ? "slow" : "slows"} down`,
 					);
 					if (WHO[kind] === save.hero) slice.play("attack", { force: true });
 					// It lands even in the middle of a wind-up, which it blocks
@@ -1068,37 +1161,29 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		for (const button of app.querySelectorAll<HTMLElement>("[data-use]"))
 			button.onclick = () => use(Number(button.dataset.use));
 
-		const dots = (done: number, total: number, kind = "") =>
-			`<span class="dots ${kind}" data-many="${total > 5}">${Array.from({ length: total }, (_, n) => `<i data-on="${n < done}"></i>`).join("")}</span>`;
 		let ring = "";
 		function drawRing() {
-			const { clock } = elements;
-			if (!clock) return;
-			const { time } = state,
+			const { clock, time: number } = elements,
+				now = getRing(level, game, wave);
+			if (!clock || !number || !now) return;
+			const { left, limit, isAlarm } = now,
 				// Without motion it goes in steps of a second, like the number
-				share = ((isStill() ? Math.ceil(time) : time) / game.limit).toFixed(4),
+				share = (limit ? (isStill() ? Math.ceil(left) : left) / limit : 1).toFixed(4),
 				isFrozen = state.freeze > 0 || state.night > 0,
-				level = getClockLevel({ left: time, limit: game.limit });
-			const key = `${share}${isFrozen}${level}`;
+				level_ = isAlarm ? getClockLevel({ left, limit }) : 0;
+			const key = `${share}${isFrozen}${level_}${Math.ceil(left)}`;
 			if (key === ring) return;
 			ring = key;
 			clock.style.setProperty("--time", share);
-			clock.dataset.level = String(level);
+			clock.dataset.level = String(level_);
 			clock.dataset.state = isFrozen ? "frozen" : "";
+			number.textContent = String(Math.ceil(left));
+			number.parentElement!.dataset.digits = String(Math.ceil(left)).length > 2 ? "3" : "2";
 		}
 		function draw() {
 			drawRing();
-			const { mine, theirs, row, used, push, time, holder } = state;
-			let meter = "";
-			if (goal.type === "race")
-				meter = `<div class="two"><b>You</b>${dots(mine, goal.to)}<b>${short}</b>${dots(theirs, goal.to, "red")}</div>`;
-			if (goal.type === "clock" || goal.type === "fake") meter = dots(mine, goal.to);
-			if (goal.type === "basket") meter = dots(mine, goal.to, "cherry");
-			if (goal.type === "row") meter = dots(row, goal.to);
-			if (goal.type === "powers")
-				meter = `<div class="two"><b>Powers</b>${dots(used, goal.to)}<b>${short}</b>${dots(theirs, goal.rivalTo, "red")}</div>`;
-			if (goal.type === "spark")
-				meter = `<div class="hold" data-holder="${holder}"><b>You</b><span><i style="width:${(mine / goal.to) * 100}%"></i></span><b>${short}</b><span class="red"><i style="width:${(theirs / goal.to) * 100}%"></i></span></div>`;
+			const { push, time } = state;
+			const meter = isBattle ? "" : drawMeter(level, game, short);
 			const key = `${meter}${Math.ceil(time)}${push}${state.freeze > 0 || state.night > 0}${state.powers.map(({ charge, left }) => `${charge}${left > 0}`)}`;
 			if (key === drawn) return;
 			drawn = key;
@@ -1108,13 +1193,33 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				elements.burst.style.left = `${share}%`;
 				elements.mine.style.width = `${share}%`;
 			}
-			if (elements.time) elements.time.textContent = String(Math.ceil(time));
 			state.powers.forEach(({ charge, left }, slot) => {
 				const button = app.querySelector<HTMLElement>(`[data-use="${slot}"]`);
 				if (!button) return;
 				button.dataset.state = left > 0 ? "on" : charge >= game.perCharge ? "ready" : "";
 				button.style.setProperty("--charge", String(charge / game.perCharge));
 			});
+		}
+		/** "Remember the card": the next match on a card in front of the disks, until it turns over. */
+		const card = document.createElement("div");
+		card.className = "peek";
+		if (goal.type === "card") {
+			table.dataset.peek = "true";
+			table.append(card);
+		}
+		function showCard() {
+			if (goal.type !== "card") return;
+			const symbol = state.card > 0 ? findMatch(board.disks) : undefined,
+				next = String(symbol ?? "");
+			if (card.dataset.symbol === next) return;
+			card.dataset.symbol = next;
+			table.dataset.peek = String(symbol !== undefined);
+			board.setStopped(symbol !== undefined);
+			card.replaceChildren();
+			if (symbol === undefined) return;
+			const label = document.createElement("b");
+			label.textContent = "Remember this";
+			card.append(createSymbolImage(symbol), label);
 		}
 		const count = document.createElement("div");
 		count.className = "countdown";
@@ -1129,8 +1234,8 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		let endReveal: (() => void) | undefined;
 		const skip = document.createElement("button");
 		const unveil = () => {
-			if (save.met.includes(level.world)) return;
-			save.met.push(level.world);
+			if (save.met.includes(WORLDS[level.world]!.key)) return;
+			save.met.push(WORLDS[level.world]!.key);
 			store();
 			boss.recast(BOSSES[level.world]);
 			boss.put(spots.boss);
@@ -1213,17 +1318,23 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				if (count.textContent !== text) count.innerHTML = word(text);
 				if (countdown <= 0) {
 					count.remove();
-					board.setStopped(false);
+					board.setStopped(state.card > 0);
+					showCard();
 				}
 				return;
 			}
-			board.setSize(state.clear > 0 ? Math.max(3, level.symbols - (level.symbols > 5 ? 2 : 1)) : level.symbols);
+			board.setSize(game.getSize());
 			board.setClue(state.clue > 0);
 			board.setAttacks([...(level.always ?? []), ...state.attack]);
 			board.tick(seconds);
 			table.dataset.frozen = String(slips > 1 && board.isLocked);
 			handle(game.tick(seconds));
 			if (isOver) return;
+			showCard();
+			if (goal.type === "ghost" && state.lap === 2 && state.theirs > lastTheirs) {
+				lastTheirs = state.theirs;
+				playEffect("navigate", -5);
+			}
 			pressure.update(getMoment(game, goal), seconds);
 			draw();
 		});
@@ -1231,7 +1342,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		function pause(next = !isPaused) {
 			if (isOver || isPaused === next) return;
 			isPaused = next;
-			if (countdown <= 0) board.setStopped(next);
+			if (countdown <= 0) board.setStopped(next || state.card > 0);
 			holdTune(next);
 			if (next) {
 				pressure.rest();
@@ -1277,14 +1388,25 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		};
 	}
 
+	/** What the third star is for, where it is not about time. */
+	const BEST: Partial<Record<Level["goal"]["type"], string>> = {
+		tug: "Time to spare",
+		wave: "Nothing got past you",
+		fire: "Never burned low",
+		pile: "Kept the stack low",
+		ghost: "Well ahead",
+	};
+	/** Why the player lost, when it was not just a quicker rival. */
+	const getLoss = ({ goal }: Level, { state, limit }: Round) =>
+		limit && state.time <= 0 && goal.type !== "tug" ? "Time is up" : ENDINGS[goal.type]?.loss;
 	function showResult(index: number, game: Round, squad: Power[]) {
 		const level = LEVELS[index]!;
 		const result = game.getStars();
-		const isFirst = result.won && !isDone(index);
+		const isFirst = result.won && !isDone(index),
+			before = countBack();
 		if (result.won) {
-			save.stars[index] = Math.max(save.stars[index] ?? 0, result.count);
-			delete save.losses[index];
-		} else save.losses[index] = (save.losses[index] ?? 0) + 1;
+			addWin(save, index, result.count);
+		} else save.losses[level.id] = (save.losses[level.id] ?? 0) + 1;
 		const bossName = getRival(level.world);
 		store();
 		updatePool();
@@ -1294,9 +1416,11 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			return;
 		}
 		const why = (text: string, on: boolean) => `<li data-on="${on}">${on ? ICONS.check : "<i></i>"}${text}</li>`;
-		const wins = level.pace ? `${bossName} ${bossName === "The twins" ? "win" : "wins"} this one` : "Time is up";
-		show(`<div class="screen result">${header("")}<div class="big"></div><section class="card"><h2>${result.won ? "You did it" : wins}</h2>
-	${result.won ? `${stars(result.count)}<ul>${why("Finished", true)}${why("One wrong tap or none", result.careful)}${why(level.pace && !isBoss(level) ? "Well ahead" : "Time to spare", result.fast)}</ul>${isFirst ? `<p class="goal">3 more symbols are back on the disk.</p>` : ""}` : `<p class="goal">${game.state.wrong > 3 ? "Take a good look before you tap. Wrong taps cost time." : squad.length && game.state.used === 0 ? "Your squad can help. Tap a teammate when they glow." : "So close. It gets a little easier each time you try."}</p>`}
+		const { win = "You did it" } = ENDINGS[level.goal.type] ?? {},
+			loss = getLoss(level, game) ?? `${bossName} ${bossName === "The twins" ? "win" : "wins"} this one`,
+			best = BEST[level.goal.type] ?? (level.pace && !isBoss(level) ? "Well ahead" : "Time to spare");
+		show(`<div class="screen result">${header("")}<div class="big"></div><section class="card"><h2>${result.won ? win : loss}</h2>
+	${result.won ? `${stars(result.count)}<ul>${why("Finished", true)}${why("One wrong tap or none", result.careful)}${why(best, result.fast)}</ul>${countBack() > before ? `<p class="goal">One more symbol is back on the disk.</p>` : ""}` : `<p class="goal">${game.state.wrong > 3 ? "Take a good look before you tap. Wrong taps cost time." : squad.length && game.state.used === 0 ? "Your squad can help. Tap a teammate when they glow." : "So close. It gets a little easier each time you try."}</p>`}
 	${result.won ? `<button class="go" data-do="map">${word("Next")}</button><button class="link" data-level="${index}">Play again</button>` : `<button class="go" data-level="${index}">${word("Try again")}</button><button class="link" data-do="map">Back to the map</button>`}</section></div>`);
 		setStage(level.world, (stage) => {
 			if (result.won) {
@@ -1441,15 +1565,21 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	}
 
 	/* After a boss: a short film where there is one, then the power-up */
-	const FILMS: Record<number, string> = { 0: "dizzy-joins", 2: "king-looms", 5: "king-plays" };
+	const worldOf = (key: string) => WORLDS.findIndex((world) => world.key === key);
+	const FILMS: Record<number, string> = {
+		[worldOf("donut")]: "dizzy-joins",
+		[worldOf("cherry")]: "king-looms",
+		[KING]: "king-plays",
+	};
 	/** The pictures that follow a boss, and their tune. */
 	const filmsAfter = (world: number) => [
 		...(FILMS[world] ? [FILMS[world]!] : []),
-		...(world < 5 ? [`power-${WORLDS[world]!.power}`] : []),
+		...(world < KING ? [`power-${WORLDS[world]!.power}`] : []),
 	];
-	const tuneAfter = (world: number): Tune => (world === 5 ? "ending" : world === 2 ? "castle-arrive" : TUNES[world]!);
+	const tuneAfter = (world: number): Tune =>
+		world === KING ? "ending" : FILMS[world] === "king-looms" ? "castle-arrive" : tuneOf(world);
 	function showAfterBoss(world: number) {
-		const next = world === 5 ? showEnding : () => showReward(world);
+		const next = world === KING ? showEnding : () => showReward(world);
 		setTune(tuneAfter(world));
 		if (FILMS[world]) showFilm(FILMS[world]!, next);
 		else next();
@@ -1512,13 +1642,13 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	/** The new power-up. It plays once and then keeps moving until the player goes on. */
 	function showReward(world: number) {
 		const { power } = WORLDS[world]!;
-		setTune(TUNES[world]!);
+		setTune(tuneOf(world));
 		show(
 			`<div class="screen cinema reward">${skipButton("map")}<button class="go" data-do="map">${word("On we go")}</button></div>`,
 		);
 		const film = mountFilm(`power-${power}`);
 		// The map comes next, with the road to the next world
-		getAhead([() => preload("map"), () => warmWorld(Math.min(world + 1, 5)), () => preload(tuneBefore(current()))]);
+		getAhead([() => preload("map"), () => warmWorld(Math.min(world + 1, KING)), () => preload(tuneBefore(current()))]);
 		const button = $(".go");
 		const ready = film.scene.loopFrom ?? film.scene.dur * 0.6;
 		const show_ = onFrame(() => {
@@ -1567,19 +1697,15 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		"dizzy-joins": "Dizzy joins",
 		"king-looms": "The King looms",
 		"king-plays": "The King plays",
-		"power-spin": "Power: spin",
-		"power-blink": "Power: blink",
-		"power-swap": "Power: swap",
-		"power-spotlight": "Power: spotlight",
-		"power-jitter": "Power: jitter",
+		...Object.fromEntries(BADGES.map((kind) => [`power-${kind}`, `Power: ${ATTACKS[kind].name.toLowerCase()}`])),
 	};
 	function showGallery(id = "slice", clip = "idle") {
 		const isLocked = (each: string) => CAST.includes(each) && isHidden(CAST.indexOf(each));
 		const isSecret = isLocked(id),
 			body = isSecret ? `${id}-shadow` : id;
-		const NEEDS: Record<string, number> = { "dizzy-joins": 0, "king-looms": 2, "king-plays": 5 };
+		const needs = (film: string) => Object.keys(FILMS).find((world) => FILMS[Number(world)] === film);
 		const hasSeen = (film: string) =>
-			isBeaten(NEEDS[film] ?? WORLDS.findIndex(({ power }) => film === `power-${power}`));
+			isBeaten(Number(needs(film) ?? WORLDS.findIndex(({ power }) => film === `power-${power}`)));
 		const rig = (RIGS as Record<string, { clips: Record<string, { dur: number; hold?: boolean }> }>)[id]!;
 		const world = Math.max(0, CAST.indexOf(id));
 		show(
@@ -1691,7 +1817,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			showReward: (world: number) => when(getFilms(filmsAfter(world)), () => showReward(world)),
 			showAfterBoss: (world: number) => when(getFilms(filmsAfter(world)), () => showAfterBoss(world)),
 			showFilm: (id: string, next: () => void) => when(getFilms([id]), () => showFilm(id, next)),
-			showEnding: () => when(getFilms(filmsAfter(5)), showEnding),
+			showEnding: () => when(getFilms(filmsAfter(KING)), showEnding),
 			showGallery: (id?: string, clip?: string) => when(loadLevel(), () => showGallery(id, clip)),
 			showHeroes: () => when(loadLevel(), () => showHeroes()),
 			showMap,

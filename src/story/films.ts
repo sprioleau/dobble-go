@@ -6,29 +6,25 @@ import { POWER } from "./drawings/cast/fx/_fx.mjs";
 import * as Cutin from "./drawings/cast/fx/cutin.mjs";
 import { resetIds, WORLDS } from "./drawings/cast/maps/_lib.mjs";
 import { startFrame } from "./drawings/cast/stage.mjs";
+import { loadPowerFilm, POWER_FILMS, type Scene } from "./powerArt";
 import { wideCut, wideFilm } from "./wide";
 
-type Scene = { id: string; name: string; dur: number; loopFrom?: number; draw: (time: number) => string };
 const LOADERS: Record<string, () => Promise<{ default: Scene }>> = {
 	"dizzy-joins": () => import("./drawings/cast/scenes/dizzy-joins.mjs"),
 	"king-looms": () => import("./drawings/cast/scenes/king-looms.mjs"),
 	"king-plays": () => import("./drawings/cast/scenes/king-plays.mjs"),
-	"power-spin": () => import("./drawings/cast/scenes/power-spin.mjs"),
-	"power-blink": () => import("./drawings/cast/scenes/power-blink.mjs"),
-	"power-swap": () => import("./drawings/cast/scenes/power-swap.mjs"),
-	"power-spotlight": () => import("./drawings/cast/scenes/power-spotlight.mjs"),
-	"power-jitter": () => import("./drawings/cast/scenes/power-jitter.mjs"),
 };
-export const FILM_IDS = Object.keys(LOADERS);
+export const FILM_IDS = [...Object.keys(LOADERS), ...POWER_FILMS];
+const load = (id: string) => LOADERS[id]?.() ?? loadPowerFilm(id);
 /** The films that are here. Each one is downloaded by itself. */
 export const SCENES: Record<string, Scene> = {};
 /** Nothing to wait for when they are all here. */
 export function loadFilms(ids: string[]) {
-	const missing = ids.filter((id) => LOADERS[id] && !SCENES[id]);
+	const missing = ids.filter((id) => FILM_IDS.includes(id) && !SCENES[id]);
 	if (!missing.length) return undefined;
 	return Promise.all(
 		missing.map(async (id) => {
-			SCENES[id] = (await LOADERS[id]!()).default;
+			SCENES[id] = (await load(id)).default;
 		}),
 	);
 }

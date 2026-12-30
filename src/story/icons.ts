@@ -15,3 +15,5 @@ export const ICONS = {
 export const star = (on: boolean) =>
 	`<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.500l3.900 8 8.800 1.200-6.400 6.100 1.600 8.700L16 23.300 8.100 27.500l1.600-8.700-6.400-6.100 8.800-1.200z" fill="${on ? "#f9d744" : "#dcd9ce"}" stroke="#081732" stroke-width="2.600" stroke-linejoin="round"/></svg>`;
 export const BURST = `<svg viewBox="0 0 70 70"><path d="M35 5l6 16 16-10-8 16 17 8-17 8 8 16-16-10-6 16-6-16-16 10 8-16-17-8 17-8-8-16 16 10z" fill="#f9d744" stroke="#081732" stroke-width="3" stroke-linejoin="round"/><circle cx="35" cy="35" r="7" fill="#fff"/></svg>`;
+export const HEART =
+	'<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 20C5 15 1.500 11 1.500 7A5.200 5.200 0 0112 5a5.200 5.200 0 0110.500 2c0 4-3.500 8-10.500 13z" fill="#f16932" stroke="#081732" stroke-width="2.200" stroke-linejoin="round"/></svg>';

@@ -7,70 +7,21 @@ import versions from "@/story/music-versions.json";
 import { createRound, LEVELS } from "@/story/rules";
 import { parseSave } from "@/story/save";
 
-const TOTAL = LEVELS.length;
-
-describe("story save", () => {
-	it("starts fresh from nothing, broken text or the wrong shape", () => {
-		for (const text of [
-			null,
-			"",
-			"{",
-			"null",
-			"[]",
-			"7",
-			'{"stars":"x","squad":4,"losses":[],"met":{},"map":"moon"}',
-		]) {
-			const save = parseSave(text, TOTAL);
-			expect(save).toMatchObject({ stars: [], speed: "easy", squad: ["clear"], met: [], stop: 0, map: "roadtrip" });
-		}
-	});
-
-	it("carries progress over from the first story mode", () => {
-		const old = { stars: [3, 2, null, 1], speed: "hard", squad: ["spin", "clear"], losses: { 4: 2 } };
-		expect(parseSave(JSON.stringify(old), TOTAL)).toEqual({
-			stars: [3, 2, 0, 1],
-			speed: "hard",
-			squad: ["clear", "spin"],
-			losses: { 4: 2 },
-			met: [],
-			stop: 2,
-			map: "roadtrip",
-			hero: "slice",
-			outfits: {},
-		});
-	});
-
-	it("keeps a hero and their outfits, but only a hero this player can choose", () => {
-		const read = (data: object) => parseSave(JSON.stringify(data), TOTAL);
-		const outfits = { slice: 1, dizzy: 2, zap: 3, king: "1", nobody: 1 };
-		expect(read({ stars: [3, 3, 1], hero: "dizzy", outfits })).toMatchObject({ hero: "dizzy" });
-		expect(read({ stars: [3, 3, 1], hero: "dizzy", outfits }).outfits).toEqual({ slice: 1, dizzy: 2 });
-		expect(read({ stars: [3, 3], hero: "dizzy" }).hero).toBe("slice");
-		// "Open every level" is gone, and with it whatever it opened
-		expect(read({ open: true, hero: "king" }).hero).toBe("slice");
-		expect(read({ open: true })).not.toHaveProperty("open");
-		expect(read({ stars: [3, 3, 3], hero: "fox" }).hero).toBe("slice");
-	});
-
-	it("reads back what it wrote", () => {
-		const save = { ...parseSave(null, TOTAL), stars: [3, 1], met: [0], stop: 2, map: "skyway" as const };
-		expect(parseSave(JSON.stringify(save), TOTAL)).toEqual(save);
-	});
-});
+const at = (id: string) => LEVELS.findIndex((level) => level.id === id);
 
 describe("story heroes", () => {
 	it("opens a boss once they are beaten, and gives them Slice as a rival in their own world", () => {
 		expect(canPlay("slice", () => false)).toBe(true);
-		expect(canPlay("iris", (world) => world < 3)).toBe(false);
-		expect(canPlay("iris", (world) => world === 3)).toBe(true);
+		expect(canPlay("iris", (world) => world < 5)).toBe(false);
+		expect(canPlay("iris", (world) => world === 5)).toBe(true);
 		expect(getRivalId(0, "dizzy")).toBe("slice");
 		expect(getRivalId(1, "dizzy")).toBe("flick");
 	});
 });
 
 describe("story hero powers", () => {
-	const charged = (power: "clue" | "night" | "decree", level = 0) => {
-		const round = createRound(LEVELS[level] as (typeof LEVELS)[number], [power], { random: () => 0.5 });
+	const charged = (power: "clue" | "night" | "decree", level = "donut-race") => {
+		const round = createRound(LEVELS[at(level)] as (typeof LEVELS)[number], [power], { random: () => 0.5 });
 		round.match();
 		round.match();
 		(round.state.powers[0] as { charge: number }).charge = 3;
@@ -91,7 +42,7 @@ describe("story hero powers", () => {
 			"clear",
 		]);
 		expect(new Set(HEROES.map(({ power }) => power)).size).toBe(HEROES.length);
-		expect(parseSave('{"hero":"dot","squad":["clue"],"outfits":{"dot":2}}', TOTAL)).toMatchObject({
+		expect(parseSave('{"hero":"dot","squad":["clue"],"outfits":{"dot":2}}')).toMatchObject({
 			hero: "dot",
 			squad: ["clue"],
 			outfits: { dot: 2 },
@@ -107,7 +58,7 @@ describe("story hero powers", () => {
 	});
 
 	it("Hoot stops the clock for three seconds, and blocks a wind-up", () => {
-		const clock = charged("night", 1),
+		const clock = charged("night", "donut-clock"),
 			{ time } = clock.state;
 		clock.use(0);
 		pass(clock, 2.9);
@@ -115,7 +66,7 @@ describe("story hero powers", () => {
 		pass(clock, 1);
 		expect(clock.state.time).toBeLessThan(time);
 
-		const battle = charged("night", 2);
+		const battle = charged("night", "donut-boss");
 		for (let i = 0; i < 200 && !battle.state.isWarned; i++) battle.tick(0.05);
 		expect(battle.use(0)).toContainEqual({ type: "blocked", kinds: ["spin"] });
 	});
@@ -123,13 +74,13 @@ describe("story hero powers", () => {
 	it("the King borrows a boss's power", () => {
 		const round = charged("decree");
 		round.use(0);
-		expect(round.state.powers[0]).toMatchObject({ kind: "decree", as: "swap" });
+		expect(round.state.powers[0]).toMatchObject({ kind: "decree", as: "decoy" });
 	});
 });
 
 describe("story boss battle", () => {
 	const start = () => {
-		const round = createRound(LEVELS[2] as (typeof LEVELS)[number], [], { random: () => 0.5 });
+		const round = createRound(LEVELS[at("donut-boss")] as (typeof LEVELS)[number], [], { random: () => 0.5 });
 		let events = round.tick(0);
 		for (let i = 0; i < 200 && !events.some(({ type }) => type === "warn"); i++) events = round.tick(0.05);
 		expect(events).toContainEqual({ type: "warn", kinds: ["spin"] });

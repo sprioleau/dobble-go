@@ -88,3 +88,13 @@ it("story mode deals only from its own symbols, and the rest of the game gets th
 	const draw = createDrawer(pool);
 	expect(pool).not.toContain(draw());
 });
+
+it("deals the symbol it is asked for, and keeps another one off the disks", () => {
+	for (let round = 0; round < 200; round++) {
+		const wanted = dealTable({ symbolsPerDisk: 6, match: 7, without: 7 }, 7);
+		expect(findMatch(wanted.disks)).toBe(7);
+		const other = dealTable({ symbolsPerDisk: 8, decoys: 2, without: 7 }, 12);
+		expect(findMatch(other.disks)).toBe(other.match);
+		expect(other.disks.flatMap(({ symbols }) => symbols)).not.toContain(7);
+	}
+});

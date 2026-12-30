@@ -2,9 +2,10 @@
 // @ts-nocheck the drawings are plain JavaScript
 import { mount } from "./drawings/maps/engine.mjs";
 import { drawings } from "./maps";
+import { LEVELS } from "./rules";
 import type { MapName } from "./save";
 
-const TOTAL = 16;
+const TOTAL = LEVELS.length;
 export function mountMap(
 	host: HTMLElement,
 	name: MapName,

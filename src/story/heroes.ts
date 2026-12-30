@@ -2,7 +2,7 @@
 import type { Power } from "./rules";
 
 /** The boss of each world. */
-export const BOSS_IDS = ["dizzy", "flick", "twins", "iris", "zap", "king"] as const;
+export const BOSS_IDS = ["dizzy", "flick", "twirl", "twins", "snap", "iris", "patty", "ace", "zap", "king"] as const;
 export type BossId = (typeof BOSS_IDS)[number];
 export type HeroId = "slice" | "dot" | "hoot" | BossId;
 export const OUTFITS = 3;
@@ -14,10 +14,14 @@ export const HEROES: { id: HeroId; name: string; world?: number; power?: Power; 
 		{ id: "hoot", name: "Hoot", power: "night", outfits: ["Ninja", "Wizard", "Pilot"] },
 		{ id: "dizzy", name: "Dizzy", world: 0, power: "spin", outfits: ["Classic", "Roller derby", "Disco star"] },
 		{ id: "flick", name: "Flick", world: 1, power: "blink", outfits: ["Classic", "Firefighter", "Camp scout"] },
-		{ id: "twins", name: "The twins", world: 2, power: "swap", outfits: ["Classic", "Sailors", "Wizards"] },
-		{ id: "iris", name: "Iris", world: 3, power: "spotlight", outfits: ["Classic", "Sea captain", "Stargazer"] },
-		{ id: "zap", name: "Zap", world: 4, power: "jitter", outfits: ["Classic", "Builder", "Rock star"] },
-		{ id: "king", name: "The King", world: 5, power: "decree", outfits: ["Classic", "Pyjamas", "Royal knight"] },
+		{ id: "twirl", name: "Twirl", world: 2, power: "wiggle", outfits: ["Classic", "Surfer", "Night market chef"] },
+		{ id: "twins", name: "The twins", world: 3, power: "swap", outfits: ["Classic", "Sailors", "Wizards"] },
+		{ id: "snap", name: "Snap", world: 4, power: "decoy", outfits: ["Classic", "Film director", "Tourist"] },
+		{ id: "iris", name: "Iris", world: 5, power: "spotlight", outfits: ["Classic", "Sea captain", "Stargazer"] },
+		{ id: "patty", name: "Patty", world: 6, power: "crowd", outfits: ["Classic", "Diner waiter", "Superhero"] },
+		{ id: "ace", name: "Ace", world: 7, power: "shuffle", outfits: ["Classic", "Joker", "Stage star"] },
+		{ id: "zap", name: "Zap", world: 8, power: "jitter", outfits: ["Classic", "Builder", "Rock star"] },
+		{ id: "king", name: "The King", world: 9, power: "decree", outfits: ["Classic", "Pyjamas", "Royal knight"] },
 	];
 export const getHero = (id: HeroId) => HEROES.find((hero) => hero.id === id) ?? HEROES[0]!;
 /** Slice's power, or the one a hero has instead of it, so that nobody starts with more than Slice does. */

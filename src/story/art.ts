@@ -2,22 +2,23 @@
 // @ts-nocheck the drawings are plain JavaScript
 
 import { Actor, Drawing, isStill, type Place, uniq } from "./anim";
-import * as Hit from "./drawings/cast/fx/hit.mjs";
+import { WARN_DUR } from "./drawings/cast/fx/hit.mjs";
 import * as StageFx from "./drawings/cast/fx/stagefx.mjs";
 import { beam } from "./drawings/cast/maps/_lib.mjs";
-import { backdrop, KEYS, STAGE } from "./drawings/cast/maps/backdrops.mjs";
+import { STAGE } from "./drawings/cast/maps/backdrops.mjs";
+import { getEffects, getHit, getStage } from "./powerArt";
 import { WARN_SECONDS } from "./rules";
 import { wideBackdrop } from "./wide";
 
 const SVG = "http://www.w3.org/2000/svg";
 type Effect = { drawing: Drawing; time: number; dur: number; draw: (time: number) => string; done?: () => void };
-export const FX_SECONDS = { match: 0.6, hit: 0.6, spin: 1.5, blink: 1.5, swap: 1.4, spotlight: 1.5, jitter: 1.3 };
 const backs = new Map<string, string>();
 function back(world: number, isWide: boolean) {
 	const key = `${world}${isWide}`;
 	if (!backs.has(key)) {
-		const art = world ? backdrop(KEYS[world]) : noBall(backdrop(KEYS[world]));
-		backs.set(key, isWide ? wideBackdrop(art, world) : art);
+		const stage = getStage(world, isWide),
+			art = stage.old ? stage.art : noBall(stage.art);
+		backs.set(key, isWide && stage.old >= 0 ? wideBackdrop(art, stage.old) : art);
 	}
 	return uniq(backs.get(key));
 }
@@ -96,19 +97,19 @@ export class Stage {
 	hit(kind: string, place: Place, lead = 0) {
 		// Not on the same frame as the fighter who was hit
 		this.wait = 1 / 60;
-		const dur = Hit.HIT_DUR?.[kind] ?? FX_SECONDS[kind] ?? 1.3;
-		if (Hit.behindFx) this.effect((time) => Hit.behindFx(kind, time, place) ?? "", dur, { behind: true, lead });
-		this.effect((time) => Hit.hitFx(kind, time, place) ?? "", dur, { lead });
+		const { seconds, over, behind } = getHit(kind);
+		if (behind) this.effect((time) => behind(time, place), seconds, { behind: true, lead });
+		this.effect((time) => over(time, place), seconds, { lead });
 	}
 	warn(kinds: string[], place: Place) {
 		// The ring round the feet is full at the moment the attack lands. Two powers have a ring each
 		const stops = kinds.flatMap((kind, index) => {
-			const at = (time: number) =>
-					Math.min(Hit.WARN_DUR, Math.max(0.001, (time / WARN_SECONDS) * Hit.WARN_DUR)) - 0.001,
+			const { warnFx, warnBehindFx } = getEffects(kind);
+			const at = (time: number) => Math.min(WARN_DUR, Math.max(0.001, (time / WARN_SECONDS) * WARN_DUR)) - 0.001,
 				spot = index ? { ...place, h: place.h * 0.8 } : place;
 			return [
-				this.effect((time) => Hit.warnBehindFx?.(kind, at(time), spot) ?? "", 99, { behind: true }),
-				this.effect((time) => Hit.warnFx(kind, at(time), { ...spot, split: Boolean(Hit.warnBehindFx) }) ?? "", 99),
+				this.effect((time) => warnBehindFx(kind, at(time), spot) ?? "", 99, { behind: true }),
+				this.effect((time) => warnFx(kind, at(time), { ...spot, split: true }) ?? "", 99),
 			];
 		});
 		return () => {

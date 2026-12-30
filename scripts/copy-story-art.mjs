@@ -24,13 +24,19 @@ const START = [
 	"v2/fx/hit.mjs",
 	"v2/fx/stagefx.mjs",
 	"v2/maps/backdrops.mjs",
+	...["noodle-studio", "burger-trick"].flatMap((pair) => [`v2/maps/backdrops-${pair}.mjs`, `v2/fx/${pair}.mjs`]),
 	...["dizzy-joins", "king-looms", "king-plays"].map((name) => `v2/scenes/${name}.mjs`),
-	...["spin", "blink", "swap", "spotlight", "jitter"].map((name) => `v2/scenes/power-${name}.mjs`),
+	...["spin", "blink", "wiggle", "swap", "decoy", "spotlight", "crowd", "shuffle", "jitter"].map(
+		(name) => `v2/scenes/power-${name}.mjs`,
+	),
 	"v2/rigs/dot.mjs",
 	"v2/rigs/hoot.mjs",
+	...["noodle", "snap", "patty", "ace"].map((name) => `v2/rigs/${name}.mjs`),
 	"maps5/engine.mjs",
 	"maps5/maps/roadtrip.mjs",
 	"maps5/maps/skyway.mjs",
+	// Ten plain worlds, for as long as a map above still has six
+	"maps5/maps/_ten.mjs",
 ];
 /** Files the drawings import that this project has its own version of. */
 const OWN = [
@@ -67,21 +73,27 @@ const CHANGES = {
 	],
 };
 
-/** The story's map shows the hero the player chose, and Slice in a lair whose boss is that hero. */
+/**
+ * The story's map shows the hero the player chose, and Slice in a lair whose boss is that hero. `isWon` is for levels
+ * that are newer than the player's progress: the road goes past them, but they are still to be played.
+ */
 CHANGES["maps5/engine.mjs"] = [
 	[
-		"onPlay = () => {}, stars = 0 }",
-		"onPlay = () => {}, stars = 0, heroRig = HERO, heroFlip = 1, bossRig = (w) => BOSSES[w], bossFlip = () => 1 }",
+		"bosses: rigs = {} } = {}) {",
+		"bosses: rigs = {}, heroRig = HERO, heroFlip = 1, bossFlip = () => 1, isWon = () => true } = {}) {",
 	],
+	[
+		"{ worlds: WORLDS, first: FIRST, total: TOTAL, stateOf, beaten } = cfg, LAST = WORLDS.length - 1;",
+		'{ worlds: WORLDS, first: FIRST, total: TOTAL, beaten } = cfg, LAST = WORLDS.length - 1, stateOf = (i, won) => { const state = cfg.stateOf(i, won); return state === "done" && !isWon(i) ? "open" : state; };',
+	],
+	['state === "open" ? "not reached yet"', 'state === "open" ? (i < won ? "not won yet" : "not reached yet")'],
+	["wanted = (w) => w < out && (", "wanted = (w) => w < out && (w === opening || isWon(FIRST[w + 1] - 1)) && ("],
 	[
 		"new Actor(HERO, { x: 0, y: 0, h: R.size.hero, flip: facing })",
 		"new Actor(heroRig, { x: 0, y: 0, h: R.size.hero, flip: facing * heroFlip })",
 	],
 	["h: R.size.hero, flip: dir });", "h: R.size.hero, flip: dir * heroFlip });"],
-	[
-		"new Actor(BOSSES[w], { x: 0, y: 0, h, flip })",
-		"new Actor(bossRig(w), { x: 0, y: 0, h, flip: flip * bossFlip(w) })",
-	],
+	["new Actor(rig, { x: 0, y: 0, h, flip })", "new Actor(rig, { x: 0, y: 0, h, flip: flip * bossFlip(w) })"],
 ];
 
 /** Slips in the workspace that stop a drawing from running. Skipped once they are put right there. */

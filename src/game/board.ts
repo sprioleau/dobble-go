@@ -76,6 +76,10 @@ export type BoardOptions = {
 		/** The other player is a teammate, so a wrong tap costs less time. */
 		isTogether?: boolean;
 	};
+	/** Asked before each deal: the symbol that has to be the match, or one that has to stay off the disks. Every deal is a whole new table then. */
+	getWanted?: () => { match?: number; without?: number };
+	/** How many times longer Shuffle waits, for slow readers. */
+	shuffleCalm?: number;
 	onMatch?: (point: Point, symbol: number) => void;
 	onMiss?: (point: Point) => void;
 	/** The disks changed for any reason other than a match. */
@@ -112,6 +116,7 @@ export class Board {
 	private readonly resizer: ResizeObserver;
 	private room = { width: 0, height: 0 };
 	private match = -1;
+	private wanted: { match?: number; without?: number } = {};
 	/** How many symbols each disk has now. */
 	private size: number;
 	private diskSize = 0;
@@ -167,6 +172,9 @@ export class Board {
 	private pickByLevel<T>(kind: AttackKind, levels: readonly T[]) {
 		return levels[Math.min(levels.length, this.attacks.get(kind) ?? 1) - 1] as T;
 	}
+	private getShuffleSeconds() {
+		return this.pickByLevel("shuffle", SHUFFLE_SECONDS) * (this.options.shuffleCalm ?? 1);
+	}
 	private get realDisks() {
 		return this.options.realDisks ?? 2;
 	}
@@ -185,12 +193,19 @@ export class Board {
 	/* Dealing */
 
 	private deal() {
+		this.wanted = this.options.getWanted?.() ?? {};
 		const { match, disks } = dealTable(
-			{ symbolsPerDisk: this.size, realDisks: this.realDisks, decoys: this.decoys },
+			{ symbolsPerDisk: this.size, realDisks: this.realDisks, decoys: this.decoys, ...this.wanted },
 			this.match < 0 ? undefined : this.match,
 		);
 		this.match = match;
 		this.replaceAll(disks);
+	}
+
+	/** For symbols that join the disks on the table. */
+	private createDrawer() {
+		const { without } = this.wanted;
+		return createDrawer([...this.disks.flatMap(({ symbols }) => symbols), ...(without === undefined ? [] : [without])]);
 	}
 
 	private dealNext(tapped: Disk) {
@@ -198,7 +213,7 @@ export class Board {
 		const kept = this.disks.find((disk) => disk === this.newest) ?? this.disks.find((disk) => disk !== tapped);
 		const leaving = this.disks.find((disk) => disk !== kept);
 		// With decoys or three real disks everything changes, or the disk that stayed would give it away
-		if (this.decoys > 0 || this.realDisks > 2 || !kept || !leaving) {
+		if (this.decoys > 0 || this.realDisks > 2 || this.options.getWanted || !kept || !leaving) {
 			this.deal();
 			return;
 		}
@@ -209,6 +224,11 @@ export class Board {
 		leaving.element.replaceWith(next.element);
 		this.disks = this.disks.map((disk) => (disk === leaving ? next : disk));
 		this.keepClearOfFinger();
+	}
+
+	/** Takes everything away and deals again, because nobody was in time. */
+	redeal() {
+		this.deal();
 	}
 
 	/** Shows disks dealt somewhere else, for the rival in an online battle. */
@@ -329,7 +349,7 @@ export class Board {
 	setSize(size: number) {
 		if (size === this.size || this.options.isRemote) return;
 		this.size = size;
-		const draw = createDrawer(this.disks.flatMap(({ symbols }) => symbols));
+		const draw = this.createDrawer();
 		for (const disk of this.disks) {
 			const before = disk.symbols;
 			const leaving = shuffled(before.filter((symbol) => symbol !== this.match)).slice(
@@ -483,7 +503,7 @@ export class Board {
 		for (const kind of changed) this.element.dataset[kind] = String(next.get(kind) ?? 0);
 		for (const disk of this.disks) this.drawRing(disk, started.length > 0);
 		if (started.includes("spin")) this.spunFor = 0;
-		if (changed.includes("shuffle")) this.shuffleIn = this.pickByLevel("shuffle", SHUFFLE_SECONDS);
+		if (changed.includes("shuffle")) this.shuffleIn = this.getShuffleSeconds();
 		if (started.includes("swap")) this.swapIn = 0.4;
 		if (!next.has("jitter")) for (const { element } of this.disks) element.style.translate = "";
 		if (this.options.isRemote || !changed.includes("decoy")) return;
@@ -536,7 +556,7 @@ export class Board {
 
 	/** Decoys join and leave without touching the two disks the player is studying. */
 	private addDecoys(count: number) {
-		const draw = createDrawer(this.disks.flatMap(({ symbols }) => symbols));
+		const draw = this.createDrawer();
 		for (let i = 0; i < count; i++) {
 			const disk = createDisk({ symbolsPerDisk: this.size, isReal: false }, draw);
 			this.disks.splice(Math.floor(between(0, this.disks.length + 1)), 0, this.createDisk(disk, i));
@@ -559,11 +579,11 @@ export class Board {
 
 	/** New symbols on the same disks, without moving the disks themselves. */
 	private shuffleSymbols() {
-		this.shuffleIn = this.pickByLevel("shuffle", SHUFFLE_SECONDS);
+		this.shuffleIn = this.getShuffleSeconds();
 		if (!this.options.isMini) shoutShuffle(this.element);
 		if (this.options.isRemote) return;
 		const { match, disks } = dealTable(
-			{ symbolsPerDisk: this.size, realDisks: this.realDisks, decoys: this.decoys },
+			{ symbolsPerDisk: this.size, realDisks: this.realDisks, decoys: this.decoys, ...this.wanted },
 			this.match,
 		);
 		this.match = match;
