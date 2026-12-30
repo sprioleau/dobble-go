@@ -47,6 +47,7 @@ import {
 	TURN,
 	warmWorld,
 } from "./parts";
+import { JUMPS, SIDES } from "./reach";
 import { addWin, END, getReached, isBeaten as isBeatenIn, type MapName, readSave, writeSave } from "./save";
 import "./story.scss";
 import { findMatch } from "@/game/deal";
@@ -100,12 +101,12 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	const TUNES: Record<string, Tune> = {
 		donut: "rink",
 		flame: "camp",
-		noodle: "orchard",
+		noodle: "noodle",
 		cherry: "orchard",
-		studio: "rink",
+		studio: "studio",
 		eye: "light",
-		burger: "camp",
-		trick: "castle-arrive",
+		burger: "burger",
+		trick: "trick",
 		plant: "power",
 		king: "castle",
 	};
@@ -681,17 +682,6 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			.join("");
 	/** One picture, two fighters: where they stand, in the backdrop's own units. */
 	const SLICE_X = 56,
-		/** How high the head reaches, hat and all, for a body that is 1 tall. Most reach 1.15. */
-		HEADS: Record<string, number> = {
-			"slice-1": 1.27,
-			"hoot-1": 1.28,
-			"iris-1": 1.2,
-			"zap-1": 1.33,
-			"zap-2": 1.4,
-			king: 1.17,
-			"king-1": 1.24,
-			"king-2": 1.32,
-		},
 		HIT_STOP = 0.06;
 	type Play = {
 		destroy: () => void;
@@ -764,37 +754,66 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				title.style.whiteSpace = fits < 13 ? "" : "nowrap";
 			}
 			// Phones with a notch push everything down, so this is measured
-			const top = panel.offsetTop + (isBattle ? panel.offsetHeight + 2 : -2);
-			// About a fifth of the screen for the fight, and the rest for the disks
-			const tall = isBattle ? Math.max(128, size.h * 0.24 - 22) : Math.max(150, size.h * 0.235);
+			const top = panel.offsetTop + (isBattle ? panel.offsetHeight + 2 : -2),
+				under = panel.offsetTop + panel.offsetHeight + 5;
+			const { id: heroId, key = heroId } = slice.rig as { id: HeroId; key?: string };
+			const jump = JUMPS[key] ?? 1.7;
+			// About a fifth of the screen for the fight, and the rest for the disks. The hero jumps without touching the card
+			const tall = isBattle
+				? Math.max(128, size.h * 0.24 - 22)
+				: Math.max(150, size.h * 0.235, under - top + 68 * jump);
 			const bottom = scene.fit(size.w, size.h, top + tall, size.col);
 			const { scale } = scene;
+			const isRoomy = size.play > size.col * 1.2,
+				half = (isRoomy ? size.play : size.col) / 2 / scale;
+			// In the backdrop's own units
+			const left = 195 - half + 4 / scale,
+				right = 195 + half - 4 / scale;
+			const bossSides = SIDES[id]!,
+				room = bossSides.idle![isSlice ? 0 : 1] + 0.12;
+			let large = (tall * (isTwins ? (isBattle ? 0.86 : 0.72) : 0.98) * (TALL[id] ?? 1)) / scale;
+			// Beside the card, not behind it
+			if (!isBattle && !isRoomy)
+				large = Math.min(
+					large,
+					(right - (195 - half + (panel.offsetLeft + panel.offsetWidth) / scale)) / (room + 0.36),
+				);
 			spots.boss = {
-				x: isBattle ? (isTwins ? 236 : 206) : isTwins ? 292 : 298,
+				x: isRoomy
+					? 195 + Math.min(half - large * 0.55, isBattle ? 62 : 250)
+					: Math.min(isBattle ? (isTwins ? 236 : 226) : 298, right - large * room),
 				y: 306,
-				h: (tall * (isTwins ? (isBattle ? 0.86 : 0.72) : 0.98) * (TALL[id] ?? 1)) / scale,
+				h: large,
 			};
-			const { id: heroId, key = heroId } = slice.rig as { id: string; key?: string };
-			const head = HEADS[key] ?? 1.15;
 			const small =
 				(isBattle
 					? tall * 0.62 * (save.hero === "twins" ? 1.15 : save.hero === "king" ? 0.88 : 1)
-					: Math.min(88, (top + tall - panel.offsetTop - panel.offsetHeight - 7) / head)) / scale;
+					: Math.min(88, (top + tall - under) / jump)) / scale;
 			spots.slice = {
-				x: edgeX(scene, small, "left", save.hero === "king" && !isBattle ? 0.66 : heroWide),
+				x: isRoomy
+					? 195 - Math.min(half - small * 0.5, isBattle ? 160 : 260)
+					: edgeX(scene, small, "left", save.hero === "king" && !isBattle ? 0.66 : heroWide),
 				y: 306,
 				h: small,
 			};
-			if (size.play > size.col * 1.2) {
-				// A wide window has room for a wide fight
-				const half = size.play / 2 / scale;
-				spots.slice.x = 195 - Math.min(half - small * 0.5, isBattle ? 160 : 260);
-				spots.boss.x = 195 + Math.min(half - spots.boss.h * 0.55, isBattle ? 62 : 250);
-			}
+			/** Whoever swings an arm past the edge steps aside for as long as it takes. */
+			const keepIn =
+				(sides: (typeof SIDES)[string], { x, h }: { x: number; h: number }, isFlipped: boolean) =>
+				(clip: string) => {
+					const reach = sides[clip.startsWith("hit") ? "hit" : clip] ?? sides.idle!,
+						[back, front] = isFlipped ? [reach[1], reach[0]] : reach;
+					const over = Math.min(0, right - x - front * h);
+					return over || Math.max(0, Math.min(left - x + back * h, right - x - front * h));
+				};
+			boss.aside = keepIn(bossSides, spots.boss, isSlice);
+			slice.aside = keepIn(SIDES[heroId]!, spots.slice, heroFlip < 0);
 			boss.put({ ...spots.boss, flip: isSlice ? -1 : 1 });
 			slice.put({ ...spots.slice, flip: heroFlip });
 			// His glove has to arrive where the star lands
-			slice.reach = Math.max(0, spots.boss.x - spots.boss.h * 0.29 - spots.slice.x - small * 0.68);
+			slice.reach = Math.max(
+				0,
+				spots.boss.x - spots.boss.h * 0.29 - spots.slice.x - slice.aside("strike") - small * 0.68,
+			);
 			table.style.top = `${bottom}px`;
 			table.style.bottom = `${footer.offsetHeight + 2}px`;
 		};
@@ -1079,6 +1098,8 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			isOver = true;
 			pressure.end();
 			board.setStopped(true);
+			// The table stays laid until the ring closes
+			table.dataset.over = "true";
 			calm();
 			// The last blow still lands
 			for (const task of wait.splice(0)) if (task.keep) wait.push(task);
@@ -1829,6 +1850,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			},
 			play: (index: number, squad: Power[]) => when(loadLevel(), () => play(index, squad)),
 			updatePool,
+			dress,
 			LEVELS,
 			get SCENES() {
 				return SCENES;

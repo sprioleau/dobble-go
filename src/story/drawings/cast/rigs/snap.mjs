@@ -19,7 +19,7 @@ export const rest = {
 	faceX: 0, faceY: 0, eLx: 0, eLy: 0, eRx: 0, eRy: 0, lidL: 0.2, lidR: 0.08, low: 0, px: -0.5, py: 0.05, cross: 0, pr: 0.52,
 	bLy: 0, bLr: 12, bRy: -6, bRr: 4, mw: 62, mo: 0.3, mc: 0.9, ms: -0.8, teeth: 1, mx: 0, my: 0, blush: 0.6,
 	zoom: 0, btn: 0, cube: 0, strap: 0, expo: 0,              // lens pushed out, button pressed, cube tilt, strap swing, washed out by light
-	prn: 0, hold: 0, holdR: 0, phx: 40, phy: 190, phr: 0, pho: 0,       // photo: out of the slot 0..1, in the left hand, flying (place, turn, shown)
+	prn: 0, hold: 0, holdR: 0, phx: 40, phy: 190, phr: 0, pho: 0, p2x: 168, p2y: 250, p2r: 0, p2o: 0, p3x: 168, p3y: 250, p3r: 0, p3o: 0,       // photo: out of the slot 0..1, in the left hand, flying (place, turn, shown)
 	fls: 0, flR: 0, sw: 0, swA: 0,
 	dizzy: 0, spin: 0, stars: 0, starP: 0, zzz: 0, zt: 0, zap: 0, sparks: 0, sparkP: 0, q: 0,
 };
@@ -65,9 +65,12 @@ function draw(q) {
 	const stripes = `<path d="${W("M80 186L320 186L320 196L80 196Z")}" fill="${OR}"/><path d="${W("M80 196L320 196L320 204L80 204Z")}" fill="${C.yellow}"/>`;
 	const board = `<path d="${W("M80 262L320 262L320 300L80 300Z")}" fill="${K.WHITE}"/><path d="${W("M96 262L118 262L106 292L84 292ZM140 262L162 262L150 292L128 292ZM184 262L206 262L194 292L172 292ZM228 262L250 262L238 292L216 292ZM272 262L294 262L282 292L260 292Z")}" fill="${INK}"/>` + line(W("M80 262L320 262"));
 	const flower = (x, y, s, c) => [0, 72, 144, 216, 288].map((a) => `<path d="${W(K.ell(x + s * Math.cos(rad(a)), y + s * Math.sin(rad(a)), s * 0.72))}" fill="${c}"/>`).join("") + `<path d="${W(K.ell(x, y, s * 0.6))}" fill="${C.yellow}"/>`;
-	const shirt = `<path d="${W("M80 222C110 232 130 238 146 262L200 270L254 262C270 238 290 232 320 222L320 300L80 300Z")}" fill="${C.green}" stroke="${INK}" stroke-width="${IN}"/>` + flower(118, 256, 7.5, K.WHITE) + flower(284, 256, 7.5, K.WHITE) + flower(164, 282, 5.5, PK) + flower(238, 282, 5.5, PK);
+	const panels = "M80 206L122 208C132 236 158 266 193 279C228 266 252 236 262 208L320 206L320 300L80 300Z";
+	const flap = (d) => `<path d="${W(d)}" fill="#17a295" stroke="${INK}" stroke-width="${IN}" stroke-linejoin="round"/>`;
+	const shirt = `<path d="${W(panels)}" fill="${C.green}" stroke="${INK}" stroke-width="${IN}"/>` + line(W("M270 222C262 246 240 268 206 284")) + flower(113, 252, 7, K.WHITE) + flower(142, 273, 5, PK) + flower(285, 250, 7, K.WHITE) + flower(253, 274, 5, PK)
+		+ flap("M108 200L126 204C130 218 136 229 145 240L120 238Z") + flap("M278 200L258 204C254 218 248 229 239 240L266 238Z") + `<path d="${W(K.ell(254, 245, 2.8) + K.ell(237, 261, 2.8) + K.ell(216, 274, 2.8))}" fill="${C.cream}" stroke="${INK}" stroke-width="1.2"/>`;
 	const inside = `<path d="${W("M284 100L320 100L320 300L150 300C230 296 282 250 284 100Z")}" fill="${PK_D}"/><path d="${W("M112 158C112 138 122 128 142 127")}" fill="none" stroke="${PK_L}" stroke-width="7" stroke-linecap="round"/>`
-		+ layer(stripes, w0 * front) + wear(board, w1) + wear(shirt, w2);
+		+ layer(stripes, w0 * front) + wear(board, w1) + wear(shirt, w2 * front) + wear(`<path d="${W("M80 206L320 206L320 300L80 300Z")}" fill="${C.green}" stroke="${INK}" stroke-width="${IN}"/>` + flower(116, 252, 7, K.WHITE) + flower(284, 252, 7, K.WHITE) + flower(200, 262, 7, PK), w2 * (1 - front));
 	const body = shape(bodyD, PK, { inside: inside + layer(line(W("M80 204L320 204")), front * w0) + `<path d="${bodyD}" fill="${K.WHITE}" opacity="${n(p.expo)}"/>` });
 	const back = layer(shape(W("M140 142L260 142C266 142 270 146 270 152L270 214C270 220 266 224 260 224L140 224C134 224 130 220 130 214L130 152C130 146 134 142 140 142Z"), C.sky, { inside: `<path d="${W("M130 224L176 142L206 142L160 224Z")}" fill="#c9e2f5"/>` }) + line(W("M178 172L178 178M222 172L222 178M176 194C188 206 212 206 224 194"), OUT) + `<path d="${W(K.ell(146, 246, 7) + K.ell(172, 246, 7))}" fill="${OR}" stroke="${INK}" stroke-width="${IN}"/>`, 1 - front);
 	/* face: eyes ride on the lens, the slot is the grin */
@@ -83,20 +86,22 @@ function draw(q) {
 	const lip = mo[1] + 5, out = p.prn > 0.03 ? 1 : 0, print = layer(shape(`M${P(mo[0] - 40, lip)}L${P(mo[0] + 40, lip)}L${P(mo[0] + 40, lip + 80)}L${P(mo[0] - 40, lip + 80)}Z`, "none", { line: 0, inside: photo(mo[0], lip - PH + p.prn * (PH - 2), 0) }) + line(`M${P(mo[0] - 27, lip)}L${P(mo[0] + 27, lip)}`, OUT), out * front * (p.zap > 0.5 ? 0 : 1));
 	const tache = wear(shape(K.tp((x, y) => fc(x, y), "M192 234C182 226 166 228 158 238C152 244 144 242 142 235C136 246 146 255 160 253C174 252 184 246 192 240C202 246 212 252 226 253C240 255 250 246 244 235C242 242 234 244 228 238C220 228 204 226 192 234Z"), INK, { line: IN }), w1 * (Math.abs(p.my) > 20 ? 0 : 1));
 	/* hats */
-	const beret = wear(line(W("M238 70L244 58"), OUT * 2) + shape(W("M170 104C168 76 204 62 240 66C284 70 308 90 298 110C292 122 262 126 230 124C196 122 172 118 170 104Z"), C.red, { inside: `<path d="${W("M268 60L320 60L320 130L236 130C270 122 280 100 268 60Z")}" fill="#d2501f"/><path d="${W("M184 98C190 86 202 80 214 78")}" fill="none" stroke="#ffb08a" stroke-width="7" stroke-linecap="round"/>` }), w1);
-	const sun = wear(shape(W("M190 100C190 66 206 52 236 52C268 52 282 68 282 100Z"), "#f7dd9a", { inside: `<path d="${W("M258 40L300 40L300 110L254 110C264 90 264 66 258 40Z")}" fill="#dfba68"/><path d="${W("M180 82L300 82L300 110L180 110Z")}" fill="${C.red}"/>` + line(W("M180 82L300 82")) }) + shape(W("M164 106C160 96 186 96 236 96C288 96 316 98 312 108C308 120 270 122 236 122C202 122 168 118 164 106Z"), "#f7dd9a", { inside: `<path d="${W("M262 90L330 90L330 130L250 130Z")}" fill="#dfba68"/>` }), w2);
+	const beretAt = (d) => K.tp((x, y) => warp(x + 14, y - 8), d);
+	const beret = wear(line(beretAt("M238 70L244 58"), OUT * 2) + shape(beretAt("M170 104C168 76 204 62 240 66C284 70 308 90 298 110C292 122 262 126 230 124C196 122 172 118 170 104Z"), C.red, { inside: `<path d="${beretAt("M268 60L320 60L320 130L236 130C270 122 280 100 268 60Z")}" fill="#d2501f"/><path d="${beretAt("M184 98C190 86 202 80 214 78")}" fill="none" stroke="#ffb08a" stroke-width="7" stroke-linecap="round"/>` }), w1);
+	const sunAt = (d) => K.tp((x, y) => warp(x + 14, y - 7), d);
+	const sun = wear(shape(sunAt("M190 100C190 66 206 52 236 52C268 52 282 68 282 100Z"), "#f7dd9a", { inside: `<path d="${sunAt("M258 40L300 40L300 110L254 110C264 90 264 66 258 40Z")}" fill="#dfba68"/><path d="${sunAt("M180 82L300 82L300 110L180 110Z")}" fill="${C.red}"/>` + line(sunAt("M180 82L300 82")) }) + shape(sunAt("M164 106C160 96 186 96 236 96C288 96 316 98 312 108C308 120 270 122 236 122C202 122 168 118 164 106Z"), "#f7dd9a", { inside: `<path d="${sunAt("M262 90L330 90L330 130L250 130Z")}" fill="#dfba68"/>` }), w2);
 	const xr = layer(`<path d="${bodyD}" fill="${INK}"/>` + line(W("M130 236L270 236M130 262L270 262M142 236L142 262M164 236L164 262M186 236L186 262M208 236L208 262M230 236L230 262M252 236L252 262"), OUT, C.cream) + line(W("M168 188C168 162 226 162 226 188C226 214 168 214 168 188ZM150 146L160 156M160 146L150 156M230 146L240 156M240 146L230 156"), OUT, C.cream), p.zap);
 	const bone = ({ elbow }, s, w) => layer(line(`M${P(...s)}L${P(...elbow)}L${P(...w)}`, OUT, C.cream), p.zap);
 	/* hands, with the photo between the fingers */
 	const gL = K.glove(...wL, { r: k.rL, flip: -sg, hand: p.hL }), gR = K.glove(...wR, { r: k.rR, flip: sg, hand: p.hR });
 	const grip = K.place({ x: wL[0], y: wL[1], r: k.rL })(26, 0), pa = k.rL + 90 + p.holdR, pf = K.place({ x: grip[0], y: grip[1], r: pa })(0, -PH + 6), held = layer(photo(pf[0], pf[1], pa), p.hold);
 	const aL = armL.to(k.rL) + bone(armL, k.sL, wL), aR = armR.to(k.rR) + bone(armR, k.sR, wR);
-	const fig = strap + legs + shoes + layer(aL, 1 - p.aLf) + layer(aR, 1 - p.aRf) + B(lugs + button + cube + body + back + layer(blush + lens + eyes, front) + layer(mouth, front) + layer(tache, front) + layer(brows, front) + print + xr + beret + sun) + layer(aL, p.aLf) + layer(aR, p.aRf) + held + gL + gR;
+	const fig = strap + legs + shoes + layer(aL, 1 - p.aLf) + layer(aR, 1 - p.aRf) + B(lugs + button + cube + body + back + layer(blush + lens + eyes, front) + layer(mouth, front) + layer(tache, front) + print + xr + beret + sun + layer(brows, front * (p.zap > 0.5 ? 0 : 1))) + layer(aL, p.aLf) + layer(aR, p.aRf) + held + gL + gR;
 	/* effects */
 	const root = rootOf(p), top = root(toRoot(...warp(206, 92))), fl = root(toRoot(...warp(138, 96))), fr = p.fls * 40;
 	let st = "", s2 = ""; for (let i = 0; i < 16; i++) { const a = rad(p.flR + i * 22.5), q0 = i % 2 ? 0.52 : i % 4 ? 0.78 : 1; st += (i ? "L" : "M") + P(fl[0] + fr * q0 * Math.cos(a), fl[1] + fr * q0 * Math.sin(a)); s2 += (i ? "L" : "M") + P(fl[0] + fr * q0 * 0.62 * Math.cos(a), fl[1] + fr * q0 * 0.62 * Math.sin(a)); }
 	const flash = layer(shape(st + "Z", C.yellow) + `<path d="${s2}Z" fill="${K.WHITE}"/>`, p.fls > 0.4 ? 1 : 0), cx = 200 + p.x + p.bx;
-	const fx = flash + layer(photo(p.phx, p.phy, p.phr, 1.1), p.pho) + K.swoosh(cx, 170 + p.y, { r: 142, ry: 26, a0: p.swA, a1: p.swA + 150, op: p.sw, width: 20 }) + K.swoosh(cx, 262 + p.y, { r: 136, ry: 24, a0: p.swA + 170, a1: p.swA + 330, op: p.sw, width: 18 })
+	const fx = flash + [[p.p3x, p.p3y, p.p3r, p.p3o], [p.p2x, p.p2y, p.p2r, p.p2o]].map(([x, y, a, o]) => layer(photo(x, y, a, K.clamp(0.5 + (168 - x) / 130, 0.5, 1.1)), o)).join("") + layer(photo(p.phx, p.phy, p.phr, 1.1), p.pho) + K.swoosh(cx, 170 + p.y, { r: 142, ry: 26, a0: p.swA, a1: p.swA + 150, op: p.sw, width: 20 }) + K.swoosh(cx, 262 + p.y, { r: 136, ry: 24, a0: p.swA + 170, a1: p.swA + 330, op: p.sw, width: 18 })
 		+ K.orbit(top[0], top[1] - 10, { op: p.stars, phase: p.starP, rx: 84 }) + K.zzz(top[0] + 74, top[1] - 6, { op: p.zzz, t: p.zt }) + K.sparks(200 + p.x, 205 + p.y, { op: p.sparks, phase: p.sparkP, r: 152, ry: 140 }) + K.qmark(top[0] + 96, top[1] - 20, { op: p.q, s: 1.8, r: 12 });
 	return K.shadow(200 + p.x + p.bx * 0.4, 361, { rx: 86, lift: -p.y }) + joint(...PIV, { x: p.x, y: p.y, r: p.r }, joint(200, 210, { r: p.tumble }, fig)) + fx;
 }
@@ -115,7 +120,7 @@ const spring = {
 	strap: { drive: (p) => lean(p) - 0.6 * (p.y + p.by), k: 120, c: 6, gain: 1, max: 26 },
 	cube: { drive: (p) => lean(p), k: 230, c: 8, gain: -0.4, max: 9 },
 };
-const step = ["outfit", "hL", "hR", "aLf", "aRf", "hold", "pho"];
+const step = ["outfit", "hL", "hR", "aLf", "aRf", "hold", "pho", "p2o", "p3o"];
 const mk = (dur, opt, rows) => clip(rest, dur, { spring, step, ...opt }, rows);
 const blink = (t, a = rest.lidL, b = rest.lidR) => [[t - 0.07, { lidL: a, lidR: b }], [t, { lidL: 1, lidR: 1 }, "in"], [t + 0.1, { lidL: a, lidR: b }, "out"]];
 const L0 = { aLx: 56, aLy: 214, aLs: 1, hLr: 200 }, R0 = { aRx: 316, aRy: 262, aRs: -1, hRr: 150 };
@@ -143,6 +148,8 @@ clips.attack = mk(0.8, { from: endPose({ rest, clips }, "windup") }, [
 	[0.03, { btn: 1, aRy: 116, sy: 0.87, sx: 1.1 }, "in"], [0.05, { prn: 0.95 }], [0.051, { prn: 0 }, "hold"], [0.05, { hold: 1, holdR: 60 }], [0.05, { fls: 0, flR: 0 }], [0.085, { fls: 1.1, flR: 6 }, "line"], [0.2, { fls: 0.95, flR: 16 }], [0.3, { fls: 0, flR: 24 }], [0.32, { flR: 0 }, "hold"],
 	[0.1, { bx: -14, br: -9, sy: 1.07, sx: 0.95, bend: -4, aLx: 40, aLy: 236, aLs: 0.5, hLr: 185, btn: 0, aRy: 98, mo: 0.9, mw: 58, mc: 0.9, lidL: 0, lidR: 0, low: 0.1, bLy: -5, bRy: -8, bLr: 6, bRr: -4, holdR: 60 }, "line"],
 	[0.15, { bx: -15, br: -10, sy: 1, sx: 0.98, bend: -10, aLx: 22, aLy: 172, aLs: 0.3, hLr: 196, zoom: 0 }, "out"], [0.12, { aLf: 0 }], [0.134, { hold: 0, hL: H.splay, pho: 1 }], [0.12, { phx: -20, phy: 178, phr: 30 }, "hold"], [0.134, { phx: -20, phy: 178, phr: 30 }], [0.46, { phx: -230, phy: 150, phr: -340 }, "line"], [0.46, { pho: 0 }], [0.48, { phx: 40, phy: 190, phr: 0 }, "hold"],
+	[0.2, { p2o: 1, p2x: 168, p2y: 250, p2r: 40 }, "hold"], [0.5, { p2x: -230, p2y: 222, p2r: 420 }, "line"], [0.5, { p2o: 0 }], [0.52, { p2x: 168, p2y: 250, p2r: 0 }, "hold"],
+	[0.267, { p3o: 1, p3x: 168, p3y: 250, p3r: -30 }, "hold"], [0.567, { p3x: -230, p3y: 78, p3r: -390 }, "line"], [0.567, { p3o: 0 }], [0.6, { p3x: 168, p3y: 250, p3r: 0 }, "hold"],
 	[0.32, { bx: -13, br: -9, sy: 1, sx: 1, bend: -6, aLx: 26, aLy: 186, hLr: 190, ...PRESS, aRy: 100, mo: 0.8 }], [0.4, { hR: H.fist }],
 	[0.54, { bx: -6, br: -5, bend: 2, aLx: 46, aLy: 220, hLr: 200, aLs: 1, aRx: 326, aRy: 200, aRs: -0.2, hRr: 180, mo: 0.35, ms: -1.4, lidL: 0.35, lidR: 0.25, low: 0.25 }], [0.64, { hL: H.point }], [0.7, { ...R0, ...L0 }],
 ]);
@@ -169,8 +176,8 @@ clips.hitBlink = mk(1.5, { shake: [{ p: "bx", t0: 1.22, t1: 1.4, amp: 2.6, hz: 1
 	[0.46, { lidL: 1, lidR: 1, mo: 0.9, mw: 34, teeth: 0, mc: 0, sy: 1.04, sx: 0.97, br: 4, bend: 12, aLx: 60, aLy: 252, hLr: 120, aRx: 330, aRy: 272, hRr: 70 }], [0.6, { mo: 0.9, prn: 0 }],
 	[0.72, { mo: 0.1, mw: 50, prn: 0.1, sy: 0.96, sx: 1.03, br: -5, bend: -4, bx: -4 }], [0.86, { prn: 0.6 }], [0.98, { prn: 0.12 }], [0.6, { zzz: 0, zt: 0 }], [0.76, { zzz: 1 }], [1.02, { zzz: 1, zt: 1 }, "line"], [1.06, { zzz: 0 }], [1.08, { zt: 0 }, "hold"],
 	[1.04, { br: -13, bend: -16, bx: -10, sy: 0.95, sx: 1.04, prn: 0.3, y: 0, fls: 0, ...pin("lidL", "lidR", "mo", "mw", "pr", "aLx", "aLy", "aRx", "aRy", "hLr", "hRr", "aRs", "bLy", "bRy", "teeth") }, "in"],
-	[1.1, { fls: 0.8 }, "line"], [1.24, { fls: 0 }], [1.12, { br: 4, bend: 10, bx: 4, y: -14, sy: 1.08, sx: 0.94, prn: 0, lidL: 0, lidR: 0, pr: 0.32, mo: 0.7, mw: 36, bLy: -5, bRy: -9, hL: H.splay, hR: H.splay, py: 0, zoom: 1.4 }, "out"], [1.19, { aLx: 44, aLy: 168, hLr: 210, aRx: 350, aRy: 166, aRs: -0.4, hRr: -30 }],
-	[1.21, { y: 0, sy: 0.94, sx: 1.05 }, "in"], [1.32, { sy: 1, sx: 1, bx: 0, br: -3, bend: 4, lidL: 0.2, lidR: 0.08, mo: 0.2, mc: 0.4, pr: 0.52, zoom: 0 }], [1.36, { hL: H.point, hR: H.fist }], [1.44, { ...L0, ...R0 }],
+	[1.1, { fls: 0.8 }, "line"], [1.24, { fls: 0 }], [1.17, { br: 4, bend: 10, bx: 4, y: -14, sy: 1.08, sx: 0.94, prn: 0, lidL: 0, lidR: 0, pr: 0.32, mo: 0.7, mw: 36, bLy: -5, bRy: -9, hL: H.splay, hR: H.splay, py: 0, zoom: 1.4 }], [1.1, pin("aLx", "aLy", "aRx", "aRy", "hLr", "hRr", "aRs")], [1.24, { aLx: 44, aLy: 168, hLr: 210, aRx: 350, aRy: 166, aRs: -0.4, hRr: -30 }],
+	[1.26, { y: 0, sy: 0.95, sx: 1.04 }, "in"], [1.35, { sy: 1, sx: 1, bx: 0, br: -3, bend: 4, lidL: 0.2, lidR: 0.08, mo: 0.2, mc: 0.4, pr: 0.52, zoom: 0 }], [1.36, { hL: H.point, hR: H.fist }], [1.44, { ...L0, ...R0 }],
 ]);
 
 /* He has muddled his own face: eyes under the lens, grin on top. He leans to check one side, then the other. */
@@ -207,7 +214,7 @@ clips.hitJitter = mk(1.3, { shake: [{ p: "x", t0: 0.06, t1: 0.84, amp: 3, hz: 15
 clips.defeat = mk(1.8, { hold: true }, [
 	[0.06, { bx: 10, br: 7, sx: 1.12, sy: 0.88, lidL: 1, lidR: 1, low: 0.4, mo: 0.7, mc: -0.8, mw: 54, ms: 0, zoom: -1, bLr: -16, bRr: 18, bLy: 3, bRy: 2, aLx: 48, aLy: 190, hLr: 205, hL: H.splay, aRx: 350, aRy: 190, aRs: -0.4, hRr: -20, hR: H.splay, x: 0, y: 0, by: 0 }, "out"], [0.05, pin("fLx", "fLy", "fRx", "fRy", "fLr", "fRr", "kL", "kR")],
 	[0.28, { y: -56, br: 11, bx: 0, sx: 0.95, sy: 1.05, aLx: 40, aLy: 150, aRx: 356, aRy: 150, fLx: 146, fLy: 352, fLr: 24, fRx: 254, fRy: 350, fRr: -24, lidL: 0, lidR: 0, low: 0, pr: 0.3, mo: 0.9, mw: 40, mc: 0, teeth: 0, bLy: -5, bRy: -8 }, "out"],
-	[0.5, { y: 0, x: 14, sy: 1.04, sx: 0.96, by: 6 }, "in"], [0.57, { by: 42, sy: 0.8, sx: 1.14, br: 3, bend: 0, fLx: 118, fRx: 286, fLy: 351, fRy: 351, fLr: 44, fRr: -44, kL: 0.6, kR: -0.6, aLx: 40, aLy: 222, aRx: 352, aRy: 222, lidL: 1, lidR: 1 }, "out"],
+	[0.5, { y: 0, x: 14, sy: 1.04, sx: 0.96, by: 6 }, "in"], [0.5, pin("lidL", "lidR")], [0.57, { by: 42, sy: 0.8, sx: 1.14, br: 3, bend: 0, fLx: 118, fRx: 286, fLy: 351, fRy: 351, fLr: 44, fRr: -44, kL: 0.6, kR: -0.6, aLx: 40, aLy: 222, aRx: 352, aRy: 222, lidL: 1, lidR: 1 }, "out"],
 	[0.7, { by: 34, sy: 1.02, sx: 0.98, y: -7 }, "out"], [0.82, { by: 42, sy: 0.92, sx: 1.06, y: 0, dizzy: 0 }, "in"], [0.84, { dizzy: 1, lidL: 1, lidR: 1, stars: 0, prn: 0 }], [0.94, { stars: 1, lidL: 0, lidR: 0, pr: 0.5, sy: 0.97, sx: 1.03, br: 7, mo: 0.12, mw: 56, mc: 0.4, bLr: -14, bRr: 16, bLy: 0, bRy: -4, aLx: 52, aLy: 262, hLr: 130, aRx: 344, aRy: 262, hRr: 50, aRs: -1, zoom: 0 }], [0.96, { hL: H.open, hR: H.open }], [0.6, { spin: 0, starP: 0 }], [1.8, { spin: -1200, starP: 520 }, "out"],
 	[1.12, { prn: 0.25, br: 4 }], [1.2, { prn: 0.25 }], [1.32, { prn: 0.6, br: -4 }], [1.4, { prn: 0.6, ...pin("aLx", "aLy", "aRx", "aRy", "hLr", "hRr") }], [1.52, { prn: 0.95 }], [1.62, { aLx: 40, aLy: 214, hLr: 215, aRx: 358, aRy: 214, aRs: -1, hRr: -35, br: 2, by: 40, sy: 1, sx: 1, mc: 0.8 }, "backOut"], [1.8, { br: 3 }],
 ]);

@@ -47,7 +47,7 @@ function frame(q) {
 	const body = { x: p.bx, y: p.by, r: p.br, sx: p.sx, sy: p.sy }, toRoot = K.through(...PIV, body), hx = (x) => CX + (x - CX) * p.tw;
 	const shL = warp(131, 210), shR = warp(269, 208), aL = [hx(p.aLx), p.aLy], aR = [hx(p.aRx), p.aRy];
 	const flip = p.tw < 0 ? -1 : 1, tone = { L: NIGHT, R: NIGHT }, [, w1, w2] = worn(p.outfit);
-	if (w1) { tone.L = C.yellow; tone.R = COOL; } if (w2) tone.L = tone.R = PLUM;
+	if (w1) { tone.L = C.yellow; tone.R = C.blue; } if (w2) tone.L = tone.R = PLUM;
 	const armL = K.limb(...shL, ...aL, { len: ARM, side: p.aLs * flip, width: 12, color: tone.L }), armR = K.limb(...shR, ...aR, { len: ARM, side: p.aRs * flip, width: 12, color: tone.R });
 	const gl = armL.angle + p.hLr * flip, gr = armR.angle + p.hRr * flip;
 	const feet = [{ x: p.fLx, y: p.fLy, o: { r: p.fLr, flip: -1, s: 1 }, hip: toRoot(...warp(182, 288)), side: p.kL }, { x: p.fRx, y: p.fRy, o: { r: p.fRr, flip: 1, s: 1 }, hip: toRoot(...warp(218, 288)), side: p.kR }];
@@ -65,7 +65,7 @@ function draw(q) {
 	const { p, warp, body, toRoot, aL, aR, armL, armR, gl, gr, flip, feet, tone } = frame(q), [own, w1, w2] = worn(p.outfit);
 	const W = (d) => K.tp(warp, d), tk = Math.max(0.05, Math.abs(p.tw)), front = p.tw > 0 ? 1 : 0, layer = (s, op) => `<g opacity="${n(op)}">${s}</g>`;
 	/* legs and shoes */
-	const shoeC = w1 ? [{ color: COOL, dark: COOL_D }, { color: C.yellow, dark: "#e0b400" }] : w2 ? [{ color: C.yellow, dark: "#e0b400" }, { color: C.yellow, dark: "#e0b400" }] : [{ color: WARM, dark: WARM_D }, { color: WARM, dark: WARM_D }];
+	const shoeC = w1 ? [{ color: C.blue, dark: BACK_D }, { color: C.yellow, dark: "#e0b400" }] : w2 ? [{ color: C.yellow, dark: "#e0b400" }, { color: C.yellow, dark: "#e0b400" }] : [{ color: WARM, dark: WARM_D }, { color: WARM, dark: WARM_D }];
 	let legs = "", shoes = "";
 	feet.forEach((g, i) => { const o = { ...g.o, ...shoeC[i] }, a = K.shoeAnkle(g.x, g.y, o); legs += K.limb(...g.hip, ...a, { len: LEG, side: g.side, width: 12, color: i ? tone.R : tone.L, end: K.intoShoe(o) }).svg; shoes += K.shoe(g.x, g.y, o); });
 	/* the card */
@@ -91,14 +91,14 @@ function draw(q) {
 	/* bow tie, ruff, gold bow */
 	const bow = (col, dark, s) => { const b = (d) => W(K.tp((a, c) => [200 + a * s, 260 + c * s], d)); return shape(b("M0 0C-10 -13 -26 -17 -31 -13C-34 -6 -34 6 -31 13C-26 17 -10 13 0 0C10 13 26 17 31 13C34 6 34 -6 31 -13C26 -17 10 -13 0 0Z"), col, { inside: `<path d="${b("M-40 4C-20 4 -8 2 0 0C8 2 20 4 40 4L40 24L-40 24Z")}" fill="${dark}"/>` }) + shape(b("M-7 -7C-3 -9 3 -9 7 -7C9 -3 9 3 7 7C3 9 -3 9 -7 7C-9 3 -9 -3 -7 -7Z"), col); };
 	const ruffD = W("M121 246C140 238 160 246 200 247C240 246 260 238 279 246L287 270L266 264L255 288L236 270L219 294L200 273L181 294L164 270L145 288L134 264L113 270Z");
-	const ruff = shape(ruffD, C.yellow, { inside: `<path d="${W("M145 240L164 242L164 270L145 288L134 264ZM181 240L200 240L200 273L181 294L164 270ZM219 240L236 240L255 288L236 270L219 294L200 273ZM266 236L290 236L290 272L266 264Z")}" fill="${COOL}"/>` }) + shape(W(K.ell(145, 289, 5, 5)) + W(K.ell(181, 295, 5, 5)) + W(K.ell(219, 295, 5, 5)) + W(K.ell(255, 289, 5, 5)), WARM, { line: IN });
-	const collars = wear(bow(WARM, WARM_D, 1), own) + layer(wear(ruff, w1), 1) + wear(bow(C.yellow, "#e0b400", 1.12), w2);
+	const ruff = shape(ruffD, C.yellow, { inside: `<path d="${W("M145 240L164 242L164 270L145 288L134 264ZM181 240L200 240L200 273L181 294L164 270ZM219 240L236 240L255 288L236 270L219 294L200 273ZM266 236L290 236L290 272L266 264Z")}" fill="${C.blue}"/>` }) + shape(W(K.ell(145, 289, 5, 5)) + W(K.ell(181, 295, 5, 5)) + W(K.ell(219, 295, 5, 5)) + W(K.ell(255, 289, 5, 5)), WARM, { line: IN });
+	const collars = layer(wear(bow(WARM, WARM_D, 1), own) + wear(bow(C.yellow, "#e0b400", 1.12), w2), front) + wear(ruff, w1);
 	/* hats: seated on the top edge, tilting with it and lagging by themselves */
 	const h0 = warp(208, 93), hk = 0.35 + 0.65 * tk, hf = K.place({ x: h0[0] + p.hatX, y: h0[1] + p.hatY, r: (9 + p.bend * 0.5 + p.hatR) * flip }), HT = (d) => K.tp((a, b) => hf(a * hk * flip, b), d);
 	const topper = (col, dark, band) => shape(HT("M-31 -2C-31 -20 -35 -42 -39 -56C-14 -63 14 -63 39 -56C35 -42 31 -20 31 -2Z"), col, { inside: `<path d="${HT("M12 -70L50 -70L50 10L14 10C18 -20 20 -44 12 -70Z")}" fill="${dark}"/><path d="${HT("M-40 -21C-14 -15 14 -15 40 -21L40 -3L-40 -3Z")}" fill="${band}" stroke="${INK}" stroke-width="${IN}"/><path d="${HT("M-27 -50C-26 -42 -25 -36 -24 -30")}" fill="none" stroke="${K.WHITE}" stroke-width="5" stroke-linecap="round" opacity="0.55"/>` })
 		+ shape(HT("M-52 -5C-54 -12 -46 -13 -40 -9C-16 -2 16 -2 40 -9C46 -13 54 -12 52 -5C48 6 24 10 0 10C-24 10 -48 6 -52 -5Z"), col, { inside: `<path d="${HT("M14 -20L60 -20L60 20L20 20Z")}" fill="${dark}"/>` });
 	const hatStar = layer(K.star(...hf(-2 * hk * flip, -37), 14, { color: K.WHITE }), front);
-	const jl = p.hatR * 0.4, jester = shape(HT(`M-44 2C-50 -26 -62 -40 -82 ${n(-30 + jl)}C-74 -66 -34 -72 -16 -46C-14 -66 -8 -80 2 -88C12 -78 16 -64 18 -46C38 -72 76 -64 82 ${n(-28 - jl)}C62 -40 50 -26 44 2Z`), COOL, { inside: `<path d="${HT("M-44 10L-90 10L-90 -90L-16 -90L-16 -46C-20 -26 -20 -10 -18 10Z")}" fill="${WARM}"/><path d="${HT("M18 10L90 10L90 -90L18 -90L18 -46C22 -26 22 -10 20 10Z")}" fill="${C.yellow}"/>` + line(HT("M-16 -46C-20 -26 -20 -10 -18 10M18 -46C22 -26 22 -10 20 10")) })
+	const jl = p.hatR * 0.4, jester = shape(HT(`M-44 2C-50 -26 -62 -40 -82 ${n(-30 + jl)}C-74 -66 -34 -72 -16 -46C-14 -66 -8 -80 2 -88C12 -78 16 -64 18 -46C38 -72 76 -64 82 ${n(-28 - jl)}C62 -40 50 -26 44 2Z`), C.blue, { inside: `<path d="${HT("M-44 10L-90 10L-90 -90L-16 -90L-16 -46C-20 -26 -20 -10 -18 10Z")}" fill="${WARM}"/><path d="${HT("M18 10L90 10L90 -90L18 -90L18 -46C22 -26 22 -10 20 10Z")}" fill="${C.yellow}"/>` + line(HT("M-16 -46C-20 -26 -20 -10 -18 10M18 -46C22 -26 22 -10 20 10")) })
 		+ shape(HT("M-46 -5C-18 1 18 1 46 -5C52 -5 52 9 46 10C18 15 -18 15 -46 10C-52 9 -52 -5 -46 -5Z"), PLUM) + shape(HT(K.ell(-82, -26 + jl, 8, 8)) + HT(K.ell(2, -91, 8, 8)) + HT(K.ell(82, -24 - jl, 8, 8)), K.WHITE);
 	const hats = wear(topper(NIGHT, NIGHT_D, WARM), own) + wear(jester, w1) + wear(topper(C.yellow, "#e0b400", PLUM) + hatStar, w2);
 	/* cape of the stage star, behind everything */
@@ -109,11 +109,11 @@ function draw(q) {
 	const pc = [aL[0] + 17 * Math.cos(rad(gl)), aL[1] + 17 * Math.sin(rad(gl))], fan = [0, 1, 2, 3].map((i) => { const a = (flip < 0 ? 180 - p.fa : p.fa) + (i - 1.5) * 24 * p.fs, d = 31; return mini(pc[0] + d * Math.cos(rad(a)), pc[1] + d * Math.sin(rad(a)), a + 90, i, { s: 1.12 }); }).join("");
 	const zapS = `<g opacity="${n(p.zap)}"><path d="${cardD}" fill="${INK}"/><path d="${W("M200 238L200 280M176 250L224 250M181 264L219 264M187 278L213 278")}" fill="none" stroke="${C.cream}" stroke-width="${OUT}" stroke-linecap="round"/><path d="${W(K.tp((a, b) => [148 + a * 10, 124 + b * 10], SUIT.heart))}" fill="none" stroke="${C.cream}" stroke-width="${OUT}"/></g>`;
 	const aLs = armL.to(gl), aRs = armR.to(gr);
-	const bodyG = joint(...PIV, body, wear(cape, w2) + layer(aLs, 1 - p.aLf) + layer(aRs, 1 - p.aRf) + layer(faceCard, front) + layer(backCard, 1 - front) + layer(collars, front) + zapS + face + hats + layer(aLs, p.aLf) + layer(aRs, p.aRf) + layer(fan, p.fan) + gA + gB);
+	const bodyG = joint(...PIV, body, wear(cape, w2) + layer(aLs, 1 - p.aLf) + layer(aRs, 1 - p.aRf) + layer(faceCard, front) + layer(backCard, 1 - front) + collars + zapS + face + hats + layer(aLs, p.aLf) + layer(aRs, p.aRf) + layer(fan, p.fan) + gA + gB);
 	/* cards in the air */
 	const to = (pt) => { const w = world(p)(...toRoot(...pt)); return w; }, a0 = to([aR[0], aR[1] - 14]), a1 = to([aL[0], aL[1] - 14]);
 	let rif = ""; for (let i = 0; i < 7; i++) { const t = ((i / 7 + p.rifT) % 1 + 1) % 1, x = a0[0] + (a1[0] - a0[0]) * t, y = a0[1] + (a1[1] - a0[1]) * t - 165 * 4 * t * (1 - t); rif += layer(mini(x, y, -50 + 100 * (1 - t) + 40 * Math.sin(i), i, { tw: Math.cos(t * 9 + i), s: 0.95 }), K.clamp(Math.min(t, 1 - t) * 60)); }
-	let spr = ""; for (let i = 0; i < 9; i++) { const t = K.clamp(p.sprT * 1.6 - i * 0.07), u = i / 8, x = 34 - 215 * t * (0.75 + 0.25 * Math.sin(Math.PI * u)) + p.x, y = 150 - (130 - 210 * u) * t - 80 * Math.sin(Math.PI * t) + 40 * t * t; spr += layer(mini(x, y, -90 + 260 * t * (i % 2 ? 1 : -1) + i * 23, i, { tw: Math.cos(t * 11 + i), s: 1.3 }), t > 0 && t < 1 ? K.clamp((1 - t) * 6) : 0); }
+	let spr = ""; for (let i = 0; i < 9; i++) { const t = K.clamp(p.sprT * 1.72 - i * 0.085), u = i / 8, x = 34 - 215 * t * (0.75 + 0.25 * Math.sin(Math.PI * u)) + p.x, y = 150 - (130 - 210 * u) * t - 80 * Math.sin(Math.PI * t) + 40 * t * t + ((i * 2) % 3 - 1) * 34 * Math.min(1, t * 2); spr += layer(mini(x, y, -90 + 260 * t * (i % 2 ? 1 : -1) + i * 23, i, { tw: Math.cos(t * 11 + i * 2.1), s: 1.3 }), t > 0 && t < 1 ? K.clamp((1 - t) * 6) : 0); }
 	let rain = ""; for (let i = 0; i < 6; i++) { const t = K.clamp(p.rainT * 1.3 - i * 0.05), side = [-1, 1, -0.55, 0.6, -1.35, 1.3][i], x = 200 + p.x + side * (60 + 52 * Math.min(1, t * 1.6)) + 10 * Math.sin(t * 9 + i), y = Math.min(352, 90 - 90 * Math.sin(Math.min(1, t * 2) * Math.PI * 0.5) + 390 * t * t); const land = K.clamp((y - 330) / 22); rain += mini(x, y, (i * 57 + 300 * t) * (1 - land) + 90 * land, i, { tw: Math.cos(t * 10 + i) * (1 - land) + 0.35 * land, s: 1 }); }
 	const top = to(warp(205, 70)), cx = 200 + p.x, cy = 360 + p.y, gp = to([pc[0], pc[1] - 44]);
 	const fx = layer(rif, p.rif) + layer(spr, p.spray) + layer(rain, p.rain) + K.swoosh(cx + p.bx, cy - 150, { r: 132, ry: 34, a0: p.swA, a1: p.swA + 150, op: p.sw, width: 20 })
@@ -148,13 +148,13 @@ clips.idle = mk(2.6, { loop: true }, [
 clips.windup = mk(1.0, { hold: true, shake: [{ p: "bx", t0: 0.6, t1: 1, amp: 1.8, hz: 15, grow: 1 }, { p: "aLy", t0: 0.45, t1: 1, amp: 4, hz: 7 }, { p: "aRy", t0: 0.45, t1: 1, amp: 4, hz: 7, phase: Math.PI }] }, [
 	[0.1, { bx: -8, br: -2, sy: 1.04, sx: 0.97, aRx: 330, aRy: 200, aRs: 0.4 }], [0.16, { hL: H.open, hR: H.open }],
 	[0.14, { fan: 1, fs: 1 }], [0.24, { fan: 0, fs: 0.1 }], [0.2, { rif: 0, rifT: 0 }], [0.3, { rif: 1 }],
-	[0.42, { bx: 18, br: 9, bend: 12, curl: 14, sy: 0.9, sx: 1.08, aLx: 92, aLy: 214, aLs: -1, hLr: 30, aRx: 334, aRy: 176, aRs: 1, hRr: -40, lidL: 0.4, lidR: 0.4, low: 0.25, bLr: 18, bRr: -16, bLy: 5, bRy: 2, mo: 0.35, mc: 1, px: -0.9 }, "backOut"],
+	[0.42, { bx: 18, br: 9, bend: 12, curl: 14, sy: 0.9, sx: 1.08, aLx: 80, aLy: 216, aLs: -1, hLr: 30, aRx: 334, aRy: 176, aRs: 1, hRr: -40, lidL: 0.4, lidR: 0.4, low: 0.25, bLr: 18, bRr: -16, bLy: 5, bRy: 2, mo: 0.35, mc: 1, px: -0.9 }, "backOut"],
 	[0.6, { rifT: 0.9 }, "line"], [1.0, { bx: 23, br: 11, bend: 17, curl: 19, sy: 0.87, sx: 1.1, rifT: 2.6, fs: 0.1 }],
 ]);
 
 /* the whole card snaps forward and the pack flies out in a rainbow arc; a bow after it */
 clips.attack = mk(0.85, { from: endPose({ rest, clips }, "windup") }, [
-	[0.05, { rif: 0, aLx: 98, aLy: 236, aRx: 318, aRy: 210, fan: 0 }, "in"], [0.06, { rifT: 0 }, "hold"], [0.07, { hL: H.splay }],
+	[0.05, { rif: 0, aLx: 80, aLy: 252, aRx: 318, aRy: 210, fan: 0 }, "in"], [0.06, { rifT: 0 }, "hold"], [0.07, { hL: H.splay }],
 	[0.08, { spray: 0, sprT: 0 }], [0.1, { spray: 1 }, "hold"],
 	[0.13, { bx: -20, br: -9, bend: -26, curl: -8, sy: 1.08, sx: 0.94, aLx: 50, aLy: 178, aLs: -0.3, hLr: 0, aRx: 344, aRy: 150, aRs: 0.6, hRr: 0, lidL: 0, lidR: 0, low: 0, mo: 0.9, mw: 46, bLy: -6, bRy: -12, bLr: 0, bRr: 4 }, "line"],
 	[0.3, { aLx: 46, aLy: 140, bx: -24, br: -11, bend: -20 }, "out"], [0.66, { sprT: 1 }, "line"], [0.68, { spray: 0 }, "hold"], [0.7, { sprT: 0 }, "hold"],
@@ -172,13 +172,17 @@ clips.hit = mk(0.6, {}, [
 /* a card flips better than anyone: face, back, face, back, and then he cannot stand up */
 clips.hitSpin = mk(1.5, {}, [
 	[0.08, { sy: 1.05, sx: 0.96, lidL: 0, lidR: 0, pr: 0.34, mo: 0.6, mw: 26, mc: 0, ms: 0, bLy: -8, bRy: -12, aLx: 92, aLy: 236, aLs: 1, aRx: 310, aRy: 236, hR: H.splay }],
-	[0.1, { tw: 1, y: 0, sw: 0, swA: 180 }], [0.22, { tw: -1 }], [0.34, { tw: 1 }], [0.46, { tw: -1 }], [0.58, { tw: 1 }], [0.72, { tw: -1 }], [0.9, { tw: 1 }, "out"], [0.2, { sw: 0.8 }], [0.7, { sw: 0.8 }], [0.82, { sw: 0, swA: 1000 }, "line"], [0.84, { swA: 0 }, "hold"],
+	[0.12, pin("fLx", "fRx")], [0.1, { tw: 1, y: 0, sw: 0, swA: 180 }], [0.22, { tw: -1 }], [0.34, { tw: 1 }], [0.46, { tw: -1 }], [0.58, { tw: 1 }], [0.72, { tw: -1 }], [0.9, { tw: 1 }, "out"], [0.2, { sw: 0.8 }], [0.7, { sw: 0.8 }], [0.82, { sw: 0, swA: 1000 }, "line"], [0.84, { swA: 0 }, "hold"],
 	[0.3, { y: -20, aLx: 66, aLy: 200, aLs: -0.5, aRx: 334, aRy: 200, aRs: 0.5, fLx: 180, fRx: 220, br: 0, bend: 0, bx: 0 }, "out"], [0.7, { y: -20, fLx: 180, fRx: 220, ...pin("aLx", "aLy", "aRx", "aRy", "br", "bend", "bx") }],
 	[0.88, { y: 0, fLx: 150, fRx: 250 }, "in"], [0.95, { sy: 0.9, sx: 1.08, curl: 16 }, "out"],
 	[0.62, { dizzy: 0, spin: 0 }], [0.7, { dizzy: 1 }], [1.34, { dizzy: 1 }], [1.42, { dizzy: 0, spin: -900 }, "line"], [1.44, { spin: 0 }, "hold"],
 	[0.9, { stars: 0, starP: 0, mo: 0.3, mw: 34, mc: -0.2, bLr: -14, bRr: 16 }], [1.0, { stars: 1 }], [1.3, { stars: 1 }], [1.42, { stars: 0, starP: 420 }, "line"], [1.44, { starP: 0 }, "hold"],
-	[1.06, { sy: 1.02, sx: 0.98, bx: -14, br: -10, bend: -28, curl: 4, fLx: 138, aLx: 66, aLy: 226, aLs: -0.6, aRx: 340, aRy: 150, aRs: 0.8, ms: 1 }], [1.22, { bx: 13, br: 11, bend: 24, aLx: 66, aLy: 152, aRx: 334, aRy: 222, aRs: 0.5, ms: -1, sy: 1, sx: 1, fRx: 258 }],
-	[1.36, { bx: -4, br: 1, bend: -14, aLx: 72, aLy: 190, aLs: -1, mo: 0.2, fLx: 156, fRx: 246 }], [1.4, { hR: H.fist }], [1.36, pin("lidL", "lidR", "pr")], [1.42, { lidL: 1, lidR: 1, pr: 0.54 }],
+	[1.06, { sy: 1.02, sx: 0.98, bx: -14, br: -10, bend: -28, curl: 4, aLx: 66, aLy: 226, aLs: -0.6, aRx: 340, aRy: 150, aRs: 0.8, ms: 1 }], [1.22, { bx: 13, br: 11, bend: 24, aLx: 66, aLy: 152, aRx: 334, aRy: 222, aRs: 0.5, ms: -1, sy: 1, sx: 1 }],
+	[1.36, { bx: -4, br: 1, bend: -14, aLx: 72, aLy: 190, aLs: -1, mo: 0.2 }],
+	/* every step is a real step: the foot comes up, moves and is put down */
+	[0.96, { fLx: 150, fLy: 360 }], [1.01, { fLy: 346 }, "out"], [1.06, { fLx: 132, fLy: 360 }, "in"], [1.1, { fRx: 250, fRy: 360 }], [1.15, { fRy: 346 }, "out"], [1.2, { fRx: 266, fRy: 360 }, "in"],
+	[1.24, { fLx: 132, fLy: 360 }], [1.29, { fLy: 348 }, "out"], [1.34, { fLx: 160, fLy: 360 }, "in"], [1.36, { fRx: 266, fRy: 360 }], [1.41, { fRy: 348 }, "out"], [1.46, { fRx: 240, fRy: 360 }, "in"],
+	[1.4, { hR: H.fist }], [1.36, pin("lidL", "lidR", "pr")], [1.42, { lidL: 1, lidR: 1, pr: 0.54 }],
 ]);
 
 clips.hitBlink = mk(1.5, {}, [
@@ -196,8 +200,8 @@ clips.hitSwap = mk(1.4, { shake: [{ p: "bx", t0: 0.88, t1: 0.98, amp: 4, hz: 12 
 	[0.1, { sy: 0.95, sx: 1.05, curl: 12, lidL: 0.95, lidR: 0.95, low: 0.3, mw: 30, mc: 0, ms: 0, mo: 0, eLy: 6, eRy: 6, my: -8 }],
 	[0.2, { eLy: 42, eRy: 42, my: -78, sy: 1.04, sx: 0.97, curl: -4, lidL: 0, lidR: 0, low: 0, mw: 38, mc: 0.6, blush: 0 }, "backOut"],
 	[0.28, { q: 0, sy: 1, sx: 1, curl: 9, ...pin("pr", "py", "px", "bLy", "bRy", "mo") }], [0.36, { q: 1, pr: 0.38, py: -0.9, px: 0, bLy: 0, bRy: -3, bLr: -12, bRr: 14, mo: 0.6, mc: -0.1 }, "backOut"],
-	[0.3, pin("aRx", "aRy", "hRr", "aRs")], [0.4, { aRx: 336, aRy: 210, aRs: 0.4 }], [0.44, { hR: H.open }], [0.54, { aRx: 336, aRy: 168, aRs: 1, hRr: 30, aLx: 64, aLy: 170 }, "backOut"], [0.86, { aRx: 338, aRy: 164, aRs: 1 }],
-	[0.56, { px: 0.7 }], [0.74, { px: -0.7 }], [0.86, { px: 0 }],
+	[0.3, pin("aRx", "aRy", "hRr", "aRs")], [0.4, { aRx: 336, aRy: 210, aRs: 0.4 }], [0.44, { hR: H.open }], [0.54, { aRx: 336, aRy: 168, aRs: 1, hRr: 30, aLx: 60, aLy: 178 }, "backOut"], [0.74, { aRx: 330, aRy: 150, aLx: 76, aLy: 168 }], [0.88, { aRx: 338, aRy: 166, aRs: 1, aLx: 66, aLy: 176 }],
+	[0.36, pin("bx", "br", "bend")], [0.54, { bx: -9, br: -5, bend: -26, px: -0.8 }], [0.48, { px: -0.8 }], [0.62, { px: -0.8 }], [0.68, { px: 0.8 }], [0.76, { bx: 9, br: 10, bend: 12 }], [0.82, { px: 0.8 }], [0.9, { px: 0, bx: 0, br: 3, bend: -10 }],
 	[0.88, pin("lidL", "lidR", "low", "sy", "sx", "mw", "mo", "curl", "blush")], [0.96, { sy: 0.94, sx: 1.06, curl: 14, lidL: 1, lidR: 1, low: 0.4, eLy: 42, eRy: 42, my: -78, q: 1, mo: 0.2, mw: 28 }],
 	[1.06, { eLy: 0, eRy: 0, my: 0, sy: 1.05, sx: 0.96, curl: -2, q: 0, blush: 1 }, "backOut"], [1.14, { lidL: 0, lidR: 0, low: 0, py: 0, pr: 0.54, sy: 1, sx: 1, mo: 0, mw: 40, mc: 0.2, bLy: -5, bRy: -9 }],
 	...blink(1.24, 0, 0.14), [1.2, { aRx: 334, aRy: 190, aRs: 0.6 }], [1.28, { hR: H.fist }],
@@ -206,10 +210,10 @@ clips.hitSwap = mk(1.4, { shake: [{ p: "bx", t0: 0.88, t1: 0.98, amp: 4, hz: 12 
 /* too much limelight, even for him: hides behind his own fan, then peeps over it */
 const HIDE = { aLx: 206, aLy: 214, aLs: 1, hLr: -62, fa: -96, fs: 2 };
 clips.hitSpotlight = mk(1.5, { shake: [{ p: "bx", t0: 0.3, t1: 0.95, amp: 1.3, hz: 11 }] }, [
-	[0.04, { aLf: 1 }], [0.13, { ...HIDE, lidL: 1, lidR: 1, low: 0.4, br: 8, bx: 10, bend: 14, sy: 0.96, sx: 1.04, mo: 0.4, mc: -0.6, mw: 30, ms: 0, bLy: -4, bRy: -8, bLr: -12, bRr: 14, aRx: 336, aRy: 184, aRs: 0.9, hRr: 0 }, "backOut"], [0.06, { hR: H.splay }],
+	[0.04, { aLf: 1 }], [0.06, { aLx: 112, aLy: 292, aLs: 0.7 }], [0.15, { ...HIDE, lidL: 1, lidR: 1, low: 0.4, br: 8, bx: 10, bend: 14, sy: 0.96, sx: 1.04, mo: 0.4, mc: -0.6, mw: 30, ms: 0, bLy: -4, bRy: -8, bLr: -12, bRr: 14, aRx: 336, aRy: 184, aRs: 0.9, hRr: 0 }, "backOut"], [0.06, { hR: H.splay }],
 	[0.6, { ...HIDE, lidL: 1, lidR: 1, low: 0.4, bend: 14, br: 8, bx: 10, pr: 0.54 }], [0.7, { aLy: 246, lidL: 0.1, lidR: 1, low: 0.1, pr: 0.3, bLy: -10, px: -0.8, br: 5 }, "backOut"], [0.92, { aLy: 246, lidL: 0.1, pr: 0.3 }],
 	[1.0, { ...HIDE, lidL: 1, lidR: 1, low: 0.4, br: 9, bx: 12, bend: 18 }, "in"], [1.12, { ...HIDE, lidL: 1, lidR: 1, br: 9, bend: 18, bx: 12, ...pin("aRx", "aRy", "aRs", "mo", "mc") }],
-	[1.22, { aLf: 0, hR: H.fist }], [1.28, { aLx: 84, aLy: 226, aLs: -0.3, fa: -108, fs: 1, br: 2, bx: 0, bend: -13, lidL: 0.5, lidR: 0.5, low: 0.1, mo: 0, mc: 0.2, sy: 1, sx: 1 }], [1.38, { lidL: 1, lidR: 1 }], [1.45, { lidL: 0.14, lidR: 0.14, low: 0 }],
+	[1.29, { aLf: 0, hR: H.fist }], [1.2, { aLx: 140, aLy: 294, aLs: 1 }, "in"], [1.29, { aLx: 60, aLy: 270, aLs: 0 }, "out"], [1.42, { aLx: 72, aLy: 190, aLs: -1 }, "backOut"], [1.28, { fa: -108, fs: 1, br: 2, bx: 0, bend: -13, lidL: 0.5, lidR: 0.5, low: 0.1, mo: 0, mc: 0.2, sy: 1, sx: 1 }], [1.38, { lidL: 1, lidR: 1 }], [1.45, { lidL: 0.14, lidR: 0.14, low: 0 }],
 ]);
 
 clips.hitJitter = mk(1.3, { shake: [{ p: "x", t0: 0.06, t1: 0.8, amp: 6, hz: 15, phase: HP }, { p: "bend", t0: 0.06, t1: 0.8, amp: 16, hz: 7.5 }, { p: "x", t0: 0.96, t1: 1.1, amp: 2.5, hz: 15, decay: 0.5 }] }, [
@@ -229,8 +233,8 @@ clips.defeat = mk(1.8, { hold: true }, [
 	[0.54, { y: 0, x: 20, by: 0, fLy: 352, fRy: 352 }, "in"],
 	[0.62, { by: 42, sy: 0.8, sx: 1.12, curl: 24, bend: 8, fLx: 126, fRx: 280, fLy: 349, fRy: 349, fLr: 46, fRr: -46, aLx: 88, aLy: 262, aLs: 1, aRx: 316, aRy: 248, aRs: -1, hL: H.open, hR: H.open, lidL: 1, lidR: 1, low: 0.3, mo: 0.4, mc: -0.5, hatY: 0, hatR: 0, hatX: 0 }, "out"],
 	[0.74, { by: 32, sy: 1.02, sx: 0.98, curl: 0, y: -8, hatY: -26 }, "out"], [0.86, { by: 42, y: 0, sy: 0.92, sx: 1.05, curl: 12, hatY: 4, hatX: -22, hatR: -30 }, "in"],
-	[0.96, { sy: 0.97, sx: 1.02, bend: 12, br: 9, dizzy: 1, stars: 1, lidL: 0, lidR: 0, low: 0, mo: 0.25, mc: 0.3, mw: 34, ms: 1, bLr: -14, bRr: 16, bLy: -4, bRy: -8 }],
-	[0.6, { spin: 0, starP: 0 }], [1.32, { spin: -900, starP: 400 }, "out"], [1.22, { dizzy: 1, stars: 1, ...pin("px", "py", "pr") }], [1.34, { dizzy: 0, stars: 0, lidL: 0.2, lidR: 0.2, px: -0.7, py: 0, pr: 0.54 }],
+	[0.96, { sy: 0.97, sx: 1.02, bend: 12, br: 9, lidL: 0, lidR: 0, low: 0, mo: 0.25, mc: 0.3, mw: 34, ms: 1, bLr: -14, bRr: 16, bLy: -4, bRy: -8 }],
+	[0.86, { stars: 0, dizzy: 0 }], [0.92, { dizzy: 1 }, "hold"], [0.96, { stars: 1 }], [0.6, { spin: 0, starP: 0 }], [1.32, { spin: -900, starP: 400 }, "out"], [1.22, { dizzy: 1, stars: 1, ...pin("px", "py", "pr") }], [1.34, { dizzy: 0, stars: 0, lidL: 0.2, lidR: 0.2, px: -0.7, py: 0, pr: 0.54 }],
 	[1.3, { ...pin("aLx", "aLy", "aLs", "hLr", "fan", "bend", "br", "mo", "mc", "mw", "ms", "bLr", "bRr", "fs", "fa"), fs: 0.1 }], [1.4, { hL: H.fist, fan: 1 }], [1.56, { aLx: 70, aLy: 196, aLs: -1, hLr: 6, fan: 1, fs: 1, fa: -108, bend: -8, br: 5, mo: 0.2, mc: 1, mw: 46, ms: -1.2, bLr: -8, bRr: 6, bLy: -4, bRy: -10 }, "backOut"], [1.8, { glint: 0 }],
 ]);
 

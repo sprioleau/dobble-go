@@ -87,7 +87,7 @@ async function winFirstBoss(page: Page) {
 	await page.getByRole("button", { name: "Play", exact: true }).click();
 	await expect(page.locator(".countdown")).toHaveCount(0);
 	const skip = page.getByRole("button", { name: "Skip" });
-	for (let turn = 0; turn < 40 && !(await page.locator(".cinema").count()); turn++) {
+	for (let turn = 0; turn < 40 && !(await page.locator(".cinema, .stage[data-over]").count()); turn++) {
 		try {
 			await clickSymbol(page, (await getMatch(page)).match);
 		} catch {

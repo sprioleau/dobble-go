@@ -17,18 +17,19 @@ export const rest = {
 	eLx: 0, eLy: 0, eRx: 0, eRy: 0, lidL: 0.16, lidR: 0.16, low: 0, px: -0.45, py: 0.05, cross: 0, pr: 0.5,
 	bLy: 0, bLr: 8, bRy: -7, bRr: -14, mw: 48, mo: 0.3, mc: 0.95, ms: -0.7, teeth: 1, mx: 0, my: 0, blush: 0.6,
 	hair: 0, wave: 0, wob: 0, flop: 0, lock: 1, pin: 0, slurp: 0,     // hair: sway of the locks (deg); wave: phase; wob: how much; flop: curls go flat; pin: chopsticks tilt
-	whip: 0, whA: 180, whW: 0, whP: 0, ring: 0, ringT: 0,             // the noodle in his front hand: length, direction, wiggle, phase; ring: the wave he sends
+	whip: 0, whA: 180, whW: 0, whP: 0, ring: 0, ringT: 0, near: 0, sw: 0, swA: 200, // near: hands come toward us (over his eyes); sw: whirl streaks             // the noodle in his front hand: length, direction, wiggle, phase; ring: the wave he sends
 	dizzy: 0, spin: 0, stars: 0, starP: 0, zzz: 0, zt: 0, zap: 0, sparks: 0, sparkP: 0, q: 0,
 	outfit: 0,                                                       // 0 classic, 1 surfer, 2 night market chef
 };
 const FEET = [{ color: C.blue, dark: "#1f5fe0" }, { color: C.yellow, dark: "#e0b400" }, { color: "#3a4795", dark: "#2b3678" }];
 const warpOf = (p) => (x, y) => { const t = (292 - y) / 190, u = K.clamp((y - 150) / 142); return [200 + (x + p.bend * t * Math.abs(t) + p.hip * Math.sin(u * Math.PI * 0.5) * u - 200) * p.tw, y]; };
-const twOk = (q) => (Math.abs(q.tw) < 0.1 ? { ...q, tw: q.tw < 0 ? -0.1 : 0.1 } : q);
+const twOk = (q) => (Math.abs(q.tw) < 0.36 ? { ...q, tw: q.tw < 0 ? -0.36 : 0.36 } : q);
 function skeleton(p) {
 	const warp = warpOf(p), body = { x: p.bx, y: p.by, r: p.br, sx: p.sx, sy: p.sy }, T = K.through(...PIV, body), hx = (x) => 200 + (x - 200) * p.tw;
-	const shL = warp(126, 218), shR = warp(272, 216), ARM = p.hAbs ? 62 : 102, reach = (s, h) => { const dx = h[0] - s[0], dy = h[1] - s[1], d = Math.hypot(dx, dy) || 1, k = Math.min(1, 104 / d); return [s[0] + dx * k, s[1] + dy * k]; }; // an arm never stretches
+	const shL = warp(126, 218), shR = warp(272, 216), ARM = 102 - 14 * p.near, reach = (s, h) => { const dx = h[0] - s[0], dy = h[1] - s[1], d = Math.hypot(dx, dy) || 1, k = Math.min(1, 104 / d); return [s[0] + dx * k, s[1] + dy * k]; }; // an arm never stretches
+	const hip = warpOf({ ...p, tw: Math.abs(p.tw) }); // the hips stay over their own feet when he turns
 	const oL = { r: p.fLr, flip: -1, s: 1.02 }, oR = { r: p.fRr, flip: 1, s: 0.98 };
-	return { warp, body, T, ARM, shL, shR, hL: reach(shL, [hx(p.aLx), p.aLy]), hR: reach(shR, [hx(p.aRx), p.aRy]), hipL: T(...warp(172, 284)), hipR: T(...warp(230, 284)), oL, oR, anL: K.shoeAnkle(p.fLx, p.fLy, oL), anR: K.shoeAnkle(p.fRx, p.fRy, oR) };
+	return { warp, body, T, ARM, shL, shR, hL: reach(shL, [hx(p.aLx), p.aLy]), hR: reach(shR, [hx(p.aRx), p.aRy]), hipL: T(...hip(172, 284)), hipR: T(...hip(230, 284)), oL, oR, anL: K.shoeAnkle(p.fLx, p.fLy, oL), anR: K.shoeAnkle(p.fRx, p.fRy, oR) };
 }
 /** Every joint in page coordinates. */
 export function joints(q) {
@@ -47,16 +48,19 @@ function draw(q) {
 	const legs = lg(S.hipL, S.anL, p.kL, S.oL) + lg(S.hipR, S.anR, p.kR, S.oR), shoes = K.shoe(p.fLx, p.fLy, { ...S.oL, ...FEET[fit] }) + K.shoe(p.fRx, p.fRy, { ...S.oR, ...FEET[fit] });
 	/* arms */
 	const armL = K.limb(...S.shL, ...S.hL, { len: S.ARM, side: p.aLs, width: 12, color: ND }), armR = K.limb(...S.shR, ...S.hR, { len: S.ARM, side: p.aRs, width: 12, color: ND });
-	const rL = (p.hAbs ? 0 : armL.angle) + p.hLr, rR = (p.hAbs ? 0 : armR.angle) + p.hRr, gL = K.glove(...S.hL, { r: rL, flip: -1, hand: p.hL }), gR = K.glove(...S.hR, { r: rR, flip: 1, hand: p.hR });
+	const rL = (p.hAbs ? 0 : armL.angle) + p.hLr, rR = (p.hAbs ? 0 : armR.angle) + p.hRr, gL = K.glove(...S.hL, { r: rL, flip: -1, hand: p.hL, s: 1 + 0.25 * p.near }), gR = K.glove(...S.hR, { r: rR, flip: 1, hand: p.hR, s: 1 + 0.25 * p.near });
 	const svgL = armL.to(rL), svgR = armR.to(rR);
 	/* hair: curls behind the rim, locks over it */
 	const sway = p.hair * 0.22, curl = (x, y, r, k) => { const [cx, cy] = warp(x + sway * k, y + p.flop * (118 - y) * 0.55 + Math.sin(p.wave + k * 1.7) * (1.2 + p.wob * 2.6)), rr = r * (1 - p.flop * 0.16), e = (f, dx = 0) => K.ell(cx + dx, cy, Math.max(1, rr * f * (tk * 0.35 + 0.65)), rr * f * (1 - p.flop * 0.16));
-		return shape(e(1), ND, { inside: `<path d="M${V(cx + rr * 0.42, cy - 60)}L${V(cx + 70, cy - 60)}L${V(cx + 70, cy + 60)}L${V(cx, cy + 60)}Q${V(cx + rr * 0.8, cy + rr * 0.1)} ${V(cx + rr * 0.42, cy - 60)}Z" fill="${ND_D}"/>` }) + `<path d="${e(0.66)}${e(0.32)}" fill="none" stroke="${INK}" stroke-width="${IN}"/>`
+		return shape(e(1), ND, { inside: `<path d="M${V(cx + rr * 0.42, cy - 60)}L${V(cx + 70, cy - 60)}L${V(cx + 70, cy + 60)}L${V(cx, cy + 60)}Q${V(cx + rr * 0.8, cy + rr * 0.1)} ${V(cx + rr * 0.42, cy - 60)}Z" fill="${ND_D}"/>` }) + line(K.curve(Array.from({ length: 19 }, (_, i) => { const t = i / 18, a = rad(200 + k * 70 + t * 640), q = rr * (0.97 - 0.85 * t); return [cx + q * Math.cos(a) * (tk * 0.35 + 0.65), cy + q * Math.sin(a) * (1 - p.flop * 0.16)]; })))
 			+ `<path d="M${V(cx - rr * 0.8 * (tk * 0.35 + 0.65), cy - rr * 0.14)}Q${V(cx - rr * 0.66, cy - rr * 0.6)} ${V(cx - rr * 0.24, cy - rr * 0.79)}" fill="none" stroke="${ND_L}" stroke-width="4.5" stroke-linecap="round"/>`; };
 	const stick = (x0, x1, y1, w0) => { const a = warp(x0 + sway, 132 + p.flop * 6), f = K.place({ x: a[0], y: a[1], r: (Math.atan2(y1 - 132, (x1 - x0) * p.tw) * 180 / Math.PI) + p.pin + p.hair * 0.12 }), L = Math.hypot(x1 - x0, y1 - 132);
 		return shape(K.tp(f, `M0 ${-w0 * 0.6}L${n(L - 3)} ${-w0}C${n(L + 2)} ${-w0} ${n(L + 2)} ${w0} ${n(L - 3)} ${w0}L0 ${w0 * 0.6}Z`), STICK, { inside: `<path d="${K.tp(f, `M0 0L${n(L + 4)} 0L${n(L + 4)} ${w0 + 3}L0 ${w0 + 3}Z`)}" fill="${STICK_D}"/><path d="${K.tp(f, `M${n(L - 16)} ${-w0 - 2}L${n(L - 11)} ${-w0 - 2}L${n(L - 11)} ${w0 + 2}L${n(L - 16)} ${w0 + 2}Z`)}" fill="${C.yellow}"/>` }); };
 	const sticks = stick(238, 284, 26, 5.4) + stick(246, 318, 46, 5.4);
-	const curls = sticks + curl(262, 118, 27, 2) + curl(222, 92, 40, 1.4) + curl(160, 98, 45, 1);
+	/* a loose noodle from a to b in soft even waves, both ends showing */
+	const loose = (ax, ay, bx, by, amp, waves, k) => { const N = 14, l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l, ny = (bx - ax) / l; return strand(Array.from({ length: N + 1 }, (_, i) => { const t = i / N, o = Math.sin(t * waves * 2 * Math.PI + Math.sin(p.wave + k) * 0.35) * (amp + p.wob * 3), y = ay + (by - ay) * t + ny * o; return warp(ax + (bx - ax) * t + nx * o + sway * k, y + p.flop * (118 - y) * 0.5); }), 11.5); };
+	const curls = sticks + layer(loose(176, 70, 178, 20, 6, 1, 1.8) + loose(228, 66, 234, 22, 5.5, 1, 2), w2 ? 0 : 1) + curl(262, 118, 27, 2) + curl(222, 92, 40, 1.4) + curl(160, 98, 45, 1)
+		+ loose(112, 108, 204, 74, 8, 1.6, 1.1) + loose(172, 122, 262, 96, 8, 1.6, 1.4);
 	const lockP = (x, y, len, k, side) => { const [ax, ay] = warp(x, y), N = 7, L = len * p.lock, hs = side < 0 ? Math.min(p.hair, 6) : Math.max(p.hair, -10), out = []; for (let i = 0; i <= N; i++) { const t = i / N, a = rad(90 - hs * k * t), o = Math.sin(t * 6.2 + p.wave + k * 2) * (4.5 + p.wob * 7) * Math.min(1, t * 2); out.push([ax + (L * t * Math.cos(a) + side * 9 * Math.sin(Math.min(1, t * 2.6) * Math.PI / 2) + o) * (0.4 + 0.6 * tk), ay + L * t * Math.sin(a) - Math.sin(Math.min(1, t * 3) * Math.PI) * 5]); } return out; };
 	const locks = strand(lockP(268, 124, 58, 0.9, 1)) + strand(lockP(284, 126, 84, 1.1, 1)) + strand(lockP(130, 126, 46, 0.95, -1)) + strand(lockP(116, 126, 90, 1.15, -1));
 	/* the box: front, side panel, folded flap */
@@ -77,23 +81,23 @@ function draw(q) {
 		+ K.mouth(...mo, { w: p.mw * tk, open: p.mo, curve: p.mc, skew: p.ms, teeth: p.teeth, r: -4, drop: 26 }) + strand(slN, 9, sl > 0.03 ? 1 : 0), frontOp);
 	const zap = layer(`<path d="${boxD}" fill="${INK}"/><path d="${W("M120 136L140 158L234 158L252 136M247 136L242 210L238 284M128 284L150 262M232 284L214 262M262 160L276 160M260 190L274 190M259 220L272 220M258 250L270 250M122 200L132 200M124 224L134 224M126 248L136 248")}" fill="none" stroke="${C.cream}" stroke-width="${OUT}" stroke-linecap="round"/>`, p.zap);
 	/* outfit 1: board on his back, sunglasses up in the curls, flowered shorts. outfit 2: paper cap, striped apron, a string of lights on the rim */
-	const bf = (d) => K.tp((x, y) => warp(...K.place({ x: 178, y: 166, r: -13 })(x, y)), d);
-	const board = wear(shape(bf("M0 -178C38 -138 50 -80 50 -10C50 50 40 90 22 118L-22 118C-40 90 -50 50 -50 -10C-50 -80 -38 -138 0 -178Z"), C.pink, { inside: `<path d="${bf("M14 -190L70 -190L70 130L14 130Z")}" fill="#ff93c4"/><path d="${bf("M-70 -112L70 -136L70 -108L-70 -84ZM-70 -72L70 -96L70 -84L-70 -60Z")}" fill="${C.blue}"/>` + line(bf("M0 -178L0 118")) }), w1);
+	const bf = (d) => K.tp((x, y) => warp(...K.place({ x: p.tw > 0 ? 288 : 206, y: 158, r: 5 })(x, y)), d);
+	const boardS = shape(bf("M0 -166C36 -128 48 -76 48 -10C48 60 38 116 20 152C8 160 -8 160 -20 152C-38 116 -48 60 -48 -10C-48 -76 -36 -128 0 -166Z"), C.pink, { inside: `<path d="${bf("M20 -190L70 -190L70 170L8 170C40 90 44 -60 20 -190Z")}" fill="#ff93c4"/><path d="${bf("M-70 -84L70 -108L70 -80L-70 -56ZM-70 88L70 64L70 92L-70 116Z")}" fill="${C.blue}"/><path d="${bf("M-70 -44L70 -68L70 -58L-70 -34ZM-70 128L70 104L70 114L-70 138Z")}" fill="${C.yellow}"/>` + line(bf("M0 -166L0 158")) }), board = wear(layer(boardS, frontOp), w1), boardB = wear(layer(boardS, 1 - frontOp), w1);
 	const FL = (x, y, s = 1) => [0, 72, 144, 216, 288].map((a) => W(K.ell(x + 5.4 * s * Math.sin(rad(a)), y - 5.4 * s * Math.cos(rad(a)), 3.7 * s, 3.7 * s))).join("");
 	const shorts = wear(shape(boxD, "none", { inside: `<path d="${W("M100 262L250 266L300 262L300 300L100 300Z")}" fill="${C.green}"/><path d="${W("M249 266L300 262L300 300L246 300Z")}" fill="#01605a"/><path d="${FL(150, 281)}${FL(192, 284)}${FL(232, 281)}${FL(266, 282)}" fill="${C.pink}"/>` + line(W("M100 262L250 266L300 262")) }), w1);
 	const gx = (d) => K.tp((x, y) => warp(x + sway, y + p.flop * 14), d);
-	const shades = wear(shape(gx("M138 86C150 80 172 80 184 86L190 87L196 86C208 80 230 80 240 86C242 104 236 114 218 114C204 114 197 106 194 94L187 94C184 106 176 115 160 115C142 115 137 104 138 86Z"), "#1b2a58", { inside: `<path d="${gx("M148 90L158 88L150 106L146 102ZM204 90L214 88L206 105L202 101Z")}" fill="#6f8be8"/>` }), w1 * frontOp);
+	const bloom = (() => { const [x, y] = gx("M126 118").slice(1).split(" ").map(Number); return wear([0, 72, 144, 216, 288].map((a) => shape(K.ell(x + 10 * Math.sin(rad(a)), y - 10 * Math.cos(rad(a)), 8.5, 8.5), C.pink, { line: IN })).join("") + shape(K.ell(x, y, 5.5, 5.5), C.yellow, { line: IN }), w1); })();
 	const stripes = [0, 1, 2, 3].map((i) => W(`M${144 + i * 28} 262L${156 + i * 28} 262L${156 + i * 27} 300L${145 + i * 27} 300Z`)).join("");
 	const apron = wear(shape(boxD, "none", { inside: `<path d="${W("M100 262L252 266L300 262L300 300L100 300Z")}" fill="${C.red}"/><path d="${stripes}" fill="${C.cream}"/><path d="${W("M249 266L300 262L300 300L246 300Z")}" fill="${STICK_D}"/>` + line(W("M100 262L252 266L300 262")) }), w2);
-	const bulbs = wear(line(W("M112 129C132 141 150 141 168 131C190 142 212 142 230 131C250 141 270 140 288 129"), IN) + [[150, 137, C.yellow], [184, 136, C.pink], [214, 138, C.sky], [247, 136, C.red]].map(([x, y, c]) => shape(W(K.ell(x, y + 4, 5.6, 6.6)), c, { line: IN })).join(""), w2 * frontOp);
-	const cap = wear(shape(gx("M130 72C140 18 224 2 254 56L262 84C224 70 168 74 126 98Z"), C.blue, { inside: `<path d="${gx("M226 20L280 20L280 100L232 90Z")}" fill="#1f5fe0"/>` }) + shape(gx("M122 88C160 60 224 54 266 74L266 90C226 74 164 78 124 104Z"), C.cream), w2);
+	const cap = wear(shape(gx("M116 88L140 34C178 20 222 16 256 24L276 74C224 60 166 66 116 88Z"), K.WHITE, { inside: `<path d="${gx("M236 0L300 0L300 90L244 90Z")}" fill="#dfe3ee"/>` }) + line(gx("M140 34C176 42 220 40 256 24"))
+		+ shape(gx("M108 98L114 68C166 44 226 40 278 54L282 82C228 66 166 72 108 98Z"), K.WHITE, { inside: `<path d="${gx("M100 90L104 78C166 52 228 48 290 62L292 74C228 58 166 62 100 90Z")}" fill="${C.red}"/><path d="${gx("M248 40L300 40L300 96L252 96Z")}" fill="${INK}" opacity="0.1"/>` }), w2);
 	/* the whip */
 	const L = 150 * p.whip, wd = rad(p.whA), hs = K.place({ x: S.hL[0], y: S.hL[1], r: rL })(18, 0), whN = Array.from({ length: 16 }, (_, i) => { const t = i / 15, o = Math.sin(t * 9 - p.whP) * p.whW * Math.min(1, t * 2.2); return [hs[0] + Math.cos(wd) * L * t - Math.sin(wd) * o, hs[1] + Math.sin(wd) * L * t + Math.cos(wd) * o + p.whip * 10 * t * t * (1 - p.whW / 30)]; });
 	const whip = strand(whN, 12, p.whip > 0.04 ? 1 : 0);
-	const bodyG = joint(...PIV, S.body, board + layer(svgL, 1 - p.aLf) + layer(svgR, 1 - p.aRf) + curls + cap + shades + box + shorts + apron + layer(faceB, frontOp) + zap + bulbs + locks + face + layer(svgL, p.aLf) + layer(svgR, p.aRf) + whip + gL + gR);
-	/* the wiggle wave: three ripples that fly left */
-	const cx = 200 + p.x, rp = [0, 1, 2].map((i) => { const x = 4 - p.ringT * 70 + i * 22, h = 26 + p.ringT * 40 - i * 7; return `M${V(x, 196 - h)}C${V(x - 16, 196 - h * 0.5)} ${V(x + 12, 196 - h * 0.2)} ${V(x - 4, 196)}C${V(x - 18, 196 + h * 0.3)} ${V(x + 10, 196 + h * 0.6)} ${V(x - 2, 196 + h)}`; }).join("");
-	const wavefx = `<path d="${rp}" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity="${n(p.ring)}"/>`;
+	const bodyG = joint(...PIV, S.body, board + layer(svgL, 1 - p.aLf) + layer(svgR, 1 - p.aRf) + curls + cap + box + shorts + apron + boardB + layer(faceB, frontOp) + zap + locks + bloom + face + layer(svgL, p.aLf) + layer(svgR, p.aRf) + whip + gL + gR);
+	/* the wiggle wave: three big ripples that run ahead of the noodle, toward the hero */
+	const cx = 200 + p.x, rp = [0, 1, 2].map((i) => { const x0 = 18 - p.ringT * 92 - (i === 1 ? 16 : 0), y0 = 150 + i * 52, w = 52 + p.ringT * 34; return "M" + Array.from({ length: 19 }, (_, j) => { const t = j / 18; return V(x0 - w * t, y0 + Math.sin(t * 11 - p.ringT * 5 + i) * (7 + p.ringT * 9)); }).join("L"); }).join("");
+	const wavefx = `<path d="${rp}" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="${n(p.ring)}"/>` + K.swoosh(cx, 128 + p.y, { r: 128, ry: 34, a0: p.swA, a1: p.swA + 150, op: p.sw, width: 22 }) + K.swoosh(cx, 268 + p.y, { r: 120, ry: 34, a0: p.swA + 180, a1: p.swA + 330, op: p.sw, width: 24 });
 	const top = S.T(...warp(194, 52));
 	const fx = wavefx + K.orbit(top[0] + p.x, top[1] + p.y - 4, { op: p.stars, phase: p.starP, rx: 74 }) + K.zzz(top[0] + p.x - 76, top[1] + p.y + 6, { op: p.zzz, t: p.zt, dir: -1 }) + K.sparks(cx, 190 + p.y, { op: p.sparks, phase: p.sparkP, r: 148, ry: 145 }) + K.qmark(top[0] + p.x - 96, top[1] + p.y + 4, { op: p.q, s: 1.8, r: -12 });
 	return K.shadow(198 + p.x + p.bx * 0.4, 361, { rx: 80, lift: -p.y }) + joint(...PIV, { x: p.x, y: p.y, r: p.r }, joint(200, 205, { r: p.tumble }, legs + shoes + bodyG)) + fx;
@@ -118,23 +122,23 @@ clips.idle = mk(2.4, { loop: true }, [
 	[0.15, { sy: 0.95, sx: 1.04 }], [0.3, { bx: -9, br: -8, bend: 14, hip: 14, sy: 1.03, sx: 0.98, aLx: 52, aLy: 206, aRx: 330, aRy: 122 }, "out"], [0.45, { sy: 0.95, sx: 1.04 }],
 	[0.6, { bx: 9, br: 3, bend: -10, hip: -14, sy: 1.03, sx: 0.98, aLx: 66, aLy: 238, aRx: 346, aRy: 92 }, "out"], [0.75, { sy: 0.95, sx: 1.04 }],
 	[0.9, { bx: -9, br: -8, bend: 14, hip: 14, sy: 1.03, sx: 0.98, aLx: 52, aLy: 206, aRx: 330, aRy: 122 }, "out"], [1.05, { sy: 0.95, sx: 1.04 }], [1.2, { bx: 6, br: -1, bend: -4, hip: -8, sy: 1.02, sx: 0.99, aLx: 64, aLy: 236, aRx: 344, aRy: 98 }, "out"],
-	[0.45, { fRr: 0, fLr: 0 }], [0.3, { fRr: 14 }], [0.6, { fRr: 0, fLr: -14 }], [0.75, { fLr: 0 }], [0.9, { fRr: 14 }], [1.05, { fRr: 0 }],
+	[0.45, { fRr: 0, fLr: 0 }], [0.3, { fRr: -14 }], [0.6, { fRr: 0, fLr: 14 }], [0.75, { fLr: 0 }], [0.9, { fRr: -14 }], [1.05, { fRr: 0 }],
 	[1.32, { slurp: 0, mo: 0.3, mw: 48, px: -0.45, py: 0.05, mc: 0.95, teeth: 1 }], [1.4, { slurp: 1, mo: 0.42, mw: 18, mc: 0, teeth: 0, py: 0.7, px: -0.2 }, "out"], [1.6, { slurp: 0.9, bx: 0, br: -2, bend: 2, hip: 0, sy: 0.97, sx: 1.03 }], [1.86, { slurp: 0, mw: 13, sy: 1.05, sx: 0.96, py: 0.4, bLy: -6, bRy: -12 }, "in"], [1.9, { px: -0.2 }], [2.0, { px: 0.6, py: 0, mw: 22 }], [2.18, { px: 0.6, bLy: -6, bRy: -12 }], [2.3, { px: -0.45, py: 0.05, mo: 0.3, mw: 48, mc: 0.95, teeth: 1, bLy: 0, bRy: -7 }],
 	...blink(0.72),
 ]);
 
 /* Wiggle: he pulls a noodle out of his hair and swings it up behind him; hips coil, the noodle ripples faster */
 clips.windup = mk(1.0, { hold: true, shake: [{ p: "bx", t0: 0.5, t1: 1, amp: 2, hz: 15, grow: 1 }] }, [
-	[0.14, { bx: -6, br: -8, aLx: 78, aLy: 142, sy: 1.04, sx: 0.97, px: -0.9 }], [0.12, { hL: H.fist }], [0.14, { whip: 0, whA: 20, whW: 4, whP: 0 }], [0.22, { hLr: 0, aLs: 1 }],
-	[0.5, { bx: 20, br: 10, bend: -16, hip: -16, sy: 0.93, sx: 1.06, aLx: 72, aLy: 132, aLs: -0.7, whip: 0.85, whA: -34, whW: 11, aRx: 336, aRy: 250, hR: H.fist, hRr: 0, lidL: 0.3, lidR: 0.3, low: 0.2, bLr: 20, bRr: -22, bLy: 5, bRy: 2, mo: 0.35, mc: 1, fLr: 14 }, "backOut"],
-	[1.0, { bx: 26, br: 13, bend: -22, hip: -20, sy: 0.89, sx: 1.09, aLx: 78, aLy: 128, whip: 1, whA: -26, whW: 18, whP: 26, aRx: 338, aRy: 244, fLr: 18, wob: 0.5 }, "line"],
+	[0.14, { bx: -6, br: -8, aLx: 76, aLy: 128, sy: 1.04, sx: 0.97, px: -0.9 }], [0.12, { hL: H.fist }], [0.14, { whip: 0, whA: -70, whW: 4, whP: 0 }], [0.22, { hLr: 0, aLs: 1 }],
+	[0.5, { bx: 20, br: 10, bend: -16, hip: -16, sy: 0.93, sx: 1.06, aLx: 42, aLy: 152, aLs: -0.6, whip: 0.85, whA: -96, whW: 16, whP: 5, aRx: 336, aRy: 250, hR: H.fist, hRr: 0, lidL: 0.3, lidR: 0.3, low: 0.2, bLr: 20, bRr: -22, bLy: 5, bRy: 2, mo: 0.35, mc: 1, fLr: 14 }, "backOut"],
+	[1.0, { bx: 26, br: 13, bend: -22, hip: -20, sy: 0.89, sx: 1.09, aLx: 38, aLy: 150, whip: 1, whA: -102, whW: 24, whP: 13, aRx: 338, aRy: 244, fLr: 18, wob: 0.5 }, "line"],
 ]);
 clips.attack = mk(0.8, { from: endPose({ rest, clips }, "windup") }, [
-	[0.04, { bx: 12, br: 4, bend: -8, aLx: 66, aLy: 124, whA: -62, sy: 1.03, sx: 0.98, mo: 0.9, lidL: 0, lidR: 0, low: 0, fLr: 0 }, "in"],
+	[0.04, { bx: 12, br: 4, bend: -8, aLx: 44, aLy: 140, whA: -88, sy: 1.03, sx: 0.98, mo: 0.9, lidL: 0, lidR: 0, low: 0, fLr: 0 }, "in"],
 	[0.09, { bx: -12, br: -8, bend: 16, hip: 12, aLx: 34, aLy: 156, whA: -130, sy: 1.08, sx: 0.94, aLs: 0.2 }, "line"],
-	[0.15, { bx: -24, br: -14, bend: 22, hip: 18, aLx: 24, aLy: 218, whA: -184, whW: 24, sy: 0.95, sx: 1.05, mo: 1.1, mc: 0.6, aRx: 344, aRy: 150, hR: H.splay, aLs: 0.4 }, "line"],
+	[0.15, { bx: -24, br: -14, bend: 22, hip: 18, aLx: 24, aLy: 218, whA: -186, whW: 34, sy: 0.95, sx: 1.05, mo: 1.1, mc: 0.6, aRx: 344, aRy: 150, hR: H.splay, aLs: 0.4 }, "line"],
 	[0.16, { ring: 0, ringT: 0 }], [0.18, { ring: 0.95 }], [0.42, { ring: 0.8, ringT: 1 }, "out"], [0.48, { ring: 0 }], [0.49, { ringT: 0 }, "hold"],
-	[0.4, { whP: 52, whW: 15, bx: -20, br: -12, aLx: 26, aLy: 222, mo: 0.6, whA: -184 }, "line"],
+	[0.4, { whP: 23, whW: 32, bx: -20, br: -12, aLx: 26, aLy: 222, mo: 0.6, whA: -186 }, "line"],
 	[0.56, { whip: 0, whW: 4, aLx: 60, aLy: 180, bx: -8, br: -6, bend: 10, aLs: 1 }, "in"], [0.58, { whA: 180, whP: 0, hL: H.splay }, "hold"], [0.68, { aLx: 54, aLy: 236, hip: -6, bx: 3 }], [0.7, { hR: H.point }],
 ]);
 
@@ -147,7 +151,7 @@ clips.hit = mk(0.6, {}, [
 /* he turns the hit into a pirouette, noodles flying out, and only then finds out he is dizzy */
 clips.hitSpin = mk(1.5, {}, [
 	[0.08, { sy: 0.94, sx: 1.05, lidL: 0, lidR: 0, pr: 0.38, mo: 0.4, mw: 28, mc: 0, ms: 0, teeth: 0, bLy: -7, bRy: -10, aLx: 70, aLy: 200, aRx: 334, aRy: 190, hR: H.splay, hLr: 0, hRr: 0, aRs: -0.5 }],
-	[0.1, { tw: 1, y: 0 }], [0.22, { tw: -1 }], [0.34, { tw: 1 }], [0.46, { tw: -1 }], [0.58, { tw: 1 }], [0.72, { tw: -1 }], [0.9, { tw: 1 }, "out"],
+	[0.12, { fLx: 152, fRx: 244 }], [0.12, { sw: 0, swA: 200 }], [0.2, { sw: 0.85 }], [0.72, { sw: 0.8, swA: -460 }, "line"], [0.84, { sw: 0, swA: -580 }, "line"], [0.85, { swA: 200 }, "hold"], [0.1, { tw: 1, y: 0 }], [0.22, { tw: -1 }], [0.34, { tw: 1 }], [0.46, { tw: -1 }], [0.58, { tw: 1 }], [0.72, { tw: -1 }], [0.9, { tw: 1 }, "out"],
 	[0.3, { y: -24, aLx: 46, aLy: 166, aRx: 354, aRy: 164, fLx: 184, fRx: 212, br: 0, bend: 0, wob: 0.8, lock: 1.15 }, "out"], [0.7, { y: -24, fLx: 184, fRx: 212, lock: 1.15 }], [0.82, { fLx: 146, fRx: 248 }],
 	[0.88, { y: 0, fLx: 146, fRx: 248, sy: 1.04, sx: 0.97, lock: 1, wob: 0, ...pin("aLx", "aLy", "aRx", "aRy", "br", "bend") }, "in"], [0.95, { sy: 0.87, sx: 1.13, ...pin("bx") }, "out"],
 	[0.6, { dizzy: 0, spin: 0 }], [0.62, { dizzy: 1 }, "hold"], [1.34, { spin: -900, dizzy: 1 }, "line"], [1.26, { lidL: 0, lidR: 0 }], [1.34, { lidL: 1, lidR: 1 }], [1.35, { dizzy: 0, spin: 0 }, "hold"], [1.42, { lidL: 0.16, lidR: 0.16 }],
@@ -170,19 +174,19 @@ const SW = { eLy: 42, eRy: 42, my: -62, bLy: -4, bRy: -8 };
 clips.hitSwap = mk(1.4, {}, [
 	[0.1, { sy: 0.93, sx: 1.06, lidL: 1, lidR: 1, mw: 28, mc: 0, ms: 0, mo: 0, teeth: 0, eLy: 0, eRy: 0, my: 0 }], [0.133, SW, "hold"], [0.15, { lidL: 1, lidR: 1 }],
 	[0.22, { sy: 1.05, sx: 0.96, lidL: 0, lidR: 0, pr: 0.38, mw: 50, mo: 0.7, teeth: 1, bLr: -12, bRr: 14, px: 0 }, "backOut"], [0.3, { sy: 1, sx: 1, q: 0 }], [0.38, { q: 1, py: -0.9, cross: 0.4 }, "backOut"],
-	[0.5, { aLx: 72, aLy: 160, hLr: 20, aRx: 324, aRy: 150, hRr: -20, br: 6, bx: 5, bend: -6, mo: 0.25 }], [0.46, { hR: H.splay }], [0.6, { px: 0.6, cross: 0, mo: 0.7 }], [0.72, { br: -10, bx: -6, bend: 12, aLx: 62, aLy: 176, aRx: 332, aRy: 134, px: -0.6, mo: 0.25 }], [0.86, { br: 0, bx: 0, px: 0, py: -0.8, mo: 0.6 }],
+	[0.5, { aLx: 72, aLy: 160, hLr: 20, aRx: 324, aRy: 150, hRr: -20, br: 6, bx: 5, bend: -6, mo: 0.5 }], [0.46, { hR: H.splay }], [0.6, { px: 0.6, cross: 0, mo: 0.7 }], [0.72, { br: -10, bx: -6, bend: 12, aLx: 62, aLy: 176, aRx: 332, aRy: 134, px: -0.6, mo: 0.5 }], [0.86, { br: 0, bx: 0, px: 0, py: -0.8, mo: 0.6 }],
 	[0.88, { lidL: 0, lidR: 0, sy: 1, sx: 1, mw: 50, teeth: 1 }], [0.96, { sy: 0.93, sx: 1.07, lidL: 1, lidR: 1, mo: 0, mw: 28, teeth: 0, ...SW, q: 1 }], [0.99, { eLy: 0, eRy: 0, my: 0, bLy: 0, bRy: -7, q: 0 }, "hold"], [1.01, { lidL: 1, lidR: 1 }],
 	[1.1, { sy: 1.05, sx: 0.96, lidL: 0, lidR: 0, py: 0, pr: 0.5, mw: 44, mc: 0.3, bLy: -5, bRy: -10 }, "backOut"], [1.2, { sy: 1, sx: 1 }], [1.3, { hR: H.point }],
 ]);
 
 /* a dancer loves a spotlight, but this one is far too bright: hands up, one peek, no, then he shakes it off */
 clips.hitSpotlight = mk(1.5, { shake: [{ p: "bx", t0: 0.3, t1: 0.8, amp: 1.2, hz: 9 }] }, [
-	[0.07, { lidL: 1, lidR: 1, bx: 9, br: 3, bend: -10, sy: 0.95, sx: 1.05, mo: 0.5, mc: -0.7, mw: 42, ms: 0, bLr: -14, bRr: 16, aLx: 96, aLy: 230, aRx: 300, aRy: 190, hL: H.flat, hR: H.flat }, "out"],
-	[0.1, { aLf: 1, aRf: 1, hAbs: 1, hLr: -24, hRr: 200 }, "hold"],
-	[0.2, { aLx: 114, aLy: 208, hLr: -12, aLs: -1.2, aRx: 260, aRy: 204, hRr: 190, aRs: 1.2, bx: 14, br: 6, bend: -14, sy: 0.98, sx: 1.02 }, "backOut"], [0.8, { aLx: 114, aLy: 208, aRx: 260, aRy: 204, hLr: -12, hRr: 190, bx: 16, br: 7, bend: -16, lidL: 1, mo: 0.4 }],
-	[0.93, { aLx: 100, aLy: 178, hLr: -58, lidL: 0.3, low: 0, px: -0.8, pr: 0.34, mo: 0.15 }, "backOut"], [0.8, pin("low", "px", "pr")], [1.08, { aLx: 100, aLy: 178, hLr: -58, lidL: 0.3, lidR: 1, ...pin("aRx", "aRy", "hRr", "aLs", "aRs", "bx", "br", "bend") }],
-	[1.15, { lidL: 1, aLx: 84, aLy: 222, aRx: 310, aRy: 190, aLs: 0.4, aRs: -0.4 }], [1.16, { aLf: 0, aRf: 0, hAbs: 0, hLr: 0, hRr: 0, hL: H.splay, hR: H.splay }, "hold"],
-	[1.26, { bx: -6, br: -9, bend: 12, lidL: 0.4, lidR: 0.4, aLs: 1, aRs: -1, aLx: 58, aLy: 214, aRx: 338, aRy: 150, mc: 0 }], [1.32, { lidL: 1, lidR: 1 }], [1.4, { lidL: 0.16, lidR: 0.16, bx: 3, br: -3, bend: 4, pr: 0.5 }], [1.42, { hR: H.point }],
+	[0.07, { lidL: 1, lidR: 1, bx: 9, br: 3, bend: -10, sy: 0.95, sx: 1.05, mo: 0.5, mc: -0.7, mw: 42, ms: 0, bLr: -14, bRr: 16, aLx: 48, aLy: 158, aRx: 344, aRy: 150, aLs: 0, aRs: 0, near: 0, hAbs: 0, hLr: 0, hRr: 0, hL: H.splay, hR: H.splay }, "out"],
+	[0.071, { hAbs: 1, hLr: -122, hRr: -48, aLf: 1, aRf: 1 }, "hold"], [0.12, { hL: H.flat, hR: H.flat }],
+	[0.22, { aLx: 108, aLy: 178, hLr: 24, aLs: -1, aRx: 266, aRy: 176, hRr: -204, aRs: 1, near: 1, bx: 14, br: 6, bend: -14, sy: 0.98, sx: 1.02 }], [0.8, { aLx: 108, aLy: 178, hLr: 24, aRx: 266, aRy: 176, hRr: -204, near: 1, aLs: -1, aRs: 1, bx: 16, br: 7, bend: -16, lidL: 1, mo: 0.4 }],
+	[0.93, { aLx: 86, aLy: 156, hLr: -34, lidL: 0.3, low: 0, px: -0.8, pr: 0.34, mo: 0.15 }, "backOut"], [0.8, pin("low", "px", "pr")], [1.06, { aLx: 86, aLy: 156, hLr: -34, lidL: 0.3, lidR: 1, ...pin("aRx", "aRy", "hRr", "aLs", "aRs", "bx", "br", "bend", "near") }],
+	[1.19, { lidL: 1, aLx: 48, aLy: 158, hLr: -122, aRx: 344, aRy: 150, hRr: -48, aLs: 0, aRs: 0, near: 0 }], [1.191, { aLf: 0, aRf: 0, hAbs: 0, hLr: 0, hRr: 0, hL: H.splay, hR: H.splay }, "hold"],
+	[1.3, { bx: -6, br: -9, bend: 12, lidL: 0.4, lidR: 0.4, aLs: 1, aRs: -1, aLx: 52, aLy: 206, aRx: 340, aRy: 140, mc: 0 }], [1.35, { lidL: 1, lidR: 1 }], [1.42, { lidL: 0.16, lidR: 0.16, bx: 3, br: -3, bend: 4, pr: 0.5 }], [1.43, { hR: H.point }],
 ]);
 
 const jA = { aLx: 52, aLy: 132, aRx: 340, aRy: 236, bend: 16, br: 6, hip: 16, fLx: 140, fRx: 256, fLr: 12, fRr: -12 }, jB = { aLx: 62, aLy: 250, aRx: 344, aRy: 116, bend: -16, br: -7, hip: -16, fLx: 166, fRx: 230, fLr: -8, fRr: 8 };
@@ -199,8 +203,8 @@ clips.defeat = mk(1.8, { hold: true }, [
 	[0.06, { bx: 11, br: 7, sx: 1.13, sy: 0.87, lidL: 1, lidR: 1, mo: 0.6, mc: -0.7, mw: 44, ms: 0, hL: H.splay, hR: H.splay, hLr: 0, hRr: 0, aLx: 74, aLy: 190, aRx: 334, aRy: 160, x: 0, y: 0, by: 0 }, "out"],
 	[0.1, { tw: 1 }], [0.24, { tw: -1 }], [0.4, { tw: 1 }],
 	[0.3, { y: -76, sx: 0.94, sy: 1.08, br: 8, bx: 0, aLx: 50, aLy: 140, aRx: 350, aRy: 130, fLx: 142, fLy: 344, fRx: 256, fRy: 346, fLr: 26, fRr: -26, lidL: 0, lidR: 0, pr: 0.32, mo: 1, mc: 0, teeth: 0, bLy: -8, bRy: -11, lock: 0.85 }, "out"],
-	[0.54, { y: 0, x: 16, by: 0, sy: 1.08, sx: 0.94, fLy: 352, fRy: 352, ...pin("lidL", "lidR"), flop: 0 }, "in"],
-	[0.6, { by: 50, sy: 0.74, sx: 1.2, br: 0, bend: 0, fLx: 106, fRx: 300, fLy: 352, fRy: 352, fLr: 42, fRr: -42, kL: -0.7, kR: 0.7, aLx: 56, aLy: 258, aRx: 346, aRy: 258, hL: H.open, hR: H.open, lidL: 1, lidR: 1, mo: 0.4, mc: -0.6, teeth: 1, flop: 1, lock: 1.3 }, "out"],
+	[0.43, { by: 0 }], [0.64, { by: 50 }, "line"], [0.54, { y: 0, x: 16, sy: 1.08, sx: 0.94, fLy: 352, fRy: 352, ...pin("lidL", "lidR"), flop: 0 }, "in"],
+	[0.64, { sy: 0.74, sx: 1.2, br: 0, bend: 0, fLx: 124, fRx: 280, fLy: 352, fRy: 352, fLr: 42, fRr: -42, kL: -0.7, kR: 0.7, aLx: 56, aLy: 258, aRx: 346, aRy: 258, hL: H.open, hR: H.open, lidL: 1, lidR: 1, mo: 0.4, mc: -0.6, teeth: 1, flop: 1, lock: 1.3 }, "line"],
 	[0.72, { by: 42, sy: 1.0, sx: 1.0, flop: 0.5 }, "out"], [0.86, { by: 50, sy: 0.9, sx: 1.07, flop: 1, lidL: 1, lidR: 1 }, "in"], [0.7, { dizzy: 0, spin: 0, starP: 0, stars: 0 }], [0.72, { dizzy: 1 }, "hold"],
 	[0.96, { lidL: 0, lidR: 0, stars: 1, mo: 0.3, mc: 0.2, mw: 36, teeth: 0, ms: 1, bLr: -14, bRr: 16, bLy: -3, bRy: -6, br: 5, bend: -8 }], [1.32, { spin: 800, starP: 380, stars: 1, br: -4, bend: 6, lidL: 0, lidR: 0 }, "line"],
 	[1.38, { lidL: 1, lidR: 1, stars: 0 }], [1.39, { dizzy: 0 }, "hold"], [1.46, { lidL: 0.4, lidR: 0.45, pr: 0.5, px: -0.3, py: 0.7 }, "out"], [1.4, { slurp: 0, mo: 0.3, mw: 36, mc: 0.2, ms: 1 }], [1.5, { slurp: 1, mo: 0.42, mw: 18, mc: 0, ms: 0 }, "out"], [1.8, { slurp: 0.75, br: -2, bend: 4, flop: 0.95, lock: 1.3 }],

@@ -33,10 +33,8 @@ const START = [
 	"v2/rigs/hoot.mjs",
 	...["noodle", "snap", "patty", "ace"].map((name) => `v2/rigs/${name}.mjs`),
 	"maps5/engine.mjs",
-	"maps5/maps/roadtrip.mjs",
-	"maps5/maps/skyway.mjs",
-	// Ten plain worlds, for as long as a map above still has six
-	"maps5/maps/_ten.mjs",
+	"maps5/maps/roadtrip10.mjs",
+	"maps5/maps/skyway10.mjs",
 ];
 /** Files the drawings import that this project has its own version of. */
 const OWN = [
@@ -96,11 +94,6 @@ CHANGES["maps5/engine.mjs"] = [
 	["new Actor(rig, { x: 0, y: 0, h, flip })", "new Actor(rig, { x: 0, y: 0, h, flip: flip * bossFlip(w) })"],
 ];
 
-/** Slips in the workspace that stop a drawing from running. Skipped once they are put right there. */
-const REPAIRS = {
-	"maps5/maps/skyway.mjs": [['phone = ctx.bp === "phone"; side = ', 'phone = ctx.bp === "phone", side = ']],
-};
-
 const queue = [...START];
 const seen = new Set(queue);
 for (const path of queue) {
@@ -110,7 +103,6 @@ for (const path of queue) {
 		if (!art.includes(before)) throw new Error(`${path} has changed, so update CHANGES: ${before}`);
 		art = art.replace(before, () => after);
 	}
-	for (const [before, after] of REPAIRS[path] ?? []) art = art.replace(before, () => after);
 	const code = art
 		.replace(SPECIFIER, (all, before, name) => {
 			if (name.includes("node_modules/gsap/")) return `${before}"gsap"`;

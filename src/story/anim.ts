@@ -376,6 +376,8 @@ export class Actor {
 	private shown = "";
 	/** How far a strike carries the body, in the stage's own units. */
 	reach = 0;
+	/** How far each clip has to step aside to stay on the screen, in the stage's own units. */
+	aside?: (clip: string) => number;
 	private isAway = false;
 	private turned = "";
 	/** Makes the contour about 2 px wide on a stage, however small the figure is. */
@@ -419,6 +421,10 @@ export class Actor {
 			}
 		}
 		this.element.style.cssText = `position:absolute;overflow:visible;pointer-events:none;width:${400 * k}px;height:${400 * k}px;left:${x - 200 * k}px;top:${y - 360 * k}px;transform-origin:50% 90%;${this.turned ? `transform:${this.turned};` : ""}${this.rig.edge ? `--edge:${this.rig.edge}` : ""}`;
+		this.step();
+	}
+	private step() {
+		if (this.aside) this.element.style.translate = `${this.aside(this.clip).toFixed(1)}px 0`;
 	}
 	get rank() {
 		return this.isDone ? 0 : (RANK[this.clip] ?? 0);
@@ -438,6 +444,7 @@ export class Actor {
 		this.time = 0;
 		this.stay = stay || Boolean(this.rig.clips[clip].hold);
 		this.wait = 0;
+		this.step();
 		return true;
 	}
 	update(seconds: number) {

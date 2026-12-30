@@ -9,10 +9,10 @@ const drawable = (id) => { try { sym(id, 0, 0, 10); return id; } catch { return 
 const ROSTER = {
 	rink: { ...known("donut"), boss: "Dizzy" }, camp: { ...known("flame"), boss: "Flick" }, orchard: { ...known("cherry"), boss: "The twins" },
 	light: { ...known("eye"), boss: "Iris" }, power: { ...known("power"), boss: "Zap" }, castle: { ...known("crown"), boss: "The King" },
-	noodle: { id: "noodle", name: "Noodle bay", sym: 40, badge: "wiggle", base: "#ff7a5c", lite: "#ffab93", dark: "#d94a35", pale: "#ffe0d4", deep: "#97291f", boss: "Noodle" },
-	studio: { id: "studio", name: "Copycat studio", sym: 43, badge: "decoy", base: "#c79bf2", lite: "#dfc4fa", dark: "#9660d1", pale: "#f0e4fd", deep: "#5f3199", boss: "Snap" },
-	burger: { id: "burger", name: "Burger heights", sym: 37, badge: "crowd", base: "#d99a5b", lite: "#efc08c", dark: "#a8642c", pale: "#f8e5cd", deep: "#6e3a14", boss: "Patty" },
-	trick: { id: "trick", name: "Trick theatre", sym: 62, badge: "shuffle", base: "#d9486e", lite: "#f08ba4", dark: "#a82a50", pale: "#fbdbe3", deep: "#6d1233", boss: "Ace" },
+	noodle: { id: "noodle", name: "Noodle bay", sym: 40, badge: "wiggle", base: "#4fb4d8", lite: "#8fd6ea", dark: "#2489b3", pale: "#d3f1f7", deep: "#0f5473", boss: "Twirl" },
+	studio: { id: "studio", name: "Copycat studio", sym: 43, badge: "decoy", base: "#a98af0", lite: "#cbb6fb", dark: "#7a52cf", pale: "#ece2ff", deep: "#4a2590", boss: "Snap" },
+	burger: { id: "burger", name: "Burger heights", sym: 37, badge: "crowd", base: "#f0705a", lite: "#ff9f8b", dark: "#c43f30", pale: "#ffe0d4", deep: "#7d2420", boss: "Patty" },
+	trick: { id: "trick", name: "Trick theatre", sym: 62, badge: "shuffle", base: "#8b62bd", lite: "#b494dc", dark: "#63409a", pale: "#e6d8f7", deep: "#3f2568", boss: "Ace" },
 };
 /** A map configuration from ONE list: [world key, number of matches before the boss], bottom to top. Everything else is counted from it. */
 export function makeConfig(id, list) {

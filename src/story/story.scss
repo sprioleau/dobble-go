@@ -224,6 +224,7 @@
 	}
 	.actor {
 		will-change: transform;
+		transition: translate 0.14s ease-out;
 	}
 
 	.map {
@@ -876,6 +877,9 @@
 		&[data-frozen="true"] {
 			opacity: 0.45;
 		}
+	}
+	.play .stage[data-over="true"] [data-stopped="true"] > * {
+		visibility: visible;
 	}
 	/* While a card is shown, it takes the place of the disks */
 	.play .stage[data-peek="true"] ul {

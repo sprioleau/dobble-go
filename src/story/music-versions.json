@@ -1,6 +1,8 @@
 {
 	"boss-start-a.mp3": "c2c8deb30b",
 	"boss-start-a.ogg": "ff137a9bb3",
+	"burger.mp3": "f1db53539f",
+	"burger.ogg": "dcc06ac9a6",
 	"camp.mp3": "d4c9b2e533",
 	"camp.ogg": "aaa9c42be6",
 	"castle-arrive.mp3": "4bda967d1a",
@@ -15,6 +17,8 @@
 	"light.ogg": "6f7109c115",
 	"map.mp3": "792eae9385",
 	"map.ogg": "973393eb70",
+	"noodle.mp3": "2744ee0219",
+	"noodle.ogg": "037a50adf9",
 	"orchard.mp3": "023ddee835",
 	"orchard.ogg": "cf826c5a3e",
 	"power.mp3": "acd673ca51",
@@ -22,5 +26,9 @@
 	"rink-boss.mp3": "ee3e671bec",
 	"rink-boss.ogg": "8abef11e7b",
 	"rink.mp3": "4d504e7db5",
-	"rink.ogg": "9197ea86a2"
+	"rink.ogg": "9197ea86a2",
+	"studio.mp3": "aa27fcde0d",
+	"studio.ogg": "d11a2b0b4f",
+	"trick.mp3": "8aadfa94ee",
+	"trick.ogg": "e0216e5f88"
 }

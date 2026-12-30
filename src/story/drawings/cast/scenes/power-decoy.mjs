@@ -5,7 +5,7 @@ import { powerScene, charm, T, CHARM, FLOOR, ph } from "./_power-open.mjs";
 import { E, TAU, WHITE, INK, GLOW, seg, lerp, fill, cloud, ellipse, starD } from "../fx/_fx.mjs";
 const p = (name, opt) => (c, o) => prop(name, 0, 0, 1, { ...opt, k: c.s, tint: o.tint, amt: o.amt });
 /* Where the fakes settle: free of the words on the left, the real disk and the button. */
-const SEAT = [{ x: 112, y: 664, r: 50, d: 0 }, { x: 343, y: 673, r: 41, d: 0.14 }];
+const SEAT = [{ x: 106, y: 516, r: 42, d: 0 }, { x: 338, y: 626, r: 36, d: 0.14 }]; // the button starts at y 674 on the smallest phones
 const under = (t, c) => SEAT.map((s, i) => {
 	const u = seg(t, T.hit + 0.06 + s.d, T.hit + 0.46 + s.d); if (u <= 0) return "";
 	const e = E.out(u), k = E.backOut(u), on = E.inOut(seg(t, T.hit + 0.6, T.hit + 0.9)), a = TAU * (ph(t) * 2 + i * 0.35);

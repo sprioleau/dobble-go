@@ -78,5 +78,37 @@
 		"source": "https://opengameart.org/content/circus-dilemma",
 		"changes": "trimmed to a loop, 80 ms crossfade at the seam, level matched",
 		"seconds": 64
+	},
+	"noodle": {
+		"title": "Happy Ukelele Island Surfing Theme",
+		"artist": "Tarush Singhal",
+		"licence": "CC0",
+		"source": "https://opengameart.org/content/happy-ukelele-island-surfing-theme",
+		"changes": "trimmed to a loop, 80 ms crossfade at the seam, level matched (+3.6 dB, peaks limited)",
+		"seconds": 96.97
+	},
+	"studio": {
+		"title": "Funkorama",
+		"artist": "Kevin MacLeod",
+		"licence": "CC BY 3.0",
+		"source": "https://opengameart.org/content/funkorama",
+		"changes": "trimmed to a loop, 80 ms crossfade at the seam, level matched (+0.8 dB, peaks limited)",
+		"seconds": 114.06
+	},
+	"burger": {
+		"title": "Shufflin'",
+		"artist": "Eric Matyas",
+		"licence": "CC BY 3.0",
+		"source": "https://opengameart.org/content/shufflin-looping",
+		"changes": "kept at full length: the artist made it as a loop of whole bars, so no crossfade, only an 8 ms fade at the seam, level matched (+3.2 dB, peaks limited)",
+		"seconds": 70.77
+	},
+	"trick": {
+		"title": "Old Mo",
+		"artist": "Yubatake",
+		"licence": "CC BY 4.0",
+		"source": "https://opengameart.org/content/old-mo",
+		"changes": "trimmed to a loop, 80 ms crossfade at the seam, level matched (+1.2 dB, peaks limited)",
+		"seconds": 75.23
 	}
 }
