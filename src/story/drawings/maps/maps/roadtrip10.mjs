@@ -44,10 +44,12 @@ function geo(ctx) {
 	const quay = (x) => y[2] + (74 * P.k * P.sk + 34 * u) + 7 * u * Math.sin(x / (W * 0.24) + 1); // noodle bay: the quay's front, water below it
 	const c = P.lx[9], arc = (y0, rise) => (x) => y0 + rise * Math.min(1.4, ((x - c) / (W * 0.55)) ** 2);
 	const hillB = arc(from[9] - tall[9] * 0.47, 30 * u), hillC = arc(from[9] - tall[9] * 0.72, 34 * u), crest = arc(y[9] - 70 * u, 60 * u);
+	/** The two pipes across the power yard. */
+	const pipes = [[0.36, 0], [0.56, 1]].map(([q, i]) => (x) => from[8] - tall[8] * q + 12 * u * Math.sin(x / (W * 0.3) + i * 2));
 	const seg = (w, y0, y1) => { let d = "", on = false; for (const q of ctx.path.pts) { const ok = q[3] === w && q[1] >= y0 && q[1] <= y1; if (ok) d += `${on ? "L" : "M"}${n(q[0])} ${n(q[1])}`; on = ok; } return d; };
 	/** The road where it meets the crossing above world w: a deck of planks. */
 	const deck = (w, up, down, col, dark) => { const d = seg(w + 1, y[w] - P.e - up, y[w] - P.e + down); return d && A.tube(d, ctx.size.path + 20 * (big ? 1.3 : 1), col, `stroke-linecap="butt"`) + A.planks(d, ctx.size.path + 20 * (big ? 1.3 : 1), dark, 8); };
-	return { ...P, big, v, seaY, sandY, quay, hillB, hillC, crest, seg, deck };
+	return { ...P, big, v, seaY, sandY, quay, hillB, hillC, crest, pipes, seg, deck };
 }
 /** Bottom row world w has to paint down to: past the crossing below. */
 const floorOf = (g, w) => (w ? g.y[w - 1] - g.e + 40 * g.u : g.H + 20);
@@ -111,13 +113,13 @@ function ground(ctx, w) {
 	}
 	if (w === 7) { // theatre: harlequin floor and pools of stage light
 		s += land(f, W, bot, LAND[7]); let di = ""; const a = 46 * u, b = 30 * u; for (let j = 0; j * b < bot - top - 20 * u; j++) for (let i = -1; i * a * 2 < W + a; i++) { const x = i * a * 2 + (j % 2 ? a : 0), yy = top + 74 * u + j * b; if (j % 4 < 2) di += `M${n(x)} ${n(yy - b)}l${n(a)} ${n(b)}l${n(-a)} ${n(b)}l${n(-a)} ${n(-b)}z`; }
-		s += `<path d="${di}" fill="#bd9fe6"/>`; patches("#fff3c4", Math.round(many * 0.7), top + 70 * u, bot - 100 * u, 42, 15, `opacity=".5"`); s += glade(180, 80, "#e6d8f7");
+		s += `<path d="${di}" fill="#bd9fe6"/>`; patches("#e9dcfb", Math.round(many * 0.5), top + 80 * u, bot - 110 * u, 46, 17, `opacity=".75"`); s += glade(180, 80, "#e6d8f7");
 		const hd = edge(lift(f, 7 * u), W); s += line(hd, 13 * u + OUT * 2) + line(hd, 13 * u, "#f9d744") + line(hd, 13 * u, "#2a3358", `stroke-dasharray="${n(11 * u)} ${n(15 * u)}" stroke-linecap="butt"`);
 	}
 	if (w === 8) { // power yard
 		s += land(f, W, bot, LAND[8]); const cd = edge(lift(f, 13 * u), W); s += line(cd, 24 * u + OUT * 2) + line(cd, 24 * u, "#b9a9d6") + A.planks(cd, 24 * u, "#8d7cb8", 21) + line(edge(lift(f, 20 * u), W), 5, "#8d7cb8", `stroke-dasharray="30 44" opacity=".7"`);
 		patches("#3f9490", many, top + 60 * u, bot - 90 * u, 54, 12); for (let i = 0; i < many * 2; i++) s += `<path d="M${n(R() * W)} ${n(top + 60 * u + R() * (bot - top - 150 * u))}h${n((18 + R() * 22) * u)}" stroke="#74bcb8" stroke-width="3" fill="none"/>`;
-		for (const [q, dash] of [[0.36, 0], [0.56, 1]]) { const yy = g.from[8] - g.tall[8] * q, pd = edge((x) => yy + 12 * u * Math.sin(x / (W * 0.3) + dash * 2), W); s += line(pd, 9 * u + OUT * 2) + line(pd, 9 * u, dash ? "#7fcfc4" : "#f2b04a") + line(edge((x) => yy - 2 * u + 12 * u * Math.sin(x / (W * 0.3) + dash * 2), W), 2.4, "#fff", `opacity=".6" stroke-dasharray="${40 * u} ${18 * u}"`); }
+		for (const [dash, pipe] of g.pipes.entries()) { const pd = edge(pipe, W); s += line(pd, 9 * u + OUT * 2) + line(pd, 9 * u, dash ? "#7fcfc4" : "#f2b04a") + line(edge(lift(pipe, -2 * u), W), 2.4, "#fff", `opacity=".6" stroke-dasharray="${40 * u} ${18 * u}"`); }
 		s += glade(186, 82, "#7fcfc4") + glade(176, 75, "none", `stroke="#f9d744" stroke-width="3" stroke-dasharray="10 9"`);
 	}
 	if (w === 9) { // terraces up into the sunrise
@@ -126,7 +128,8 @@ function ground(ctx, w) {
 		for (let i = 0; i < many * 2; i++) { const x = R() * W, yy = g.hillB(x) + 30 * u + R() * (bot - g.hillB(x) - 100 * u); s += oval(x, yy, (20 + R() * 26) * u, 6 * u, "#6db592"); }
 	}
 	const verge = g.seg(w, top, H) + g.seg(w + 1, top, y[w]); // a soft verge the whole way: it is one road
-	return s + (w === 0 || w === 5 || w === 2 ? "" : line(verge, size.path + 11, "#ffffff", `opacity=".32"`));
+	if (w === 6) s += line(g.seg(6, top, H), size.path + 13, "#b5543f"); // a darker edge, so the road ahead stands out on peach
+	return s + (w === 0 || w === 5 || w === 2 || w === 6 ? "" : line(verge, size.path + 11, "#ffffff", `opacity=".32"`));
 }
 /** The dawn sky behind the castle hill. */
 function sky(g) {
@@ -140,11 +143,47 @@ function sky(g) {
 	return s + A.bird(W * 0.25, cy - 60 * u, 1.1 * u) + A.bird(W * 0.25 + 22 * u, cy - 72 * u, 0.9 * u) + A.bird(W * 0.74, cy - 90 * u, u);
 }
 
+/* ---------- buildings and floors of the little scenes (drawn round their foot, like every other prop) ---------- */
+const rr = A.rr, CREAM = "#fff6e2", CREAM_D = "#e6d3b4", RED = "#e8432f", RED_D = "#b02a1d", GLOW = "#ffe98a", GOLD = "#ffc531", GOLD_D = "#d8892a", STEEL = "#d5dcee", STEEL_D = "#9aa5c4";
+const foot = (w) => `<ellipse cx="2" cy="1" rx="${w}" ry="5" fill="${INK}" opacity=".16"/>`;
+/** Striped awning with a scalloped hem, from x over w, hanging at y. */
+const awning = (c, x, y, w, a, b = CREAM, h = 11, m = 6) => { const q = w / m; let st = "", d = `M${x + 3} ${y}h${w - 6}l3 ${h}`; for (let i = 0; i < m; i++) { d += `q${-q / 2} 6 ${-q} 0`; if (i % 2) st += `M${n(x + i * q)} ${y - 1}h${n(q)}v${h + 5}h${n(-q)}z`; } return c.S(d + "z", a, mix(a, INK, 0.25), { off: 2, lite: c.F(st, b) }); };
+const win = (c, x, y, w, h) => c.S(rr(x, y, w, h, 2.5), GLOW, "#ffcf5c", { off: 2 }) + c.L(`M${x + 3} ${y + h - 4}l${n(h * 0.5)} ${n(-h * 0.5)}`, 2, "#fff");
+const door = (c, x, w, h, a) => c.S(`M${x} 0v${-h}h${w}v${h}z`, a, mix(a, INK, 0.25), { off: 2 }) + c.S(rr(x + 2.5, -h + 3, w - 5, h * 0.5, 1.5), GLOW, null, { lw: c.i }) + c.F(A.circ(x + w - 3.5, -h * 0.36, 1.2), GOLD);
+const starD = (x, y, q) => { let d = ""; for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, k = j % 2 ? q * 0.46 : q; d += `${j ? "L" : "M"}${n(x + Math.cos(a) * k)} ${n(y + Math.sin(a) * k)}`; } return d + "z"; };
+const B = {
+	/** The silver dining car. */
+	diner: (c) => foot(52) + c.S(`M-50 0v-30q0 -14 14 -14h72q14 0 14 14v30z`, STEEL, STEEL_D, { off: 4 }) + c.S(rr(-50, -14, 100, 8, 1), RED, RED_D, { off: 2 }) + c.L(`M-49 -3.500h98`, c.i, STEEL_D) + win(c, -44, -34, 16, 15) + win(c, -25, -34, 14, 15) + win(c, 13, -34, 14, 15) + win(c, 30, -34, 14, 15) + door(c, -8, 18, 33, RED)
+		+ c.S(rr(-54, -49, 108, 9, 4), RED, RED_D, { off: 2.5 }) + [-44, -30, -16, 16, 30, 44].map((x) => c.F(A.circ(x, -44.5, 1.7), GLOW)).join("") + c.S(rr(-24, -68, 48, 20, 6), "#7d2420", null) + c.L(rr(-20.5, -64.500, 41, 13, 4), c.i, GOLD) + c.F(`M-14 -57q0 -4 5 -4h7q5 0 5 4zM-15 -55.500h19v2h-19z`, GOLD) + c.F(starD(12, -58, 5), "#fff") + c.S(starD(0, -76, 9), GOLD, GOLD_D, { off: 1.500 }),
+	/** The milkshake bar: a tall front with a giant shake on the roof. */
+	shake: (c) => foot(34) + c.S(`M-30 0v-44h60v44z`, "#ffb7c4", "#e88ba0", { off: 4 }) + c.L(`M-30 -5h60`, c.i) + win(c, -25, -27, 24, 18) + door(c, 6, 17, 28, "#c43f30") + awning(c, -34, -40, 68, RED) + c.S(rr(-34, -51, 68, 10, 3), CREAM, CREAM_D, { off: 2 }) + [-24, -12, 12, 24].map((x) => c.F(A.circ(x, -46, 1.7), GOLD)).join("")
+		+ c.L(`M6 -84l6 -17`, c.o * 2 + 3.5) + c.L(`M6 -84l6 -17`, 3.5, RED) + c.S(`M-14 -77q-2 -13 14 -15q16 2 14 15z`, "#fff", CREAM_D, { off: 2.5 }) + c.S(A.circ(-3, -94, 4.5), RED, RED_D, { off: 1.2 }) + c.S(`M-15 -78h30l-6 27h-18z`, "#ff8fa3", "#dd6680", { off: 3 }) + c.L(`M-12 -69h24`, 2, "#fff"),
+	/** The fry stand: a paper box of chips you can order from. */
+	fries: (c) => { let f = ""; [[-23, 26], [-14, 36], [-5, 29], [4, 39], [13, 30], [22, 24]].forEach(([x, h], i) => { f += `<g transform="rotate(${[-7, -4, -1, 1, 4, 7][i]} ${x} -40)">${c.S(rr(x - 4.5, -44 - h, 9, h + 12, 1.5), GOLD, GOLD_D, { off: 2.5 })}</g>`; }); return foot(32) + f + c.S(`M-33 -52q33 18 66 0l-6 52h-54z`, RED, RED_D, { off: 5 }) + c.S(rr(-20, -31, 40, 17, 3), GLOW, "#ffcf5c", { off: 2 }) + awning(c, -24, -35, 48, CREAM, GOLD, 8, 6) + c.S(rr(-24, -15, 48, 5, 2), CREAM, null) + c.F(starD(0, -5.5, 4), GOLD); },
+	/** Seaside: a doughnut stall and a skate hire hut. */
+	donuts: (c) => foot(32) + c.S(`M-28 0v-38h56v38z`, CREAM, CREAM_D, { off: 3.5 }) + c.S(rr(-23, -28, 46, 15, 2), "#7a5bd6", "#5b3fb0", { off: 2 }) + c.F(A.circ(-14, -17, 4) + A.circ(-3, -17, 4) + A.circ(8, -17, 4), "#ffc4e0") + c.S(rr(-30, -14, 60, 5, 2), "#c6a5ff", "#a584ee", { off: 1.5 }) + awning(c, -32, -38, 64, "#ff7fb8") + c.S(A.circ(0, -55, 16), "#e9a14a", "#c87d29", { off: 3 }) + c.S(A.circ(0, -56, 13), "#ff9ccb", null, { lw: c.i }) + c.S(A.circ(0, -55, 5), "#ffe1ee", null) + c.L(`M-8 -61l3 -1M6 -64l2 2M9 -52l-1 3M-9 -51l2 2M-1 -66l-2 1`, 2, "#fff"),
+	skates: (c) => foot(34) + c.S(`M-30 0v-34q30 -26 60 0v34z`, "#8fd9d2", "#5fb3ab", { off: 4 }) + win(c, -24, -26, 22, 17) + door(c, 5, 18, 28, "#7a5bd6") + c.S(`M-35 -33q35 -32 70 0l-4 6q-31 -27 -62 0z`, "#7a5bd6", "#5b3fb0", { off: 2.5 }) + c.L(`M-24 -5h22`, c.i) + c.S(A.circ(0, -52, 9), "#fff", null) + c.F(starD(0, -52, 6), "#ff7fb8"),
+	/* floors: flat ground under a scene, drawn before everything that stands on it */
+	lot: (c) => c.S(rr(-92, -52, 184, 90, 14), "#8b8fb5", null) + c.L(rr(-87, -47, 174, 80, 11), c.i, "#b9bcdb") + c.L(`M-80 -4v32M-27 -4v32M27 -4v32M80 -4v32`, 3, CREAM),
+	lotS: (c) => c.S(rr(-62, -40, 124, 72, 12), "#8b8fb5", null) + c.L(rr(-57, -35, 114, 62, 9), c.i, "#b9bcdb") + c.L(`M-50 -2v24M0 -2v24M50 -2v24`, 3, CREAM),
+	tiles: (c) => { let q = ""; for (let i = 0; i < 12; i++) for (let j = 0; j < 5; j++) if ((i + j) & 1) q += `M${-78 + i * 13} ${-26 + j * 13}h13v13h-13z`; return c.S(rr(-84, -32, 168, 77, 12), RED, RED_D) + c.F(rr(-78, -26, 156, 65, 3), CREAM) + c.F(q, "#ff9f8b") + c.L(rr(-78, -26, 156, 65, 3), c.i); },
+	plate: (c) => `<ellipse cx="0" cy="5" rx="84" ry="32" fill="#e08d72"/>` + c.S(A.ell(0, 0, 84, 32), "#fff", "#e3d9e6", { off: 3 }) + c.L(A.ell(0, -1, 64, 22), c.i, "#f0705a"),
+	set: (c) => c.S(rr(-88, -44, 176, 80, 16), "#f8f3ff", "#d3bff8", { off: 5 }) + c.L(rr(-80, -37, 160, 65, 12), 2.4, "#b494f2") + c.L(`M-6 14h12M0 9v10M-56 20h10M46 20h10`, 2.6, "#d06be0"),
+	rug: (c) => c.S(rr(-88, -20, 176, 42, 6), "#7a52cf", "#5b36ad", { off: 4 }) + c.L(rr(-81, -14, 162, 29, 4), 2, "#cbb6fb"),
+	turn: (c) => `<ellipse cx="0" cy="9" rx="74" ry="30" fill="#7a52cf" stroke="${INK}" stroke-width="${c.o}"/>` + c.S(A.ell(0, 0, 74, 30), "#d9c8fb", "#b99bf3", { off: 4 }) + c.L(A.ell(0, 0, 58, 21), 2.4, "#fff"),
+	stage: (c) => { let q = ""; for (let y = -34; y < 20; y += 11) q += `M-88 ${y}h176`; return c.S(`M-92 22v14h184v-14z`, "#9c2447", "#74183a", { off: 3 }) + c.S(`M-80 -44h160l12 66h-184z`, "#d99a5b", "#b8773b", { off: 4, lite: c.L(q, c.i, "#a9682f") }) + [-75, -45, -15, 15, 45, 75].map((x) => c.S(A.circ(x, 29, 4), "#fff6b8", null, { lw: c.i })).join(""); },
+	velvet: (c) => c.S(A.ell(0, 0, 90, 30), "#9c2447", "#74183a", { off: 4 }) + c.L(A.ell(0, 0, 80, 24), 2.6, GOLD),
+	disc: (c) => `<ellipse cx="0" cy="8" rx="70" ry="28" fill="#3f2568" stroke="${INK}" stroke-width="${c.o}"/>` + c.S(A.ell(0, 0, 70, 28), "#6f48ad", "#573391", { off: 4 }) + c.L(A.ell(0, 0, 58, 21), 2.4, GOLD),
+	skateFloor: (c) => c.S(rr(-90, -36, 180, 68, 32), "#c6a5ff", "#a584ee", { off: 4 }) + c.S(rr(-82, -30, 164, 53, 26), "#e9dcff", null, { lw: c.i }) + c.L(`M-60 -4h22M-20 -4h22M20 -4h22`, 3, "#ff9ccb"),
+};
+const FLOORS = new Set(["lot", "lotS", "tiles", "plate", "set", "rug", "turn", "stage", "velvet", "disc", "skateFloor"]);
+BOX.B = { diner: [-56, -87, 56, 6], shake: [-36, -104, 38, 6], fries: [-37, -88, 37, 6], donuts: [-36, -73, 36, 6], skates: [-38, -63, 38, 6], lot: [-94, -54, 94, 40], lotS: [-64, -42, 64, 34], tiles: [-86, -34, 86, 47], plate: [-86, -34, 86, 39], set: [-90, -46, 90, 38], rug: [-90, -22, 90, 24], turn: [-76, -32, 76, 41], stage: [-94, -46, 94, 38], velvet: [-92, -32, 92, 32], disc: [-72, -30, 72, 38], skateFloor: [-92, -38, 92, 34] };
+
 /* ---------- props ---------- */
 const MOVES = { "noodle.boat": "bob", "light.sailboat": "bob", "light.rowboat": "bob", "light.buoy": "bob", "A.duck": "bob", "A.balloon": "bob", "A.whale": "bob", "light.wave": "drift", "noodle.reeds": "sway", "A.dune": "sway", "V.pine": "sway", "orchard.tree": "sway", "burger.dinerSign": "bob", "castle.torch": "", "camp.campfire": "flicker" };
 function drawProp(key, x, y, s, o = {}) {
 	const [m, name] = key.split("."), { flip, seed = 0, ...opt } = o, move = seed % 3 && !/boat|buoy|duck|wave/.test(key) ? "" : MOVES[key];
-	const own = m === "A" || m === "V", body = own ? put(0, 0, s, (m === "A" ? A : V)[name], { ...opt, flip }) : flip ? `<g transform="scale(-1 1)">${MODS[m].props[name]({ ...opt, s })}</g>` : MODS[m].props[name]({ ...opt, s });
+	const own = m === "A" || m === "V" || m === "B", body = own ? put(0, 0, s, { A, V, B }[m][name], { ...opt, flip }) : flip ? `<g transform="scale(-1 1)">${MODS[m].props[name]({ ...opt, s })}</g>` : MODS[m].props[name]({ ...opt, s });
 	return `<g transform="translate(${n(x)} ${n(y)})">${move ? `<g class="a-${move}" style="--d:${n(2.6 + seed % 5 * 0.5)}s;--o:${-(seed % 4)}s">${body}</g>` : body}</g>`;
 }
 /** Puts props of one world on the map, each only where its whole picture is clear of everything else. */
@@ -162,20 +201,20 @@ function placer(ctx, g, w) {
 		if (zone && !(zone(b[0], b[3], b) && zone(b[2], b[3], b))) return false;
 		return !solid.some((o) => b[0] < o[2] + pad && b[2] > o[0] - pad && b[1] < o[3] + pad && b[3] > o[1] - pad);
 	};
-	const lay = (key, x, y, s, o) => { solid.push(boxOf(key, x, y, s, o?.flip)); items.push([y, drawProp(key, x, y, s, { seed: count++, ...o }), x]); };
+	const lay = (key, x, y, s, o) => { solid.push(boxOf(key, x, y, s, o?.flip)); items.push([FLOORS.has(key.split(".")[1]) ? y - 1e6 : y, drawProp(key, x, y, s, { seed: count++, ...o }), x, y]); };
 	const add = (key, x, y, s = 1, o = {}, rule) => { s *= u; if (!free(boxOf(key, x, y, s, o.flip), rule)) return false; lay(key, x, y, s, o); return true; };
 	/** A little scene of several props, as near to (fx, fy) of this world as it fits. Shrinks to its first pieces when there is no room. list: [key, dx, dy, s, opts] */
 	const group = (list, fx, fy, rule) => {
 		const X = fx * W, Y = g.from[w] - fy * g.tall[w], step = 16 * u, spots = [];
 		for (let y = g.y[w] - g.e; y < bot; y += step) for (let x = step; x < W; x += step) spots.push([x, y, Math.hypot(x - X, y - Y)]);
 		spots.sort((a, b) => a[2] - b[2]);
-		for (let c = list.length; c > 0; c = c > 2 ? c - 1 : c - 1) { const some = list.slice(0, c), at = spots.find(([x, y]) => some.every(([key, dx, dy, s = 1, o]) => free(boxOf(key, x + dx * u, y + dy * u, s * u, o?.flip), rule))); if (at) { for (const [key, dx, dy, s = 1, o] of some) lay(key, at[0] + dx * u, at[1] + dy * u, s * u, o); return at; } }
+		for (let c = list.length; c > 0; c = c > 2 ? c - 1 : c - 1) { if (c === 1 && FLOORS.has(list[0][0].split(".")[1])) return group(list.slice(1), fx, fy, rule); /* never an empty floor */ const some = list.slice(0, c), at = spots.find(([x, y]) => some.every(([key, dx, dy, s = 1, o]) => free(boxOf(key, x + dx * u, y + dy * u, s * u, o?.flip), rule))); if (at) { for (const [key, dx, dy, s = 1, o] of some) lay(key, at[0] + dx * u, at[1] + dy * u, s * u, o); return at; } }
 		return null;
 	};
 	/** Fill what is left evenly: every prop goes to the emptiest of a few free places. */
 	const fill = (list, per, rule) => {
 		const want = Math.round(W * g.tall[w] / (u * u) / per);
-		for (let i = 0; i < want; i++) { const [key, s = 1, o = {}] = list[i % list.length]; let best = null, far = -1; for (let t = 0; t < 46; t++) { const x = R() * W, y = g.y[w] - g.e + R() * (bot - g.y[w] + g.e), flip = R() < 0.5 && !/Sign|sign|photo|film/.test(key), b = boxOf(key, x, y, s * u, flip); if (!free(b, rule)) continue; const d = Math.min(...items.map((q) => Math.hypot(q[2] - x, q[0] - y)), 400 * u); if (d > far) { far = d; best = [x, y, flip]; } } if (best) lay(key, best[0], best[1], s * u, { ...o, flip: best[2] }); }
+		for (let i = 0; i < want; i++) { const [key, s = 1, o = {}] = list[i % list.length]; let best = null, far = -1; for (let t = 0; t < 46; t++) { const x = R() * W, y = g.y[w] - g.e + R() * (bot - g.y[w] + g.e), flip = R() < 0.5 && !/Sign|sign|photo|film/.test(key), b = boxOf(key, x, y, s * u, flip); if (!free(b, rule)) continue; const d = Math.min(...items.map((q) => Math.hypot(q[2] - x, q[3] - y)), 400 * u); if (d > far) { far = d; best = [x, y, flip]; } } if (best) lay(key, best[0], best[1], s * u, { ...o, flip: best[2] }); }
 	};
 	/** Things in a row along a line: a hedge, a fence. */
 	const along = (f, key, gap, dy, s = 1, opts = () => ({}), skip = 0, x0 = 0) => { for (let x = x0 * u + gap * u * 0.5, i = 0; x < W; x += gap * u, i++) if (R() >= skip) add(key, x, Math.max(f(x - gap * u * 0.4), f(x + gap * u * 0.4)) + dy * u, s, opts(i), { inside: false, pad: 1 }); };
@@ -191,8 +230,8 @@ function props(ctx, w) {
 		group([["A.wheel", 0, 0, big ? 1.5 : 1.15]], 0.14, 0.62, { zone: dry }); group([["rink.donutSign", 0, -6, 1.3], ["A.van", 44, 6, 0.9], ["A.car", -48, 6, 0.95, { a: "#6f97f5" }]], 0.8, 0.8, { zone: dry });
 		for (let i = 0, x = W * 0.34; x < W - 14 * u; x += 47 * u, i++) add(i % 3 === 2 ? "A.parasol" : "A.hut", x, (g.sandY(x) + g.seaY(x)) / 2 + 13 * u, 0.8, i % 3 === 2 ? { a: ["#f16932", "#6f97f5"][i % 2] } : { a: HUTS[i % 4][0], roof: HUTS[i % 4][1] }, { inside: false, pad: 2 });
 		along(g.sandY, "A.dune", 46, -7, 1, undefined, 0.35); add("light.sailboat", W * 0.87, H - (big ? 26 : 128) * u, 0.85, {}, { inside: false }); add("light.wave", W * 0.62, H - 22 * u, 1, {}, { inside: false }); add("light.wave", W * 0.86, H - 92 * u, 1, {}, { inside: false });
-		if (big) { for (const [fx, fy] of [[0.88, 0.62], [0.06, 0.94], [0.84, 0.95]]) group([["V.house", 0, 0, 1.2, { a: "#ffc4e0", roof: "#e0609f", lit: "#cfe6ff" }], ["V.house", 58, -14, 1.2, { a: "#fff1a8", roof: "#f16932", lit: "#cfe6ff" }], ["V.house", 116, 0, 1.2, { a: "#c9d9ff", roof: "#3f6fe8", lit: "#cfe6ff" }]], fx, fy, { zone: dry }); }
-		fill([["rink.speaker"], ["rink.bench"], ["rink.discoBall", 1.1], ["A.lamp", 1.1], ["rink.skate", 1.1], ["rink.boombox", 1.1], ["rink.vinyl"], ["rink.soda"], ["rink.cone", 0.9]], big ? 21000 : 21000, { zone: dry });
+		if (big) { const q = { zone: dry }; group([["B.skateFloor", 0, 0], ["rink.speaker", -66, -14, 1.2], ["rink.discoBall", 0, -16, 1.4], ["rink.speaker", 66, -14, 1.2], ["rink.skate", -26, 12, 1.1], ["rink.boombox", 26, 12, 1.1]], 0.45, 0.6, q); group([["B.donuts", 0, 0, 1.25], ["rink.bench", 64, 8, 1.1], ["rink.soda", 98, 10, 1.1]], 0.88, 0.6, q); group([["B.skates", 0, 0, 1.3], ["rink.skate", 62, 6, 1.2], ["A.lamp", -58, 4, 1.2]], 0.06, 0.95, q); group([["B.donuts", 0, 0, 1.1], ["B.skates", 82, -4, 1.2], ["A.lamp", 134, 4, 1.2]], 0.86, 1.02, q); }
+		fill([["rink.speaker"], ["rink.bench"], ["rink.discoBall", 1.1], ["A.lamp", 1.1], ["rink.skate", 1.1], ["rink.boombox", 1.1], ["rink.vinyl"], ["rink.soda"], ["rink.cone", 0.9]], big ? 48000 : 23000, { zone: dry });
 		along(E[0], "V.bush", 52, 8, 0.62, () => ({ a: "#58b56b", b: "#2f8a55" }), 0.25);
 	}
 	if (w === 1) {
@@ -219,9 +258,14 @@ function props(ctx, w) {
 		along(E[3], "orchard.fence", 57, 52, 1);
 	}
 	if (w === 4) {
-		group([["studio.backdrop", 0, 0, big ? 1.15 : 1], ["studio.softbox", 78, 14, 0.8, { flip: true }], ["studio.stool", -58, 24, 0.95]], 0.8, 0.44); group([["studio.umbrella", 0, 0, 0.95], ["studio.tripod", 48, 10, 1.1], ["studio.cube", -48, 10, 1]], 0.12, 0.78);
-		group([["studio.photo", 0, 0, 1.1], ["studio.photo", 40, 0, 1.1], ["studio.photo", 80, 0, 1.1]], 0.5, 0.5); if (big) { group([["studio.softbox", 0, 0, 1], ["studio.backdrop", 78, -12, 1.2], ["studio.umbrella", 162, 0, 1]], 0.88, 0.8); group([["studio.photo", 0, 0, 1.3], ["studio.photo", 48, 0, 1.3], ["studio.photo", 96, 0, 1.3], ["studio.tripod", 150, 8, 1.2]], 0.86, 1.06); group([["studio.softbox", 0, 0, 1], ["studio.cube", 50, 8, 1.2], ["studio.cube", 92, 4, 1]], 0.05, 0.36); }
-		fill([["studio.lens", 1.1], ["studio.film", 1], ["studio.tripod", 1.1], ["studio.cube", 1], ["studio.photo", 1.05], ["studio.stool", 1], ["studio.softbox", 0.8], ["studio.umbrella", 0.8]], big ? 21000 : 19000);
+		if (big) { // five sets, each on its own floor
+			group([["B.set", 0, 0, 1.25], ["studio.backdrop", 0, -22, 1.2], ["studio.softbox", -78, 8, 1], ["studio.softbox", 78, 8, 1, { flip: true }], ["studio.tripod", 0, 42, 1.1]], 0.86, 0.42);
+			group([["B.rug", 0, 0, 1.1], ["studio.photo", -72, 10, 1.3], ["studio.photo", -24, 10, 1.3], ["studio.photo", 24, 10, 1.3], ["studio.photo", 72, 10, 1.3]], 0.88, 1.04);
+			group([["B.turn", 0, 0, 1.2], ["studio.cube", -36, 2, 1.35], ["studio.lens", 12, -4, 1.6], ["studio.cube", 52, 8, 1], ["studio.umbrella", -84, 4, 1.1], ["studio.tripod", 104, 16, 1.2]], 0.5, 0.56);
+			group([["studio.film", -30, 0, 1.5], ["studio.film", 36, 12, 1.3], ["studio.lens", 84, 12, 1.2], ["studio.softbox", -78, 6, 1]], 0.1, 0.8);
+			group([["B.set", 0, 0, 1.1], ["studio.backdrop", -26, -20, 1.05], ["studio.umbrella", 50, 0, 1], ["studio.stool", 46, 22, 1.1]], 0.88, 0.78);
+		} else { group([["studio.backdrop", 0, 0, 1], ["studio.softbox", 78, 14, 0.8, { flip: true }], ["studio.stool", -58, 24, 0.95]], 0.8, 0.44); group([["studio.umbrella", 0, 0, 0.95], ["studio.tripod", 48, 10, 1.1], ["studio.cube", -48, 10, 1]], 0.12, 0.78); group([["studio.photo", 0, 0, 1.1], ["studio.photo", 40, 0, 1.1], ["studio.photo", 80, 0, 1.1]], 0.5, 0.5); }
+		fill([["studio.lens", 1.1], ["studio.film", 1], ["studio.tripod", 1.1], ["studio.cube", 1], ["studio.photo", 1.05], ["studio.stool", 1], ["studio.softbox", 0.8], ["studio.umbrella", 0.8]], big ? 62000 : 22000);
 		along(E[4], "A.parasol", 118, 56, 0.85, (i) => ({ a: ["#d27ab8", "#7a52cf", "#f16932"][i % 3] }), 0.1, 10); along(E[4], "studio.lens", 118, 52, 0.8, undefined, 0.2, 66);
 	}
 	if (w === 5) {
@@ -231,26 +275,35 @@ function props(ctx, w) {
 	}
 	if (w === 6) {
 		const up = (x, yy) => yy < E[5](x) - 52 * u, rule = { zone: up };
-		group([["burger.dinerSign", 0, 0, 1.35], ["burger.stool", 40, 10], ["burger.milkshake", 72, 8, 1.1], ["burger.stool", 104, 10]], 0.12, 0.52, rule); group([["burger.soda", 0, 0, 1.4], ["burger.fryBox", 48, 6, 1.35], ["burger.burger", 104, 8, 1.35]], 0.14, 0.88, rule); group([["burger.burger", 0, 0, 1.9]], 0.6, 0.62, rule);
-		const home = (x, yy, i) => ["V.house", x, yy, 1.25, { a: ["#fff1a8", "#fff4e4", "#ffb7a6"][i % 3], roof: ["#c43f30", "#7d2420", "#d8892a"][i % 3], lit: "#fff6b8" }]; // the town: homes with the lights on
-		group([home(0, 0, 0), home(52, -8, 1), home(104, 0, 2)], 0.85, 0.36, rule); group([home(0, 0, 1), home(52, 8, 2)], 0.88, 0.7, rule); if (big) { group([home(0, 0, 2), home(56, -10, 0), home(112, 0, 1), home(168, -10, 2)], 0.8, 0.95, rule); group([home(0, 0, 0), home(56, -10, 1), home(112, 0, 2)], 0.3, 0.42, rule); group([home(0, 0, 1), home(56, -10, 0), home(112, 0, 2)], 0.9, 1.1, rule); }
-		if (big) { group([["burger.friesFence", -60, 14, 1.1], ["burger.dinerSign", 0, 0, 1.6], ["burger.friesFence", 60, 14, 1.1]], 0.08, 0.7, rule); group([["burger.burger", 0, 0, 2.3], ["burger.ketchup", 82, 6, 1.4], ["burger.mustard", 114, 6, 1.4]], 0.9, 0.55, rule); group([["burger.milkshake", 0, 0, 1.6], ["burger.soda", 50, 0, 1.5], ["burger.fryBox", 104, 4, 1.5]], 0.45, 1.02, rule); }
-		fill([["burger.tomato", 1.1], ["burger.fryBox", 1.05], ["burger.pickle", 1.1], ["burger.mustard", 1.05], ["burger.milkshake", 1.05], ["burger.ketchup", 1.05], ["burger.friesFence", 1], ["burger.soda", 1]], big ? 20000 : 17000, rule);
+		if (big) { // the diner and its car park, the shake bar, the fry stand, a giant burger on its plate, the drive-in
+			group([["B.lot", 0, 0, 1.15], ["B.diner", 0, -16, 1.35], ["A.car", -61, 26, 1, { a: "#6f97f5" }], ["A.car", 1, 26, 1, { a: "#f9d744" }], ["burger.dinerSign", 128, 10, 1.4]], 0.84, 0.46, rule);
+			group([["B.tiles", 0, 0, 1.1], ["B.shake", -44, 0, 1.25], ["burger.stool", 14, 22, 1.1], ["burger.milkshake", 40, 20, 1.2], ["burger.stool", 68, 22, 1.1]], 0.1, 0.72, rule);
+			group([["B.fries", 0, 0, 1.35], ["burger.ketchup", -64, 4, 1.4], ["burger.mustard", 64, 4, 1.4], ["burger.friesFence", -112, 4, 1.1], ["burger.friesFence", 112, 4, 1.1]], 0.4, 1.06, rule);
+			group([["B.plate", 0, 0, 1.15], ["burger.burger", 0, 8, 1.9], ["burger.tomato", -64, 6, 1.1], ["burger.pickle", 64, 6, 1.1]], 0.9, 0.86, rule);
+			group([["burger.soda", 0, 0, 1.7], ["burger.fryBox", 54, 6, 1.6], ["burger.burger", 116, 8, 1.4]], 0.12, 0.36, rule);
+		} else { group([["B.lotS", 0, 0, 1], ["B.diner", 0, -12, 1], ["A.car", -25, 18, 0.8, { a: "#6f97f5" }]], 0.8, 0.86, rule); group([["B.shake", 0, 0, 1.05], ["burger.stool", 50, 6], ["burger.milkshake", 76, 5, 1]], 0.12, 0.5, rule); group([["B.fries", 0, 0, 1.05], ["burger.ketchup", 50, 4, 1.05], ["burger.mustard", -50, 4, 1.05]], 0.2, 1.06, rule); group([["B.plate", 0, 0, 0.72], ["burger.burger", 0, 6, 1.3]], 0.62, 0.62, rule); }
+		fill([["burger.tomato", 1.1], ["burger.fryBox", 1.05], ["burger.pickle", 1.1], ["burger.soda", 1], ["burger.friesFence", 1], ["burger.ketchup", 1.05]], big ? 60000 : 36000, rule);
 		along(E[6], "burger.friesFence", 74, 50, 0.9, undefined, 0.12);
 		// the camper van drives the quay road on the long side of the crossing
 		const qr = (x) => E[5](x) - 25 * u, c = ctx.path.pts.filter((q) => q[3] === 6).reduce((b, q) => (Math.abs(q[1] - qr(q[0])) < Math.abs(b[1] - qr(b[0])) ? q : b)), left = c[0] > W / 2, x0 = left ? -40 * u : c[0] + 52 * u, x1 = left ? c[0] - 52 * u : W + 40 * u, vx = left ? c[0] * 0.45 : (c[0] + W) / 2 + 20;
 		extra = `<g class="r10-van" data-x0="${n(x0)}" data-x1="${n(x1)}" transform="translate(${n(vx)} ${n(qr(vx) + 5 * u)})"><g>${put(0, 0, 0.72 * u, A.van)}</g></g>`;
 	}
 	if (w === 7) {
-		group([["trick.cardhouse", 0, 0, big ? 1.7 : 1.5]], 0.8, 0.52); group([["trick.wandSign", 0, 0, 1.1], ["trick.footlight", -50, 12, 0.95], ["trick.footlight", 50, 12, 0.95]], 0.86, 0.86); group([["trick.rabbit", 0, 0, 1.4], ["trick.wand", 42, 6, 1]], 0.12, 0.62);
-		if (big) { group([["trick.card", 0, 0, 1.7, { k: "spade" }], ["trick.card", 50, 0, 1.7, { k: "heart" }], ["trick.card", 100, 0, 1.7, { k: "club" }], ["trick.card", 150, 0, 1.7, { k: "diamond" }]], 0.88, 0.7); group([["trick.spotlight", 0, 0, 1.4], ["trick.trunk", 66, 6, 1.4], ["trick.rabbit", 126, 4, 1.3]], 0.62, 1.04); group([["trick.wandSign", 0, 0, 1.3], ["trick.dice", 52, 8, 1.4], ["trick.dice", 92, 4, 1.2]], 0.9, 0.4); }
-		fill([["trick.hat", 1.05], ["trick.card", 1.15, { k: "diamond" }], ["trick.dice", 1.15], ["trick.spotlight", 1], ["trick.trunk", 1], ["trick.card", 1.15, { k: "club" }], ["trick.rabbit", 0.95], ["trick.wand", 0.95], ["trick.card", 1.15, { k: "heart" }]], big ? 20000 : 17000);
+		if (big) { // the open-air stage, the four suits on velvet, the card house, the prop corner, the rabbit's hat
+			group([["B.stage", 0, 0, 1.25], ["trick.wandSign", -66, -4, 1.1], ["trick.rabbit", 0, 2, 1.5], ["trick.trunk", 62, 2, 1.4]], 0.86, 0.42);
+			group([["B.velvet", 0, 0, 1.15], ["trick.card", -66, 8, 1.5, { k: "spade" }], ["trick.card", -20, 12, 1.5, { k: "heart" }], ["trick.card", 26, 12, 1.5, { k: "club" }], ["trick.card", 72, 8, 1.5, { k: "diamond" }]], 0.88, 0.72);
+			group([["B.disc", 0, 0, 1.2], ["trick.cardhouse", 0, 4, 1.6], ["trick.dice", -58, 6, 1.2], ["trick.dice", 58, 6, 1.2]], 0.55, 0.62);
+			group([["trick.spotlight", -52, 0, 1.4, { flip: true }], ["trick.hat", 0, 6, 1.5], ["trick.spotlight", 54, 0, 1.4], ["trick.wand", 100, 6, 1.1]], 0.6, 1.06);
+			group([["B.disc", 0, 0, 0.9], ["trick.rabbit", 0, 4, 1.5], ["trick.wand", -52, 2, 1]], 0.08, 0.86);
+		} else { group([["trick.cardhouse", 0, 0, 1.5]], 0.8, 0.52); group([["trick.wandSign", 0, 0, 1.1], ["trick.footlight", -50, 12, 0.95], ["trick.footlight", 50, 12, 0.95]], 0.86, 0.86); group([["trick.rabbit", 0, 0, 1.4], ["trick.wand", 42, 6, 1]], 0.12, 0.62); }
+		fill([["trick.hat", 1.05], ["trick.card", 1.15, { k: "diamond" }], ["trick.dice", 1.15], ["trick.spotlight", 1], ["trick.trunk", 1], ["trick.card", 1.15, { k: "club" }], ["trick.rabbit", 0.95], ["trick.wand", 0.95], ["trick.card", 1.15, { k: "heart" }]], big ? 60000 : 20000);
 		along(E[7], "trick.footlight", 60, 42, 0.85, undefined, 0.1);
 	}
 	if (w === 8) {
-		group([["power.tower", 0, 0, big ? 1.1 : 0.8], ["power.transformer", -58, 10, 1]], 0.12, 0.62); if (big) { group([["power.tower", 0, 0, 1.2], ["power.tower", 96, 14, 0.95], ["power.battery", -56, 12, 1.2]], 0.9, 0.6); group([["power.pylon", 0, 0, 1.2], ["power.transformer", 64, 4, 1.2], ["power.drum", 126, 6, 1.1]], 0.5, 1.02); }
-		group([["power.pylon", 0, 0, 1.05], ["power.lamp", 44, 6, 0.9]], 0.88, 0.42); group([["power.coil", 0, 0, 1.15], ["power.console", 58, 6, 1.05]], 0.16, 0.95); group([["power.jacob", 0, 0, 1.15], ["power.gauge", 44, 6, 1]], 0.7, 0.85);
-		fill([["power.battery", 1.1], ["power.drum", 1], ["power.cone", 0.9], ["power.transformer", 1], ["power.gauge", 1], ["power.coil", 0.95], ["power.lamp", 0.9]], big ? 21000 : 18000);
+		const rule = { zone: (x, yy, b) => g.pipes.every((f) => b[3] < f(x) - 27 * u || b[1] > f(x) + 27 * u) }; // nothing stands on the pipes
+		group([["power.tower", 0, 0, big ? 1.1 : 0.8], ["power.transformer", -58, 10, 1]], 0.12, 0.62, rule); if (big) { group([["power.tower", 0, 0, 1.2], ["power.tower", 96, 14, 0.95], ["power.battery", -56, 12, 1.2]], 0.9, 0.6, rule); group([["power.pylon", 0, 0, 1.2], ["power.transformer", 64, 4, 1.2], ["power.drum", 126, 6, 1.1]], 0.5, 1.02, rule); }
+		group([["power.pylon", 0, 0, 1.05], ["power.lamp", 44, 6, 0.9]], 0.88, 0.42, rule); group([["power.coil", 0, 0, 1.15], ["power.console", 58, 6, 1.05]], 0.16, 0.95, rule); group([["power.jacob", 0, 0, 1.15], ["power.gauge", 44, 6, 1]], 0.7, 0.85, rule);
+		fill([["power.battery", 1.1], ["power.drum", 1], ["power.cone", 0.9], ["power.transformer", 1], ["power.gauge", 1], ["power.coil", 0.95], ["power.lamp", 0.9]], big ? 21000 : 18000, rule);
 		along(E[8], "power.lamp", 132, 84, 0.8, undefined, 0, 14); along(E[8], "A.post", 33, 54, 0.9, undefined, 0.05);
 	}
 	if (w === 9) {
@@ -264,8 +317,11 @@ function props(ctx, w) {
 	return extra + p.items.sort((a, b) => a[0] - b[0]).map((i) => i[1]).join("");
 }
 
+/** The ten worlds with one change: burger heights lies on peach, so its road ahead is cream. (Wins over the plain "v2" only if the page does not ask for that by name.) */
+const ROADS = { ...CFG, worlds: CFG.worlds.map((w) => (w.key === "burger" ? { ...w, pale: "#fffaf0" } : w)) };
+
 export default {
-	id: "roadtrip10", title: "The Long Way Up", config: "v2", sky: "#cdbcf2", lairs: MODS,
+	id: "roadtrip10", title: "The Long Way Up", config: ROADS, sky: "#cdbcf2", lairs: MODS,
 	layout(W, H, { x, pick, size }) {
 		const P = plan(pick, x, W), { lx, y, F, tall, from, k, sk, e, u } = P, route = [via(F(0.02), P.H - pick({ phone: 150, tablet: 200, desktop: 74 * sk }))];
 		for (let w = 0; w <= LAST; w++) {

@@ -82,7 +82,7 @@ CHANGES["maps5/engine.mjs"] = [
 	],
 	[
 		"{ worlds: WORLDS, first: FIRST, total: TOTAL, stateOf, beaten } = cfg, LAST = WORLDS.length - 1;",
-		'{ worlds: WORLDS, first: FIRST, total: TOTAL, beaten } = cfg, LAST = WORLDS.length - 1, stateOf = (i, won) => { const state = cfg.stateOf(i, won); return state === "done" && !isWon(i) ? "open" : state; };',
+		'{ worlds: WORLDS, first: FIRST, total: TOTAL, beaten } = cfg, LAST = WORLDS.length - 1, stateOf = (i, won) => { const state = cfg.stateOf(i, won); return i === post ? "current" : state === "done" && !isWon(i) ? "open" : state; };',
 	],
 	['state === "open" ? "not reached yet"', 'state === "open" ? (i < won ? "not won yet" : "not reached yet")'],
 	["wanted = (w) => w < out && (", "wanted = (w) => w < out && (w === opening || isWon(FIRST[w + 1] - 1)) && ("],
@@ -92,6 +92,39 @@ CHANGES["maps5/engine.mjs"] = [
 	],
 	["h: R.size.hero, flip: dir });", "h: R.size.hero, flip: dir * heroFlip });"],
 	["new Actor(rig, { x: 0, y: 0, h, flip })", "new Actor(rig, { x: 0, y: 0, h, flip: flip * bossFlip(w) })"],
+	// The hero can stand at a level that was passed over (`post`), while the progress stays what it is
+	[
+		"selected = Math.min(won, TOTAL - 1), following = true,",
+		"selected = Math.min(won, TOTAL - 1), post = null, following = true,",
+	],
+	[
+		"const at = standSpot(won); placeHero(at.x, at.y); if (won >= TOTAL && !noMotion())",
+		"const at = standSpot(post ?? won); placeHero(at.x, at.y); if (won >= TOTAL && post === null && !noMotion())",
+	],
+	["walk.from = R.stops[won].len;", "walk.from = R.stops[walk.start ?? won].len;"],
+	["walk.a = at;", "walk.a = walk.start === undefined ? at : standSpot(walk.start);"],
+	[
+		"won = done.to; selected = Math.min(won, TOTAL - 1); drawState(); const at = standSpot(won);",
+		"if (done.start === undefined) won = done.to; selected = Math.min(done.to, TOTAL - 1); drawState(); const at = standSpot(done.to);",
+	],
+	['hero.play("cheer", { stay: won >= TOTAL });', 'hero.play("cheer", { stay: done.to >= TOTAL });'],
+	["setWon(next) { opening = -1;", `setWon(next) { post = null; opening = -1;`],
+	[
+		"		/** Jump to a state with no walk. */",
+		`		/** Puts the hero at a level that was passed over. With \`from\` he walks there from that stop, once the view has got there. */
+		visit(i, from) {
+			post = i; selected = i; opening = -1; walk = null; drawState();
+			const isWalk = from !== undefined && from < i && !noMotion() && !flat, a = standSpot(isWalk ? from : i); placeHero(a.x, a.y);
+			if (!isWalk) { following = true; if (noMotion() || flat) scroller.scrollTop = restScroll(a.y); else snapHome(); if (tiled) frame(0); return Promise.resolve(); }
+			following = false;
+			return travel(restScroll(a.y)).then(() => new Promise((resolve) => {
+				if (gone || post !== i) return resolve();
+				cam = scroller.scrollTop; following = true; const len = R.stops[i].len;
+				walk = { t: 0, start: from, from: R.stops[from].len, len, to: i, a: standSpot(from), dur: Math.max(0.8, Math.min(4.5, (len - R.stops[from].len) / 190)), s0: cam, s1: restScroll(standSpot(i).y), resolve };
+			}));
+		},
+		/** Jump to a state with no walk. */`,
+	],
 ];
 
 const queue = [...START];

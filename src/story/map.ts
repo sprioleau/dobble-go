@@ -9,14 +9,15 @@ const TOTAL = LEVELS.length;
 export function mountMap(
 	host: HTMLElement,
 	name: MapName,
-	{ from, to, stars, header, card, onWorld, onLand, ...cast },
+	{ from, to, side, stars, header, card, onWorld, onLand, ...cast },
 ) {
-	/** The level on the card. While Slice walks it is already the next one. */
-	let picked = Math.min(to, TOTAL - 1),
+	/** Where the hero is going, and the level on the card. While he walks it is already the next one. */
+	let target = side ?? Math.min(to, TOTAL - 1),
+		picked = target,
 		isGone = false,
 		timer = 0;
 	const map = mount(host, drawings[name], {
-		won: from,
+		won: side === undefined ? from : to,
 		stars,
 		...cast,
 		onPick: (index) => {
@@ -41,11 +42,22 @@ export function mountMap(
 	});
 	const land = () => {
 		if (isGone) return;
-		picked = Math.min(to, TOTAL - 1);
+		picked = target;
 		dress();
 		onLand();
 	};
-	if (to > from)
+	/** The hero goes to a level that was passed over: along the road when he is near, or else from the stop before it. */
+	const visit = (index, stand) => {
+		clearTimeout(timer);
+		target = picked = index;
+		map.visit(index, stand < index && index - stand <= 3 ? stand : Math.max(0, index - 1)).then(land);
+	};
+	if (side !== undefined) {
+		map.visit(from < side ? from : side);
+		picked = side;
+		dress();
+		if (from < side) timer = setTimeout(() => visit(side, from), 450);
+	} else if (to > from)
 		timer = setTimeout(() => {
 			if (to - from > 3) {
 				map.setWon(to);
@@ -56,6 +68,7 @@ export function mountMap(
 	return {
 		map,
 		dress,
+		visit,
 		destroy() {
 			isGone = true;
 			clearTimeout(timer);

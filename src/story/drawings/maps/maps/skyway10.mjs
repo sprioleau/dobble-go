@@ -82,7 +82,6 @@ function island(w, cx, cy, rx, { tip = 0, small = false, seed = 1, depth = 1 } =
 			? `M${n(cx - rx)} ${n(cy)}Q${n(cx - rx * 0.86)} ${n(cy + D * 0.72)} ${n(bx - rx * 0.1)} ${n(by - 3)}Q${n(bx)} ${n(by + 4)} ${n(bx + rx * 0.1)} ${n(by - 3)}Q${n(cx + rx * 0.86)} ${n(cy + D * 0.72)} ${n(cx + rx)} ${n(cy)}z`
 			: `M${n(cx - rx)} ${n(cy)}Q${n(cx - rx * 0.98)} ${n(cy + D * 0.5)} ${n(cx - rx * 0.6)} ${n(cy + ry * 0.5 + D * 0.5)}Q${n(cx - rx * 0.5)} ${n(cy + ry * 0.6 + D * 0.74)} ${n(cx - rx * 0.36 + tip * 0.3)} ${n(cy + ry * 0.6 + D * 0.52)}Q${n(bx - rx * 0.2)} ${n(by - D * 0.12)} ${n(bx - rx * 0.03)} ${n(by - 2)}Q${n(bx)} ${n(by + 4)} ${n(bx + rx * 0.04)} ${n(by - 3)}Q${n(bx + rx * 0.16)} ${n(by - D * 0.2)} ${n(cx + rx * 0.34 + tip * 0.3)} ${n(cy + ry * 0.6 + D * 0.5)}Q${n(cx + rx * 0.5)} ${n(cy + ry * 0.6 + D * 0.7)} ${n(cx + rx * 0.64)} ${n(cy + ry * 0.5 + D * 0.42)}Q${n(cx + rx * 0.98)} ${n(cy + D * 0.46)} ${n(cx + rx)} ${n(cy)}z`;
 		if (!small) {
-			if (w === 0) for (let i = 0; i < 9; i++) { const x = cx - rx * 0.3 + (i + R() * 0.7) / 9 * rx * 0.66, y = cy + ry + lip + D * (0.05 + R() * 0.1), a = R() * 3; face += `<path d="M${n(x)} ${n(y)}l${n(Math.cos(a) * 7)} ${n(Math.sin(a) * 7)}" stroke="${SPR[i % 5]}" stroke-width="3.4" fill="none"/>`; }
 			if (w === 1 || w === 3) face += C.L(`M${n(cx - rx * 0.62)} ${n(cy + ry + D * 0.12)}q${n(rx * 0.25)} 12 ${n(rx * 0.5)} 3M${n(cx + rx * 0.05)} ${n(cy + ry + D * 0.26)}q${n(rx * 0.2)} 9 ${n(rx * 0.42)} -2`, IN);
 			if (w === 5) face += C.L(`M${n(cx - rx * 0.6)} ${n(cy + ry + D * 0.14)}l${n(rx * 0.16)} 9l${n(rx * 0.14)} -6M${n(cx + rx * 0.1)} ${n(cy + ry + D * 0.24)}l${n(rx * 0.14)} 8l${n(rx * 0.2)} -8`, IN);
 			if (w === 8) { for (let i = 0; i < 7; i++) face += `<circle cx="${n(cx - rx * 0.6 + i * rx * 0.2)}" cy="${n(cy + ry * 0.88 + lip + 10 - Math.abs(i - 3) ** 2 * ry * 0.045)}" r="2.4" fill="${INK}"/>`; face += C.L(`M${n(cx - rx * 0.2 + tip * 0.6)} ${n(cy + ry + D * 0.26)}q${n(rx * 0.16)} 9 ${n(rx * 0.36)} -3`, IN); }
@@ -105,8 +104,8 @@ function island(w, cx, cy, rx, { tip = 0, small = false, seed = 1, depth = 1 } =
 const cloudPad = (x, y, r) => `<path d="M${n(x - r)} ${n(y + r * 0.34)}q${n(-r * 0.42)} ${n(-r * 0.04)} ${n(-r * 0.36)} ${n(-r * 0.36)}q${n(r * 0.04)} ${n(-r * 0.3)} ${n(r * 0.4)} ${n(-r * 0.26)}q${n(r * 0.1)} ${n(-r * 0.42)} ${n(r * 0.56)} ${n(-r * 0.36)}q${n(r * 0.3)} ${n(-r * 0.3)} ${n(r * 0.66)} ${n(0)}q${n(r * 0.5)} ${n(-r * 0.1)} ${n(r * 0.6)} ${n(r * 0.34)}q${n(r * 0.44)} ${n(r * 0.02)} ${n(r * 0.4)} ${n(r * 0.34)}q${n(-r * 0.02)} ${n(r * 0.3)} ${n(-r * 0.4)} ${n(r * 0.3)}q${n(-r * 0.3)} ${n(r * 0.26)} ${n(-r * 0.62)} ${n(r * 0.06)}q${n(-r * 0.36)} ${n(r * 0.24)} ${n(-r * 0.7)} ${n(0)}q${n(-r * 0.3)} ${n(r * 0.14)} ${n(-r * 0.54)} ${n(-r * 0.06)}z" fill="#fff" stroke="${INK}" stroke-width="${OUT}"/><path d="M${n(x - r * 0.9)} ${n(y + r * 0.22)}q${n(r * 0.9)} ${n(r * 0.3)} ${n(r * 1.9)} ${n(-r * 0.02)}" stroke="#cfe0f7" stroke-width="5" fill="none"/>`;
 /** Hot air balloon, basket rim at 0,0. */
 const balloon = (a, b, s = 1) => `<g transform="scale(${s})"><path d="M0 -112c-30 0 -40 24 -40 40c0 18 14 30 24 38h32c10 -8 24 -20 24 -38c0 -16 -10 -40 -40 -40z" fill="${a}" stroke="${INK}" stroke-width="${n(OUT / s)}"/><path d="M0 -112c-14 10 -18 30 -16 78h32c2 -48 -2 -68 -16 -78z" fill="${b}" stroke="${INK}" stroke-width="${n(IN / s)}"/><path d="M-27 -92q-8 10 -7 22" stroke="#fff" stroke-width="${n(3 / s)}" fill="none" opacity=".8"/><path d="M-16 -34h32l-3 8h-26z" fill="#fff7d6" stroke="${INK}" stroke-width="${n(IN / s)}"/></g>`;
-/** Small airship, nose to the right, centred. */
-const airship = (a, b, s = 1) => `<g transform="scale(${s})"><path d="M-40 -3l-16 -12v30z" fill="${b}" stroke="${INK}" stroke-width="${n(OUT / s)}"/><path d="M-46 0c8 -20 60 -24 88 0c-28 24 -80 20 -88 0z" fill="${a}" stroke="${INK}" stroke-width="${n(OUT / s)}"/><path d="M-40 4c20 10 56 10 78 -2" stroke="${b}" stroke-width="${n(5 / s)}" fill="none"/><path d="M-22 -12q16 -6 34 -2" stroke="#fff" stroke-width="${n(2.6 / s)}" fill="none" opacity=".8"/><path d="M-14 15h26l-4 10h-18z" fill="#fff7d6" stroke="${INK}" stroke-width="${n(IN / s)}"/><circle cx="-4" cy="20" r="2" fill="${INK}"/><circle cx="4" cy="20" r="2" fill="${INK}"/></g>`;
+/** Small airship, nose to the right: round hull with ribs, small tail fins, a big cabin with windows, a propeller. */
+const airship = (a, b, s = 1) => { const st = (w) => `stroke="${INK}" stroke-width="${n(w / s)}"`; return `<g transform="scale(${s})"><path d="M-38 -12l-15 -10v13l9 6zM-38 8l-15 10v-13l9 -6z" fill="${b}" ${st(OUT)}/><path d="M-26 16h42l-5 22q-1 3 -4 3h-24q-3 0 -4 -3z" fill="#fff7d6" ${st(OUT)}/><path d="M-20 23h8v8h-8zM-8 23h8v8h-8zM4 23h8v8h-8z" fill="#7ad0ff" ${st(IN)}/><path d="M-27 28h-7" ${st(OUT)} fill="none"/><ellipse cx="-36" cy="28" rx="3" ry="9" fill="#f6c93a" ${st(IN)}/><ellipse cx="0" cy="-2" rx="50" ry="22" fill="${a}" ${st(OUT)}/><path d="M-19 -22q-9 20 0 40h38q9 -20 0 -40q-19 -4 -38 0z" fill="${b}" ${st(IN)}/><path d="M-36 -11q9 -8 20 -10" stroke="#fff" stroke-width="${n(3 / s)}" fill="none" opacity=".85"/></g>`; };
 const birds = (k = 1, col = INK) => [[0, 0], [16, -9], [30, 3]].map(([x, y]) => `<path d="M${x * k - 7} ${y * k}q3.500 -6 7 0q3.500 -6 7 0" stroke="${col}" stroke-width="${OUT}" fill="none"/>`).join("");
 const puff = (x, y, s, col = "#fff", op = 0.85) => `<g transform="translate(${n(x)} ${n(y)}) scale(${s})" opacity="${op}"><path d="M-34 0q-12 0 -12 -10t13 -10q2 -14 17 -14q10 0 14 8q5 -4 12 -3q11 2 11 12q10 0 10 9t-10 8z" fill="${col}"/></g>`;
 const lineCloud = (x, y, s, a = "#fff", b = "#dfe8f5") => `<g transform="translate(${n(x)} ${n(y)}) scale(${s})">${P.cloud(mk(s), { a, b })}</g>`;
@@ -137,9 +136,9 @@ function deck(w, pts, pw, q) {
 const SETS = [
 	[[["boombox", 0, 0.12, 1.1]], [["donutSign", 0, 0.12, 0.8]], [["speaker", -0.4, 0.05, 0.85], ["cone", 0.42, 0.2, 0.9]], [["skate", 0, 0.15, 1.2]], [["bench", 0, 0.12, 1]]],
 	[[["tent", -0.12, 0.15, 1], ["lantern", 0.66, 0.2, 0.8]], [["pine", -0.35, 0.05, 1], ["pine", 0.35, 0.16, 0.75]], [["campfire", 0, 0.18, 1]], [["woodpile", 0, 0.14, 1.1]], [["signpost", -0.3, 0.1, 0.9], ["backpack", 0.4, 0.2, 0.9]]],
-	[[["boat", 0, 0.14, 1.25]], [["lanternPost", -0.45, 0.05, 0.95], ["noodleBox", 0.3, 0.2, 1]], [["soupPot", 0, 0.16, 1.05]], [["reeds", -0.5, 0.1, 0.9], ["bowl", 0.25, 0.2, 1]], [["table", 0.1, 0.05, 1], ["stool", -0.55, 0.28, 0.7]], [["lanternPost", 0.4, 0.05, 0.9], ["crate", -0.3, 0.2, 0.9]]],
+	[[["boat", 0, 0.14, 1.25]], [["lanternPost", -0.45, 0.05, 0.95], ["noodleBox", 0.3, 0.2, 1]], [["soupPot", 0, 0.16, 1.05]], [["reeds", -0.5, 0.1, 0.9], ["bowl", 0.25, 0.2, 1]], [["table", 0.1, 0.05, 1], ["stool", -0.55, 0.28, 0.7]], [["mooringPost", 0.45, 0.08, 1], ["crate", -0.25, 0.18, 1]]],
 	[[["tree", 0, 0.14, 1]], [["beehive", 0, 0.14, 1]], [["cart", 0, 0.15, 1]], [["haybale", -0.3, 0.05, 0.9], ["basket", 0.45, 0.22, 0.8]], [["sapling", -0.35, 0.05, 1], ["fence", 0.35, 0.22, 0.8]]],
-	[[["backdrop", 0, -0.08, 0.62], ["stool", 0, 0.24, 0.7]], [["softbox", -0.42, 0.05, 0.72], ["cube", 0.38, 0.2, 0.9]], [["tripod", -0.32, 0.1, 1], ["photo", 0.44, 0.18, 0.85]], [["umbrella", 0.1, 0.12, 0.85]], [["film", 0, 0.16, 1.15]], [["lens", -0.35, 0.08, 1], ["photo", 0.35, 0.18, 0.9]]],
+	[[["backdrop", 0, -0.08, 0.62], ["stool", 0, 0.24, 0.7]], [["softbox", -0.42, 0.05, 0.72], ["cube", 0.38, 0.2, 0.9]], [["tripod", -0.32, 0.1, 1], ["photo", 0.44, 0.18, 0.85]], [["umbrella", 0.1, 0.12, 0.85]], [["film", 0, 0.16, 1.15]], [["lens", 0, 0.14, 1.25]]],
 	[[["sailboat", 0, 0.16, 1.1]], [["hut", 0, 0.14, 0.95]], [["buoy", 0.35, 0.14, 0.95], ["rock", -0.4, 0.14, 0.8]], [["rowboat", 0, 0.18, 1.1]], [["anchor", -0.35, 0.1, 0.9], ["lantern", 0.4, 0.18, 1]]],
 	[[["burger", 0, 0.16, 1.2]], [["dinerSign", -0.42, 0.05, 0.85], ["ketchup", 0.28, 0.12, 0.8], ["mustard", 0.62, 0.2, 0.8]], [["fryBox", 0, 0.14, 1.15]], [["milkshake", 0.35, 0.1, 0.95], ["stool", -0.35, 0.18, 0.95]], [["soda", -0.32, 0.08, 0.85], ["tomato", 0.4, 0.18, 0.95]], [["friesFence", 0, -0.02, 0.95], ["pickle", 0.1, 0.32, 0.9]]],
 	[[["cardhouse", 0, 0.18, 1.1]], [["rabbit", 0, 0.16, 1.05]], [["wandSign", -0.42, 0.05, 0.75], ["dice", 0.38, 0.18, 1]], [["trunk", 0, 0.12, 1.05]], [["spotlight", -0.38, 0.1, 0.85], ["card", 0.42, 0.18, 0.85]], [["hat", -0.1, 0.14, 1], ["wand", 0.68, 0.1, 0.7]]],
@@ -156,32 +155,67 @@ function spots(ctx, w, wants) {
 	for (const t of stops) if (!t.boss && near(t.y)) solid.push([t.x - ir * 1.5, t.y - ir * 0.8, t.x + ir * 1.5, t.y + ir * 1.15], [t.x - size.hero * 0.5, t.y - size.hero * 1.05, t.x + size.hero * 0.5, t.y]);
 	if (w === LAST) { const mx = W * pick({ phone: 0.82, tablet: 0.84, desktop: 0.82 }), my = Math.max(90 * q, lairs[w].y - 250 * q); solid.push([mx - 60 * q, my - 60 * q, mx + 60 * q, my + 60 * q]); } // the moon
 	const s0 = path.pts[0]; solid.push([s0[0] - 60, s0[1] - 60, s0[0] + 60, s0[1] + 60]);
-	const road = path.pts.filter((p, i) => i % 2 === 0 && near(p[1])), mid = bp === "desktop" || bp === "wide", x0 = mid ? W * 0.13 : 4, x1 = W - x0, out = [], half = pw / 2 + 12 * q;
-	for (const [rw, up, dn] of wants) {
+	const road = path.pts.filter((p, i) => i % 3 === 0 && p[1] > top - 120 && p[1] < bottom + 120), mid = bp === "desktop" || bp === "wide", x0 = mid ? W * 0.13 : 4, x1 = W - x0, out = [], half = pw / 2 + 12 * q;
+	for (const [rw, up, dn, fill] of wants) {
 		let best = null, score = 0;
-		for (let i = 0; i < 420; i++) {
+		for (let i = 0; i < (fill ? 480 : 420); i++) {
 			const x = x0 + rw + R() * (x1 - x0 - rw * 2), y = top + up + 4 + R() * (bottom - top - up - dn - 8), b = [x - rw, y - up, x + rw, y + dn];
 			if (solid.some((o) => hits(b, o, 5 * q))) continue;
+			if (out.some((o) => o && hits(b, o[2], 12 * q))) continue;
 			let near2 = 1e9; for (const p of road) { const dx = Math.max(b[0] - p[0], 0, p[0] - b[2]), dy = Math.max(b[1] - p[1], 0, p[1] - b[3]); near2 = Math.min(near2, Math.hypot(dx, dy)); if (near2 < half + 4) break; }
 			if (near2 < half + 4) continue;
-			let apart = 260 * q; for (const o of out) if (o) apart = Math.min(apart, Math.hypot(o[0] - x, o[1] - y)); if (out.some((o) => o && hits(b, o[2], 12 * q))) continue;
-			const v = apart + Math.min(60, near2 - half) * 0.4 - (mid ? Math.max(0, Math.abs(x - W / 2) - W * 0.25) * 0.5 : 0); if (v > score) { score = v; best = [x, y, b]; }
+			let apart = 260 * q; for (const o of out) if (o) apart = Math.min(apart, Math.hypot(o[0] - x, o[1] - y));
+			let room = fill ? Math.min(near2, apart - rw * 2) : 0; if (fill) for (const o of solid) room = Math.min(room, Math.hypot(Math.max(b[0] - o[2], 0, o[0] - b[2]), Math.max(b[1] - o[3], 0, o[1] - b[3])));
+			const v = fill ? room : apart + Math.min(60, near2 - half) * 0.4 - (mid ? Math.max(0, Math.abs(x - W / 2) - W * 0.25) * 0.5 : 0); if (v > score) { score = v; best = [x, y, b]; }
 		}
 		out.push(best);
 	}
 	return out;
 }
-function scenery(ctx, w) {
-	const { pick, bp } = ctx, { q } = geo(pick), phone = bp === "phone", side = bp === "desktop" || bp === "wide", r0 = phone ? 33 : side ? 50 * q : 46 * q, sets = SETS[w], props = MODS[w].props;
-	const list = sets.map((set, i) => ({ r: r0 * (i === 0 ? 1.18 : i % 2 ? 1 : 0.9), set })), more = side ? sets.slice(1).map((set, i) => ({ r: r0 * 0.74, set, i })) : [];
+/** More to stand on the smaller islets of tablets and computers, where one world shows many at once. */
+const EXTRA = [
+	[[["vinyl", 0, 0.12, 1.1]], [["soda", 0, 0.14, 1.1]], [["spotlight", 0, 0.14, 1]], [["cone", 0, 0.14, 1.1]], [["speaker", 0, 0.12, 0.85]]],
+	[[["log", 0, 0.12, 1]], [["stump", 0, 0.14, 1.1]], [["kettle", 0, 0.16, 1]], [["lantern", 0, 0.12, 1.1]], [["rocks", 0, 0.14, 1]], [["backpack", 0, 0.14, 1.1]]],
+	[[["crate", -0.1, 0.14, 1.2]], [["mooringPost", -0.32, 0.1, 1.1], ["mooringPost", 0.32, 0.16, 1.1]], [["bowl", 0, 0.16, 1.15]], [["noodleBox", 0, 0.16, 1.15]], [["lanternPost", 0, 0.12, 1]], [["reeds", -0.25, 0.08, 1], ["reeds", 0.25, 0.18, 0.85]], [["stool", 0, 0.14, 1.2]]],
+	[[["wateringCan", 0, 0.14, 1.1]], [["crate", 0, 0.14, 1.1]], [["basket", 0, 0.14, 1.1]], [["haybale", 0, 0.14, 1.1]], [["sapling", 0, 0.12, 1.1]], [["fence", 0, 0.14, 1]]],
+	[[["cube", -0.28, 0.06, 1.1], ["cube", 0.28, 0.2, 0.85]], [["lens", 0, 0.14, 1.2]], [["photo", 0, 0.14, 1.05]], [["tripod", 0, 0.14, 1.05]], [["softbox", 0, 0.12, 0.74]], [["stool", 0, 0.14, 1.2]]],
+	[[["rocks", 0, 0.14, 1]], [["crate", 0, 0.14, 1.1]], [["post", 0, 0.14, 1.1]], [["buoy", 0, 0.14, 1]], [["anchor", 0, 0.12, 1.1]], [["lantern", 0, 0.14, 1.2]]],
+	[[["tomato", -0.3, 0.08, 1.1], ["tomato", 0.3, 0.18, 0.95]], [["ketchup", -0.25, 0.1, 0.95], ["mustard", 0.25, 0.16, 0.95]], [["milkshake", 0, 0.14, 1.1]], [["soda", 0, 0.14, 0.95]], [["dinerSign", 0, 0.12, 0.9]], [["stool", 0, 0.14, 1.2]]],
+	[[["footlight", 0, 0.12, 1.2]], [["dice", -0.28, 0.08, 1.1], ["dice", 0.28, 0.18, 0.9]], [["card", -0.25, 0.1, 0.95], ["card", 0.28, 0.18, 0.85]], [["wand", 0, 0.12, 0.9]], [["hat", 0, 0.16, 1.2]], [["wandSign", 0, 0.12, 0.8]], [["spotlight", 0, 0.14, 1]]],
+	[[["gauge", 0, 0.12, 1]], [["lamp", 0, 0.12, 1]], [["console", 0, 0.14, 1]], [["battery", 0, 0.14, 1.1]], [["cone", 0, 0.14, 1.1]], [["drum", 0, 0.12, 1.1]], [["coil", 0, 0.12, 1]]],
+	[[["torch", -0.36, 0.1, 0.9], ["torch", 0.36, 0.1, 0.9]], [["stanchion", 0, 0.14, 1]], [["hedge", 0, 0.14, 1]], [["shield", 0, 0.14, 1.2]], [["banner", 0, 0.12, 1]]],
+];
+/** All of a world's little islets, near ones and hazy ones: where they float and what stands on them. No prop is ever used twice close by. Worked out once per layout. */
+const plans = new WeakMap();
+function plan(ctx, w) {
+	if (!plans.has(ctx.path)) plans.set(ctx.path, []); const kept = plans.get(ctx.path); if (kept[w]) return kept[w];
+	const { W, pick, bp } = ctx, { q } = geo(pick), phone = bp === "phone", side = bp === "desktop" || bp === "wide", r0 = phone ? 33 : side ? 50 * q : 46 * q, sets = SETS[w], [top, bottom] = ctx.band(w);
+	const list = sets.map((set, i) => ({ r: r0 * (i === 0 ? 1.18 : i % 2 ? 1 : 0.9), set })), more = phone ? [] : Array.from({ length: side ? 7 : 6 }, (_, i) => ({ r: r0 * [1, 0.86, 0.78, 0.9][i % 4], more: true }));
 	const flyers = [{ fly: "balloon", s: 0.6 * q }, { fly: "ship", s: 0.6 * q }, { fly: "balloon2", s: 0.46 * q }], all = [...list.slice(0, 3), flyers[0], ...list.slice(3), flyers[1], ...more, flyers[2]];
-	const at2 = spots(ctx, w, all.map((o) => (o.fly === "ship" ? [70 * o.s, 24 * o.s, 34 * o.s] : o.fly ? [44 * o.s, 116 * o.s, 4] : [o.r * 1.04, o.r * (w === 4 && o.set[0][0] === "backdrop" ? 1.85 : 1.72), o.r * 1.05])));
+	const at2 = spots(ctx, w, all.map((o) => (o.fly === "ship" ? [64 * o.s, 28 * o.s, 42 * o.s] : o.fly ? [44 * o.s, 116 * o.s, 4] : [o.r * 1.04, o.r * (w === 4 && o.set?.[0][0] === "backdrop" ? 1.85 : w === 8 && o.set?.[0][0] === "tower" ? 2.5 : 1.72), o.r * 1.05, o.more])));
+	const near = all.map((o, i) => ({ ...o, i, x: at2[i]?.[0], y: at2[i]?.[1] })).filter((o) => o.x !== undefined), far = [];
+	if (side) for (let i = 0; i < 4; i++) { const sd = (i + w) % 2 ? 1 : -1; far.push({ r: (58 + (i * 37 + w * 23) % 30) * q / 1.35, sd, i, far: true, x: W / 2 + sd * W * (0.43 + 0.01 * (i % 2)), y: top + (bottom - top) * (0.14 + i * 0.24) }); }
+	const isl = [...near.filter((o) => !o.fly), ...far], choice = [...EXTRA[w], ...sets.filter((t) => t[0][0] !== "backdrop")], used = new Map();
+	for (const o of isl) if (!o.set) { // the set whose props are furthest away from here, and least used so far; hazy islands slide a little against the near ones, so height counts less
+		let best = -1; for (const c of choice) { let d = 1400; for (const e of isl) if (e.set && e !== o && e.set.some((a) => c.some((b) => a[0] === b[0]))) d = Math.min(d, Math.hypot(e.x - o.x, Math.max(0, Math.abs(e.y - o.y) - (o.far || e.far ? 160 : 0)))); d -= (used.get(c) ?? 0) * 200; if (d > best) { best = d; o.set = c; } }
+		o.set ??= choice[0]; used.set(o.set, (used.get(o.set) ?? 0) + 1);
+	}
+	return (kept[w] = { near, far });
+}
+const dress = (ctx, w, o) => o.set.map(([name, dx, dy, sc]) => ctx.prop(MODS[w].props[name], dx * o.r, dy * o.r, sc * o.r / 46)).join("");
+/** Far things take on the colour of the sky. Every colour is mixed, nothing is see-through. */
+const hazed = (svg, col, k, night) => svg.replace(/"#([0-9a-f]{6}|[0-9a-f]{3})"/gi, (_, h) => {
+	const full = h.length === 3 ? `#${[...h].map((c) => c + c).join("")}` : `#${h}`; if (!night) return `"${mix(full, col, k)}"`;
+	const v = parseInt(full.slice(1), 16), lum = ((v >> 16) * 0.3 + ((v >> 8) & 255) * 0.59 + (v & 255) * 0.11) / 255; // gold and violet mix to grey, so at night far things turn moonlit violet instead
+	return `"${mix(full, mix("#2a2470", "#b3a6f2", lum), 0.82)}"`;
+});
+function scenery(ctx, w) {
 	let s = "";
-	all.map((o, i) => [o, at2[i], i]).filter(([, a]) => a).sort((a, b) => a[1][1] - b[1][1]).forEach(([o, [x, y], i]) => {
-		if (o.fly === "ship") { s += `<g transform="translate(${n(x)} ${n(y)})"><g class="sk-ship">${airship(BALLOONS[(w + 3) % 10][0], BALLOONS[(w + 3) % 10][1], o.s)}</g></g>`; return; }
-		if (o.fly) { const [a, b] = BALLOONS[(w + (o.fly === "balloon" ? 0 : 5)) % 10]; s += at(x, y, balloon(a, b, o.s), "a-bob", `--d:${n(4 + i * 0.3)}s`); return; }
-		s += `<g class="sk-islet">` + at(x, y, island(w, 0, 0, o.r, { small: true, seed: i + 2, tip: (i % 2 ? 1 : -1) * o.r * 0.2 }) + o.set.map(([name, dx, dy, sc]) => ctx.prop(props[name], dx * o.r, dy * o.r, sc * o.r / 46)).join(""), i < 3 ? "a-bob" : "", `--d:${n(4.4 + i * 0.7)}s;--o:${-i}s`) + "</g>";
-	});
+	for (const o of [...plan(ctx, w).near].sort((a, b) => a.y - b.y)) { const { x, y, i } = o;
+		if (o.fly === "ship") { s += `<g transform="translate(${n(x)} ${n(y)})"><g class="sk-ship">${airship(BALLOONS[(w + 3) % 10][0], BALLOONS[(w + 3) % 10][1], o.s)}</g></g>`; continue; }
+		if (o.fly) { const [a, b] = BALLOONS[(w + (o.fly === "balloon" ? 0 : 5)) % 10]; s += at(x, y, balloon(a, b, o.s), "a-bob", `--d:${n(4 + i * 0.3)}s`); continue; }
+		s += `<g class="sk-islet" data-set="${w} ${o.set.map((e) => e[0]).join(" ")}">` + at(x, y, island(w, 0, 0, o.r, { small: true, seed: i + 2, tip: (i % 2 ? 1 : -1) * o.r * 0.2 }) + dress(ctx, w, o), i < 3 ? "a-bob" : "", `--d:${n(4.4 + i * 0.7)}s;--o:${-i}s`) + "</g>";
+	}
 	return s;
 }
 
@@ -199,8 +233,9 @@ export default {
 		const route = [via(fx(phone ? 0.86 : 0.8), y[0] + U * (1 - ROWS[0]) + pick({ phone: 78, tablet: 96, desktop: 70 * K }))];
 		for (let w = 0; w <= LAST; w++) {
 			const c = PLAN[w], from = w ? y[w - 1] : base, h = from - y[w];
-			if (w) { const p = w - 1, sg = -PLAN[p].en; route.push(via(lx[p] + sg * u * 0.74, y[p] - ry * 0.55, o), via(lx[p] + sg * u * (side ? 0.62 : 0.64), y[p] - up(p) + 4, o)); }
-			const sg = w ? -PLAN[w - 1].en : 0, out = w ? (lx[w - 1] + sg * u * 0.62) * sg : 0; // the first match is never inside the road's way out, or the road would curl
+			if (w === 7) route.push(via(lx[6] - u * 0.7, y[6] - 2, o), via(lx[6] - u * 1.01, y[6] - ry * 0.5, o), via(lx[6] - u * 1.03, y[6] - up(6) * 0.95, o)); // out over the left rim, well clear of the burger sign
+			else if (w) { const p = w - 1, sg = -PLAN[p].en; route.push(via(lx[p] + sg * u * 0.74, y[p] - ry * 0.55, o), via(lx[p] + sg * u * (side ? 0.62 : 0.64), y[p] - up(p) + 4, o)); }
+			const sg = w ? -PLAN[w - 1].en : 0, out = w ? (lx[w - 1] + sg * u * (w === 7 ? 0.98 : 0.62)) * sg : 0; // the first match is never inside the road's way out, or the road would curl
 			ROWS.forEach((r, j) => { const x = fx(c.f[j]); route.push(stop(Math.round(side && w && j === 0 ? Math.max(x * sg, out + 16 * K) * sg : x), from - h * r, o)); });
 			route.push(via(lx[w] + c.en * u * 0.96, y[w] + 10, o), lair(lx[w], y[w], o));
 		}
@@ -214,7 +249,7 @@ export default {
 			s += `<rect x="0" y="${n(t)}" width="${W}" height="${n(h)}" fill="${col}"/>`;
 			const pale = mix(col, "#fff", w > 7 ? 0.22 : 0.5), sx = W * (PLAN[w].at > 0 ? 0.2 : 0.8), sy = ly(lairs[w].y) + 30;
 			const spread = (N, fn) => { for (let i = 0; i < N; i++) s += fn(((i * 0.618 + R() * 0.15) % 1) * W, t + h * (i + 0.2 + R() * 0.6) / N, i); }, N = phone ? 12 : 26;
-			if (w === 0) spread(N * 2, (x, y, i) => { const a = R() * 3; return `<path d="M${n(x)} ${n(y)}l${n(Math.cos(a) * 7 * q)} ${n(Math.sin(a) * 7 * q)}" stroke="${["#fff", "#ff9ccb", "#ffe9a6", "#c9b6ff"][i % 4]}" stroke-width="${n(3.4 * q)}" stroke-linecap="round"/>`; });
+			if (w === 0) spread(N * 2, (x, y, i) => { const a = R() * 3; if (y > ly(lairs[0].y) - 40) return i % 2 && Math.abs(x - lairs[0].x) > geo(pick).u * 1.1 ? sparkle(x, y, 5 * q, "#fff") : ""; return `<path d="M${n(x)} ${n(y)}l${n(Math.cos(a) * 7 * q)} ${n(Math.sin(a) * 7 * q)}" stroke="${["#fff", "#ff9ccb", "#ffe9a6", "#c9b6ff"][i % 4]}" stroke-width="${n(3.4 * q)}" stroke-linecap="round"/>`; });
 			if (w === 1) s += `<circle cx="${n(sx)}" cy="${n(sy)}" r="${n(96 * q)}" fill="#fff0c9"/><circle cx="${n(sx)}" cy="${n(sy)}" r="${n(66 * q)}" fill="#fff9e6"/>`;
 			if (w === 2) spread(phone ? 6 : 12, (x, y) => { const r = (13 + R() * 9) * q; return `<path d="M${n(x - r * 3)} ${n(y + r)}h${n(r * 3)}a${n(r)} ${n(r)} 0 1 0 ${n(-r)} ${n(-r)}a${n(r * 0.5)} ${n(r * 0.5)} 0 0 0 ${n(r)} 0M${n(x - r * 2)} ${n(y + r * 1.6)}h${n(r * 4)}" fill="none" stroke="${mix(col, "#fff", 0.62)}" stroke-width="${n(5 * q)}" stroke-linecap="round"/>`; }); // curly noodle wind
 			if (w === 3) spread(N, (x, y, i) => `<path transform="translate(${n(x)} ${n(y)}) rotate(${Math.round(R() * 180)}) scale(${n(q)})" d="M-8 0q8 -8 16 0q-8 8 -16 0z" fill="${i % 3 ? "#a5dfb4" : "#ffc2cf"}"/>`);
@@ -232,7 +267,7 @@ export default {
 			if (w < 8) spread(phone ? 4 : 7, (x, y) => puff(x, y, (0.9 + R() * 1.1) * q * (phone ? 1 : 1.3), pale, 1));
 			if (w === 0) s += bank(W, H - 150 * q, 44 * q, 77, mix(SKY[0], "#fff", 0.6), 600) + bank(W, H - 96 * q, 36 * q, 78, FLOOR, 600);
 			// hazy islands far out at the sides (computers only: on a phone and a tablet the road needs the room)
-			if (side) for (let i = 0; i < 4; i++) { const r = (58 + (i * 37 + w * 23) % 30) * q / 1.35, sd = (i + w) % 2 ? 1 : -1, x = W / 2 + sd * W * (0.43 + 0.01 * (i % 2)), y = t + h * (0.14 + i * 0.24), set = SETS[w][(i * 2 + 1) % SETS[w].length]; s += `<g opacity=".6">` + at(x, y, island(w, 0, 0, r, { seed: i + 4, small: true, tip: sd * r * 0.2 }) + set.map(([name, dx, dy, sc]) => ctx.prop(MODS[w].props[name], dx * r, dy * r, sc * r / 46)).join("")) + "</g>"; }
+			if (side) for (const o of plan(ctx, w).far) s += `<g class="sk-far" data-set="${w} ${o.set.map((e) => e[0]).join(" ")}">` + hazed(at(o.x, ly(o.y), island(w, 0, 0, o.r, { seed: o.i + 4, small: true, tip: o.sd * o.r * 0.2 }) + dress(ctx, w, o)), mix(col, "#ffffff", w > 7 ? 0.12 : 0.25), 0.4, w === LAST) + "</g>";
 			return s;
 		} },
 		/* the decks of the road, the island, and the scenery islets */

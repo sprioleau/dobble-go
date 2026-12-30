@@ -18,6 +18,8 @@ export type Save = {
 	met: string[];
 	/** The id of the level where the hero stood on the map last time, or "end". */
 	stop: string;
+	/** The hero is at the levels that were passed over, not at the furthest one. */
+	catchUp?: boolean;
 	map: MapName;
 	/** Who the player is. */
 	hero: HeroId;
@@ -71,6 +73,12 @@ export const getReached = ({ reached }: Pick<Save, "reached">) =>
 				0,
 				LEVELS.findIndex(({ id }) => id === reached),
 			);
+
+/** The first level that is open and was never won, because it is newer than the player's progress. */
+export const getPassed = (save: Pick<Save, "reached" | "stars">) => {
+	const index = LEVELS.slice(0, getReached(save)).findIndex(({ id }) => !save.stars[id]);
+	return index < 0 ? undefined : index;
+};
 
 /** Remembers a win. The best result counts, and the next level opens. */
 export function addWin(save: Save, index: number, stars: number) {
@@ -143,6 +151,7 @@ export function parseSave(text: string | null): Save {
 		met: WORLDS.flatMap(({ key }) => (Array.isArray(data.met) && data.met.includes(key) ? [key] : [])),
 		// Never past the level that comes next
 		stop: stop >= 0 && stop <= reached ? (LEVELS[stop]?.id ?? END) : next,
+		...(data.catchUp === true && { catchUp: true }),
 		map: data.map === "skyway" ? "skyway" : "roadtrip",
 		hero: heroes.find((id) => id === data.hero) ?? "slice",
 		outfits: Object.fromEntries(

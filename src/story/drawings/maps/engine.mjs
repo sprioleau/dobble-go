@@ -160,7 +160,7 @@ export function resolve(map, W, H, cfg = configFor(map)) {
 }
 
 export function mount(host, map, { won = 0, flat = false, still = false, onPick = () => {}, onPlay = () => {}, stars = 0, config, lazy = true, bosses: rigs = {}, heroRig = HERO, heroFlip = 1, bossFlip = () => 1, isWon = () => true } = {}) {
-	const cfg = configFor(map, config), { worlds: WORLDS, first: FIRST, total: TOTAL, beaten } = cfg, LAST = WORLDS.length - 1, stateOf = (i, won) => { const state = cfg.stateOf(i, won); return state === "done" && !isWon(i) ? "open" : state; };
+	const cfg = configFor(map, config), { worlds: WORLDS, first: FIRST, total: TOTAL, beaten } = cfg, LAST = WORLDS.length - 1, stateOf = (i, won) => { const state = cfg.stateOf(i, won); return i === post ? "current" : state === "done" && !isWon(i) ? "open" : state; };
 	/** Tiles: every world is its own set of small SVGs, drawn when it comes near and taken off the page when it is far. v1 maps and flat pictures are drawn whole, as before. */
 	const tiled = lazy && cfg !== V1 && !flat;
 	if (!hasCss) { document.head.append(el("style", "", CSS)); hasCss = true; }
@@ -170,7 +170,7 @@ export function mount(host, map, { won = 0, flat = false, still = false, onPick 
 	root.classList.toggle("flat", flat); root.classList.toggle("still", still);
 	scroller.tabIndex = -1; scroller.setAttribute("role", "group"); scroller.setAttribute("aria-label", `${map.title ?? "Map"}: ${TOTAL} levels in ${WORLDS.length} worlds`);
 	scroller.append(canvas); root.append(scroller, ui); host.append(root);
-	let R, W = 0, H = 0, layers = [], zones = [], cssZones = [], contexts = [], mapContexts = [], bossActors = new Map(), selected = Math.min(won, TOTAL - 1), following = true, lastScroll = -1, walk = null, facing = 1, heroAt = { x: 0, y: 0 };
+	let R, W = 0, H = 0, layers = [], zones = [], cssZones = [], contexts = [], mapContexts = [], bossActors = new Map(), selected = Math.min(won, TOTAL - 1), post = null, following = true, lastScroll = -1, walk = null, facing = 1, heroAt = { x: 0, y: 0 };
 	let pills = [], cam = null, camT = 0;
 	let dyn = {}, cast, taps, heroBox, hop, shade, hero, lairGroups = [];
 
@@ -428,8 +428,8 @@ export function mount(host, map, { won = 0, flat = false, still = false, onPick 
 		const hb = root.getBoundingClientRect(); pills = [...ui.querySelectorAll(".m5-pill")].map((e) => { const r = e.getBoundingClientRect(); return [r.left - hb.left, r.right - hb.left]; });
 		drawState();
 		if (map.animate && !noMotion() && !flat) { const c = gsap.context(() => map.animate(canvas, gsap, { ...ctxFor(R.height), zone })); mapContexts.push(c); enlist(c, "map"); }
-		const at = standSpot(won); placeHero(at.x, at.y); if (won >= TOTAL && !noMotion()) hero.play("cheer", { stay: true });
-		if (walk) { walk.from = R.stops[won].len; walk.len = R.stops[Math.min(walk.to, TOTAL - 1)].len; walk.a = at; walk.s1 = restScroll(standSpot(walk.to).y); }
+		const at = standSpot(post ?? won); placeHero(at.x, at.y); if (won >= TOTAL && post === null && !noMotion()) hero.play("cheer", { stay: true });
+		if (walk) { walk.from = R.stops[walk.start ?? won].len; walk.len = R.stops[Math.min(walk.to, TOTAL - 1)].len; walk.a = walk.start === undefined ? at : standSpot(walk.start); walk.s1 = restScroll(standSpot(walk.to).y); }
 		scroller.scrollTop = seen ? R.stops[seen.i].y - seenAt * H : restScroll(at.y); cam = null; lastScroll = -1; for (const t of wholes) read(t); frame(0);
 	}
 	/* ---------- the loop: camera, parallax, walking ---------- */
@@ -438,7 +438,7 @@ export function mount(host, map, { won = 0, flat = false, still = false, onPick 
 			walk.t += seconds;
 			const left = walk.t - 0.45;
 			if (left < 0) placeHero(walk.a.x, walk.a.y, 0, 1 - 0.14 * Math.max(0, 1 + left / 0.2));
-			else if (left >= walk.dur) { const done = walk; walk = null; opening = -1; won = done.to; selected = Math.min(won, TOTAL - 1); drawState(); const at = standSpot(won); placeHero(at.x, at.y); hero.play("cheer", { stay: won >= TOTAL }); done.resolve(); }
+			else if (left >= walk.dur) { const done = walk; walk = null; opening = -1; if (done.start === undefined) won = done.to; selected = Math.min(done.to, TOTAL - 1); drawState(); const at = standSpot(done.to); placeHero(at.x, at.y); hero.play("cheer", { stay: done.to >= TOTAL }); done.resolve(); }
 			else { const u = left / walk.dur, e = u * u * (3 - 2 * u), p = R.path.at(walk.from + (walk.len - walk.from) * e), beat = left / 0.3 % 1, air = 4 * beat * (1 - beat); if (Math.abs(p.dx) > 0.4) face(p.dx > 0 ? 1 : -1); placeHero(p.x, p.y + 1, air * 10, 0.93 + 0.12 * air); }
 			following = true;
 		}
@@ -500,8 +500,20 @@ export function mount(host, map, { won = 0, flat = false, still = false, onPick 
 		get won() { return won; }, get layout() { return R; },
 		/** What this map runs with: { id, worlds, counts, first, total }. */
 		config: cfg,
+		/** Puts the hero at a level that was passed over. With `from` he walks there from that stop, once the view has got there. */
+		visit(i, from) {
+			post = i; selected = i; opening = -1; walk = null; drawState();
+			const isWalk = from !== undefined && from < i && !noMotion() && !flat, a = standSpot(isWalk ? from : i); placeHero(a.x, a.y);
+			if (!isWalk) { following = true; if (noMotion() || flat) scroller.scrollTop = restScroll(a.y); else snapHome(); if (tiled) frame(0); return Promise.resolve(); }
+			following = false;
+			return travel(restScroll(a.y)).then(() => new Promise((resolve) => {
+				if (gone || post !== i) return resolve();
+				cam = scroller.scrollTop; following = true; const len = R.stops[i].len;
+				walk = { t: 0, start: from, from: R.stops[from].len, len, to: i, a: standSpot(from), dur: Math.max(0.8, Math.min(4.5, (len - R.stops[from].len) / 190)), s0: cam, s1: restScroll(standSpot(i).y), resolve };
+			}));
+		},
 		/** Jump to a state with no walk. */
-		setWon(next) { opening = -1; won = Math.max(0, Math.min(TOTAL, next)); selected = Math.min(won, TOTAL - 1); walk = null; drawState(); const at = standSpot(won); placeHero(at.x, at.y); following = true; if (noMotion() || flat) scroller.scrollTop = restScroll(at.y); else snapHome(); if (tiled) frame(0); },
+		setWon(next) { post = null; opening = -1; won = Math.max(0, Math.min(TOTAL, next)); selected = Math.min(won, TOTAL - 1); walk = null; drawState(); const at = standSpot(won); placeHero(at.x, at.y); following = true; if (noMotion() || flat) scroller.scrollTop = restScroll(at.y); else snapHome(); if (tiled) frame(0); },
 		/** Show world `to` (index, key or id) and select its first level: the next level to play in the world Slice is in. Slice stays where he is. Resolves on arrival with the stop's index, or -1 when there is no such world. follow() goes back to Slice. */
 		goTo(to, { smooth = true } = {}) {
 			const w = cfg.find(to); if (w < 0) return Promise.resolve(-1);

@@ -1487,6 +1487,35 @@
 	.actor.shadow {
 		filter: drop-shadow(0 0 1px var(--edge)) drop-shadow(0 0 4px var(--edge));
 	}
+	.m5 .m5-play.more {
+		padding: 4px 6px 0;
+		font-size: 16px;
+		line-height: 1.1;
+	}
+	/* The name of the world needs the room more than its picture does */
+	@media (max-width: 359px) {
+		.m5 .m5-thumb {
+			display: none;
+		}
+	}
+	/* The way to levels that came after the player had passed them. It sits on the card */
+	.m5 .m5-hint {
+		position: absolute;
+		left: 50%;
+		bottom: calc(max(14px, env(safe-area-inset-bottom)) + 106px);
+		translate: -50% 0;
+		white-space: nowrap;
+		background: #f9d744;
+		&[hidden] {
+			display: none;
+		}
+	}
+	.m5.side .m5-hint {
+		left: auto;
+		right: max(24px, calc((100% - 1920px) / 2 + 24px));
+		bottom: 144px;
+		translate: none;
+	}
 	.m5 .m5-pips .mystery,
 	.badge.mystery {
 		display: grid;

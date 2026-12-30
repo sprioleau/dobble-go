@@ -48,7 +48,7 @@ import {
 	warmWorld,
 } from "./parts";
 import { JUMPS, SIDES } from "./reach";
-import { addWin, END, getReached, isBeaten as isBeatenIn, type MapName, readSave, writeSave } from "./save";
+import { addWin, END, getPassed, getReached, isBeaten as isBeatenIn, type MapName, readSave, writeSave } from "./save";
 import "./story.scss";
 import { findMatch } from "@/game/deal";
 import { getClockLevel } from "@/game/tension";
@@ -82,7 +82,8 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	const $ = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = app) =>
 		root.querySelector<T>(selector)!;
 
-	const $$ = (selector: string, root: ParentNode = app) => root.querySelector<HTMLElement>(selector);
+	const $$ = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = app) =>
+		root.querySelector<T>(selector);
 
 	/* What is remembered on this device */
 	const save = readSave();
@@ -380,9 +381,15 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	let mapHops = 0;
 	/** Writes the speed, the sound and the card again, without a new map. */
 	let dressMap: (() => void) | undefined;
+	/** Takes the hero to the levels that were added behind the player. */
+	let catchUp: (() => void) | undefined;
 	function showMap() {
 		setTune("map");
-		const at = getReached(save);
+		const at = getReached(save),
+			passed = getPassed(save);
+		if (passed === undefined) save.catchUp = undefined;
+		/** The level that was passed over where the hero is now. */
+		const getSide = () => (save.catchUp ? passed : undefined);
 		const total = LEVELS.reduce((sum, _, index) => sum + getStars(index), 0);
 		show(`<div class="screen map"></div>`);
 		const map = mountMap($(".map"), save.map, {
@@ -397,6 +404,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 							),
 						),
 			to: at,
+			side: getSide(),
 			stars: total,
 			heroRig: onMap(getHeroRig()),
 			heroFlip: towards(save.hero, 1),
@@ -449,9 +457,25 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				const level = LEVELS[index]!,
 					land = LANDS[level.world]!,
 					mine = LEVELS.flatMap((each, n) => (each.world === level.world ? [n] : []));
-				const isAll = at === LEVELS.length && index === LEVELS.length - 1;
+				const isEnd = at === LEVELS.length && index === LEVELS.length - 1,
+					isAll = isEnd && passed === undefined,
+					// The King is beaten, but there are levels that came later
+					isMore = isEnd && passed !== undefined;
 				const wins = level.world < KING ? (isHidden(level.world) ? MYSTERY : badge(WORLDS[level.world]!.power)) : "";
-				card.innerHTML = `<div class="m5-thumb" style="background:${land.lite}"><svg width="48" height="48" viewBox="-24 -24 48 48" aria-hidden="true">${uniq(sym(land.sym, 0, 0, 44))}</svg></div><div class="m5-mid"><b>${isAll ? "The disk is whole" : land.name}</b><span>${isAll ? (LEVELS.every((_, n) => isDone(n)) ? "Every symbol is back" : "New levels to play") : isBoss(level) ? getName(level) : `Level ${mine.indexOf(index) + 1}: ${level.name}`}</span><div class="m5-pips">${mine.map((n) => `<i data-state="${isDone(n) ? "done" : n === index ? "now" : ""}"></i>`).join("")}${wins ? `<small>wins</small>${wins}` : ""}</div></div><button class="m5-play" type="button" data-level="${index}" ${isOpen(index) ? "" : "disabled"}>${isDone(index) ? "Again" : "Play"}</button>`;
+				card.innerHTML = `<div class="m5-thumb" style="background:${land.lite}"><svg width="48" height="48" viewBox="-24 -24 48 48" aria-hidden="true">${uniq(sym(land.sym, 0, 0, 44))}</svg></div><div class="m5-mid"><b>${isAll ? "The disk is whole" : isMore ? "Well done" : land.name}</b><span>${isAll ? "Every symbol is back" : isMore ? "New levels are waiting" : isBoss(level) ? getName(level) : `Level ${mine.indexOf(index) + 1}: ${level.name}`}</span><div class="m5-pips">${mine.map((n) => `<i data-state="${isDone(n) ? "done" : n === index ? "now" : ""}"></i>`).join("")}${wins ? `<small>wins</small>${wins}` : ""}</div></div>${isMore ? `<button class="m5-play more" type="button" data-do="catchup">New levels</button>` : `<button class="m5-play" type="button" data-level="${index}" ${isOpen(index) ? "" : "disabled"}>${isDone(index) ? "Again" : "Play"}</button>`}`;
+				// The way to the new levels, and back to where the story goes on
+				const ui = card.parentElement!,
+					isBack = Boolean(save.catchUp) && at < LEVELS.length;
+				let hint = $$<HTMLButtonElement>(".m5-hint", ui);
+				if (!hint) {
+					hint = document.createElement("button");
+					hint.type = "button";
+					hint.className = "m5-pill m5-hint";
+					ui.append(hint);
+				}
+				hint.hidden = !isBack && (passed === undefined || isMore || Boolean(save.catchUp));
+				hint.dataset.do = isBack ? "goback" : "catchup";
+				hint.textContent = isBack ? `Back to ${LANDS[LEVELS[at]!.world]!.name}` : "New levels are waiting";
 			},
 			/** A lair, or any stop in a finished world, opens that world's levels. Other stops only show on the card. */
 			onWorld(index: number) {
@@ -466,14 +490,22 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				playEffect("navigate", 4);
 			},
 		});
-		save.stop = LEVELS[at]?.id ?? END;
+		save.stop = LEVELS[getSide() ?? at]?.id ?? END;
 		store();
 		dressMap = map.dress;
+		catchUp = () => {
+			if (passed === undefined) return;
+			save.catchUp = true;
+			save.stop = LEVELS[passed]!.id;
+			store();
+			map.visit(passed, passed - 1);
+			getAhead([() => warmWorld(LEVELS[passed]!.world), () => preload(tuneFor(passed))]);
+		};
 		stop = () => {
-			dressMap = undefined;
+			dressMap = catchUp = undefined;
 			map.destroy();
 		};
-		const next = Math.min(at, LEVELS.length - 1);
+		const next = getSide() ?? Math.min(at, LEVELS.length - 1);
 		getAhead([
 			() => preload("map"),
 			loadLevel,
@@ -1798,6 +1830,13 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				store();
 				playEffect("navigate");
 				dressMap?.();
+			} else if (action === "catchup") {
+				playEffect("select");
+				catchUp?.();
+			} else if (action === "goback") {
+				playEffect("select");
+				save.catchUp = undefined;
+				showMap();
 			} else if (action === "look") showLook();
 			else if (action === "close") $(".sheet")?.remove();
 			else if (action === "gallery") when(loadLevel(), () => showGallery());

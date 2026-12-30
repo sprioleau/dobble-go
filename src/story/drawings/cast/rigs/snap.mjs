@@ -149,7 +149,7 @@ clips.attack = mk(0.8, { from: endPose({ rest, clips }, "windup") }, [
 	[0.1, { bx: -14, br: -9, sy: 1.07, sx: 0.95, bend: -4, aLx: 40, aLy: 236, aLs: 0.5, hLr: 185, btn: 0, aRy: 98, mo: 0.9, mw: 58, mc: 0.9, lidL: 0, lidR: 0, low: 0.1, bLy: -5, bRy: -8, bLr: 6, bRr: -4, holdR: 60 }, "line"],
 	[0.15, { bx: -15, br: -10, sy: 1, sx: 0.98, bend: -10, aLx: 22, aLy: 172, aLs: 0.3, hLr: 196, zoom: 0 }, "out"], [0.12, { aLf: 0 }], [0.134, { hold: 0, hL: H.splay, pho: 1 }], [0.12, { phx: -20, phy: 178, phr: 30 }, "hold"], [0.134, { phx: -20, phy: 178, phr: 30 }], [0.46, { phx: -230, phy: 150, phr: -340 }, "line"], [0.46, { pho: 0 }], [0.48, { phx: 40, phy: 190, phr: 0 }, "hold"],
 	[0.2, { p2o: 1, p2x: 168, p2y: 250, p2r: 40 }, "hold"], [0.5, { p2x: -230, p2y: 222, p2r: 420 }, "line"], [0.5, { p2o: 0 }], [0.52, { p2x: 168, p2y: 250, p2r: 0 }, "hold"],
-	[0.267, { p3o: 1, p3x: 168, p3y: 250, p3r: -30 }, "hold"], [0.567, { p3x: -230, p3y: 78, p3r: -390 }, "line"], [0.567, { p3o: 0 }], [0.6, { p3x: 168, p3y: 250, p3r: 0 }, "hold"],
+	[0.267, { p3o: 1, p3x: 168, p3y: 250, p3r: -30 }, "hold"], [0.4, { p3x: -10, p3y: 225 }, "line"], [0.567, { p3x: -230, p3y: 78, p3r: -390 }, "line"], [0.567, { p3o: 0 }], [0.6, { p3x: 168, p3y: 250, p3r: 0 }, "hold"],
 	[0.32, { bx: -13, br: -9, sy: 1, sx: 1, bend: -6, aLx: 26, aLy: 186, hLr: 190, ...PRESS, aRy: 100, mo: 0.8 }], [0.4, { hR: H.fist }],
 	[0.54, { bx: -6, br: -5, bend: 2, aLx: 46, aLy: 220, hLr: 200, aLs: 1, aRx: 326, aRy: 200, aRs: -0.2, hRr: 180, mo: 0.35, ms: -1.4, lidL: 0.35, lidR: 0.25, low: 0.25 }], [0.64, { hL: H.point }], [0.7, { ...R0, ...L0 }],
 ]);

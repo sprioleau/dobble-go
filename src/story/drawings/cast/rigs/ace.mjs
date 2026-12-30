@@ -234,7 +234,7 @@ clips.defeat = mk(1.8, { hold: true }, [
 	[0.62, { by: 42, sy: 0.8, sx: 1.12, curl: 24, bend: 8, fLx: 126, fRx: 280, fLy: 349, fRy: 349, fLr: 46, fRr: -46, aLx: 88, aLy: 262, aLs: 1, aRx: 316, aRy: 248, aRs: -1, hL: H.open, hR: H.open, lidL: 1, lidR: 1, low: 0.3, mo: 0.4, mc: -0.5, hatY: 0, hatR: 0, hatX: 0 }, "out"],
 	[0.74, { by: 32, sy: 1.02, sx: 0.98, curl: 0, y: -8, hatY: -26 }, "out"], [0.86, { by: 42, y: 0, sy: 0.92, sx: 1.05, curl: 12, hatY: 4, hatX: -22, hatR: -30 }, "in"],
 	[0.96, { sy: 0.97, sx: 1.02, bend: 12, br: 9, lidL: 0, lidR: 0, low: 0, mo: 0.25, mc: 0.3, mw: 34, ms: 1, bLr: -14, bRr: 16, bLy: -4, bRy: -8 }],
-	[0.86, { stars: 0, dizzy: 0 }], [0.92, { dizzy: 1 }, "hold"], [0.96, { stars: 1 }], [0.6, { spin: 0, starP: 0 }], [1.32, { spin: -900, starP: 400 }, "out"], [1.22, { dizzy: 1, stars: 1, ...pin("px", "py", "pr") }], [1.34, { dizzy: 0, stars: 0, lidL: 0.2, lidR: 0.2, px: -0.7, py: 0, pr: 0.54 }],
+	[0.88, pin("lidL", "lidR")], [0.86, { stars: 0 }], [0.78, { dizzy: 0 }], [0.8, { dizzy: 1 }, "hold"], [0.96, { stars: 1 }], [0.6, { spin: 0, starP: 0 }], [1.32, { spin: -900, starP: 400 }, "out"], [1.22, { dizzy: 1, stars: 1, ...pin("px", "py", "pr") }], [1.34, { dizzy: 0, stars: 0, lidL: 0.2, lidR: 0.2, px: -0.7, py: 0, pr: 0.54 }],
 	[1.3, { ...pin("aLx", "aLy", "aLs", "hLr", "fan", "bend", "br", "mo", "mc", "mw", "ms", "bLr", "bRr", "fs", "fa"), fs: 0.1 }], [1.4, { hL: H.fist, fan: 1 }], [1.56, { aLx: 70, aLy: 196, aLs: -1, hLr: 6, fan: 1, fs: 1, fa: -108, bend: -8, br: 5, mo: 0.2, mc: 1, mw: 46, ms: -1.2, bLr: -8, bRr: 6, bLy: -4, bRy: -10 }, "backOut"], [1.8, { glint: 0 }],
 ]);
 
