@@ -29,6 +29,10 @@ const nextConfig: NextConfig = {
 				source: "/images/:path*",
 				headers: [{ key: "Cache-Control", value: STATIC_ASSET_CACHE_CONTROL }],
 			},
+			{
+				source: "/music/:path*",
+				headers: [{ key: "Cache-Control", value: STATIC_ASSET_CACHE_CONTROL }],
+			},
 		];
 	},
 };

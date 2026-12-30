@@ -20,7 +20,7 @@ type Song = {
 	hat: string;
 };
 
-const SONGS: Record<SongName, Song> = {
+export const SONGS: Record<SongName, Song> = {
 	bounce: {
 		bpm: 126,
 		swing: 0.16,

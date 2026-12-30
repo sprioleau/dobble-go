@@ -75,7 +75,16 @@ function claimSpeaker() {
 	if (audioSession) audioSession.type = preferences.isSoundOn() && !document.hidden ? "playback" : "auto";
 }
 
+/** Story mode plays recorded music through this same context, so it has to hear when one opens and closes. */
+type ContextListener = (context: AudioContext | undefined) => void;
+let contextListener: ContextListener | undefined;
+export function onContext(listener: ContextListener | undefined) {
+	contextListener = listener;
+	if (listener && context) listener(context);
+}
+
 function closeContext() {
+	contextListener?.(undefined);
 	songs?.stop();
 	songs = undefined;
 	loop = undefined;
@@ -90,6 +99,7 @@ function openContext() {
 	context = new AudioContext({ latencyHint: "interactive" });
 	checked = { clock: 0, at: performance.now() };
 	playMusic();
+	contextListener?.(context);
 }
 
 /**
@@ -126,7 +136,7 @@ export function handleVisibility() {
 		closeContext();
 		return;
 	}
-	if (context || !music) return;
+	if (context || (!music && !contextListener)) return;
 	isOpenedByTap = false;
 	openContext();
 	resume();

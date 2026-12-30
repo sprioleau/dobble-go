@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef } from "react";
-import { startStory } from "@/story";
 
 export default function StoryMode() {
 	const ref = useRef<HTMLDivElement>(null);
@@ -10,7 +9,17 @@ export default function StoryMode() {
 	const goHome = useEffectEvent(() => router.push("/"));
 
 	useEffect(() => {
-		if (ref.current) return startStory(ref.current, goHome);
+		const element = ref.current;
+		let isGone = false;
+		let stop: (() => void) | undefined;
+		// It only runs in a browser, and it is large, so it is downloaded once somebody opens it
+		import("@/story").then(({ startStory }) => {
+			if (element && !isGone) stop = startStory(element, goHome);
+		});
+		return () => {
+			isGone = true;
+			stop?.();
+		};
 	}, []);
 
 	return (
