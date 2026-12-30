@@ -14,7 +14,8 @@ test("the first level can be won, and the map remembers it", async ({ page }) =>
 	// The ring between two screens has opened
 	await expect(page.locator(".wipe")).toHaveCount(0);
 	await page.getByRole("button", { name: "Play", exact: true }).click();
-	await expect(page.getByText("Go", { exact: true })).toBeVisible();
+	// "Go" itself is on screen for half a second, which a busy machine can miss
+	await expect(page.getByTestId("card").first()).toBeVisible();
 	await expect(page.locator(".countdown")).toHaveCount(0);
 
 	for (let turn = 0; turn < 3; turn++) {
@@ -161,4 +162,27 @@ test("Dot can be the hero from the start, and Dot's clue circles the match", asy
 	await page.locator('[data-use="0"][data-state="ready"]').dispatchEvent("click");
 	await expect(page.locator("[data-clue]")).toHaveCount(1);
 	expect(Number(await page.locator("[data-clue]").getAttribute("data-symbol"))).toBe((await getMatch(page)).match);
+});
+
+test("a double tap presses one button, and a quick tap elsewhere still counts", async ({ page }) => {
+	await page.goto("/story");
+	const hero = page.getByRole("button", { name: /^Your hero: Slice/ });
+	await hero.waitFor();
+	const tap = (selector: string) =>
+		page.evaluate((target) => {
+			const element = document.querySelector<HTMLElement>(target)!;
+			const box = element.getBoundingClientRect();
+			const at = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+			element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, ...at }));
+		}, selector);
+	await hero.click();
+	await tap("[data-locked]");
+	await expect(page.getByText("Beat the Donut Dash boss to play as them")).toBeVisible();
+	const back = page.locator('[data-do="back"]');
+	const box = (await back.boundingBox())!;
+	await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+	// The map has its own button there, which would leave story mode
+	await page.waitForTimeout(500);
+	await expect(page).toHaveURL(/\/story$/);
+	await expect(hero).toBeVisible();
 });

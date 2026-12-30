@@ -238,7 +238,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	/** Whatever is moving on this screen. */
 	let stop: (() => void) | undefined;
 	let shown = "",
-		shownAt = 0;
+		lastTap = { at: 0, x: 0, y: 0, screen: "" };
 	/** How many screens there have been, so that something that took a while never replaces a newer one. */
 	let screens = 0;
 	/** Goes on once what a screen needs has been downloaded, which is at once when it is here. */
@@ -271,10 +271,15 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	app.addEventListener(
 		"click",
 		(event) => {
-			if (event.detail > 0 && !round && performance.now() - shownAt < 250) {
+			// Only a second tap on the same spot counts: a quick tap somewhere else is meant
+			const isRepeat =
+				event.timeStamp - lastTap.at < 350 && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 30;
+			if (event.detail > 0 && !round && isRepeat && lastTap.screen !== shown) {
 				event.stopPropagation();
 				event.preventDefault();
+				return;
 			}
+			lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, screen: shown };
 		},
 		{ capture: true, signal },
 	);
@@ -287,11 +292,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		clearEffects();
 		app.innerHTML = html;
 		const name = app.firstElementChild!.className;
-		if (name !== shown) {
-			// Nothing can have been tapped before the first screen
-			if (shown) shownAt = performance.now();
-			shown = name;
-		}
+		shown = name;
 		fitWindow();
 	}
 	/** Puts a world behind this screen, with actors standing right under `.big`. */
