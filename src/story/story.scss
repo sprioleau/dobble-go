@@ -756,7 +756,7 @@
 			display: flex;
 			align-items: center;
 			justify-content: center;
-			padding: 6px 10px max(8px, env(safe-area-inset-bottom));
+			padding: 6px 10px max(6px, var(--safe-dock));
 		}
 		> div + div {
 			border-left: 1.5px solid rgb(8 23 50 / 0.18);
@@ -834,24 +834,64 @@
 			text-wrap: balance;
 		}
 	}
+	/* The clock is the ring of a battle on one screen, only larger. Its width never depends on the number in it */
 	.clock {
-		gap: 5px;
-		min-width: 84px;
-		background: #ffe680;
-		font-size: 24px;
-		svg {
-			width: 23px;
-			flex: none;
+		--time-color: #2fb47c;
+		flex: none;
+		width: 92px;
+		background: #fff6c9;
+		transition: background-color 0.3s;
+		&[data-level="1"] {
+			--time-color: var(--color-yellow);
 		}
-		.word {
-			min-width: 1.2em;
-			text-align: center;
+		&[data-level="2"] {
+			--time-color: #ff7a1f;
+			background: #ffe3c4;
 		}
-		&[data-state="urgent"] {
-			background: #ff9a6e;
+		&[data-level="3"] {
+			--time-color: #ff3d2e;
+			background: #ffc9bd;
+			.ring {
+				animation: hurry 0.7s ease-in-out infinite;
+			}
 		}
 		&[data-state="frozen"] {
+			--time-color: #4db5ff;
 			background: #a9dafb;
+			.ring {
+				animation: none;
+				outline: 3px dashed #fff;
+				outline-offset: -8.5px;
+			}
+		}
+	}
+	.ring {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 72px;
+		height: 72px;
+		border-radius: 50%;
+		border: 3px solid var(--color-black);
+		font-size: 23px;
+		background:
+			radial-gradient(#fff 0 22.5px, var(--color-black) 23px 25px, transparent 25.5px),
+			conic-gradient(var(--time-color) calc(var(--time, 1) * 1turn), var(--color-black) 0);
+		&[data-digits="3"] {
+			font-size: 17px;
+		}
+	}
+	@keyframes hurry {
+		50% {
+			scale: 1.05;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.clock {
+			transition: none;
+		}
+		.clock .ring {
+			animation: none !important;
 		}
 	}
 	.countdown {

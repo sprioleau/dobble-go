@@ -1,5 +1,5 @@
 /** Choices remembered in this browser. Storage can be blocked, so every read has a fallback. */
-import { type Character, isAnimal, isLook } from "./characters";
+import { type Character, isAnimal, isCastName, isLook } from "./characters";
 import { type Difficulty, type Format, isDifficulty, isFormat, isSharedFormat, type SharedFormat } from "./settings";
 
 const PREFIX = "dobble-go:";
@@ -44,18 +44,22 @@ export const DEFAULT_CHARACTER: Character = { animal: "panda", look: "classic" }
 /** Whoever sits across from the player on a shared screen. */
 export const DEFAULT_GUEST: Character = { animal: "fox", look: "classic" };
 
+const writeCharacter = (key: string, { animal, look, cast }: Character) =>
+	write(key, [animal, look, ...(cast ? [cast] : [])].join("-"));
+
 /** Reads a saved character. Gives back the same object until the choice changes, so React can compare it. */
 function createCharacterReader(key: string, fallback: Character) {
 	let known = { saved: "", value: fallback };
 	return () => {
 		const saved = read(key) ?? "";
 		if (saved !== known.saved) {
-			const [animal, look] = saved.split("-");
+			const [animal, look, cast] = saved.split("-");
 			known = {
 				saved,
 				value: {
 					animal: isAnimal(animal) ? animal : fallback.animal,
 					look: isLook(look) ? look : fallback.look,
+					...(isCastName(cast) ? { cast } : {}),
 				},
 			};
 		}
@@ -76,9 +80,9 @@ export const preferences = {
 	getName: () => read("name") ?? "",
 	setName: (value: string) => write("name", value),
 	getCharacter: createCharacterReader("character", DEFAULT_CHARACTER),
-	setCharacter: ({ animal, look }: Character) => write("character", `${animal}-${look}`),
+	setCharacter: (character: Character) => writeCharacter("character", character),
 	getGuest: createCharacterReader("guest", DEFAULT_GUEST),
-	setGuest: ({ animal, look }: Character) => write("guest", `${animal}-${look}`),
+	setGuest: (character: Character) => writeCharacter("guest", character),
 	getFormat(): Format {
 		const value = read("format");
 		return isFormat(value) ? value : "duel";

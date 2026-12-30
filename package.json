@@ -23,7 +23,8 @@
 		"db:seed": "tsx src/db/seed.ts",
 		"db:studio": "drizzle-kit studio",
 		"convex:dev": "convex dev",
-		"assets": "tsx scripts/build-game-assets.ts"
+		"assets": "tsx scripts/build-game-assets.ts",
+		"faces": "tsx scripts/build-cast-faces.ts"
 	},
 	"dependencies": {
 		"@libsql/client": "^0.18.0",

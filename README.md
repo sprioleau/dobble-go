@@ -81,10 +81,13 @@ The test for online battles is skipped unless `NEXT_PUBLIC_CONVEX_URL` is set. T
 
 `src/story/drawings` is copied from the workspace where the cast, films and maps are drawn. Don't edit it by hand. Copy it again with `node scripts/copy-story-art.mjs <workspace>`, and add `--music` for the recordings in `public/music`.
 
+The cast can also be chosen in battles, as small still faces in `public/images/cast`. Run `pnpm faces` after copying art, or after adding somebody to `HEROES` in `src/story/heroes.ts`.
+
 ## 🎵 Music credits
 
 Story mode uses these recordings. Each was trimmed to a loop with an 80 ms crossfade at the seam, and its level was matched.
 
+- [Flowerbed Fields](https://opengameart.org/content/flowerbed-fields-loop) by Zane Little Music, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
 - [Strawberry Jam](https://opengameart.org/content/strawberry-jam) by Jan125, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - [Circus Dilemma](https://opengameart.org/content/circus-dilemma) by Matthew Pablo, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - [Funky Disco Beats to Boogie/Woogie to](https://opengameart.org/content/funky-disco-beats-to-boogiewoogie-to) by Fupi, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)

@@ -154,6 +154,33 @@ test("battle: the fighter and format are remembered", async ({ page }) => {
 	}
 });
 
+test("battle: somebody beaten in story mode can fight, and the others are locked shadows", async ({ page }) => {
+	await page.addInitScript(() =>
+		localStorage.setItem("dobble-go-story:2", JSON.stringify({ stars: [3, 3, 3], stop: 3, met: [0] })),
+	);
+	await page.goto("/play/battle/easy");
+	await page.getByRole("button", { name: "Computer" }).click();
+	const locked = page.getByRole("button", { name: /^Locked/ });
+	await expect(locked.first()).toHaveAttribute("aria-disabled", "true");
+	await locked.first().focus();
+	await expect(locked.first()).toBeFocused();
+	await page.keyboard.press("Enter");
+	await expect(page.getByText("Beat them in story mode to play as them")).toBeVisible();
+	await expect(page.getByRole("button", { name: "Panda" })).toHaveAttribute("aria-pressed", "true");
+
+	await page.getByRole("button", { name: "Dizzy" }).click();
+	await page.getByRole("button", { name: "Roller derby" }).click();
+	await page.getByRole("button", { name: "Battle!" }).click();
+	const face = page.locator('[data-cast="dizzy"] img').first();
+	await expect(face).toBeVisible();
+	expect(await face.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+
+	await page.reload();
+	await page.getByRole("button", { name: "Computer" }).click();
+	for (const name of ["Dizzy", "Roller derby"])
+		await expect(page.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("game sounds ignore an iPhone's silent switch, unless sound is off", async ({ page }) => {
 	await page.addInitScript(() => {
 		Object.defineProperty(navigator, "audioSession", { value: { type: "auto" } });

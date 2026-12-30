@@ -1,6 +1,6 @@
 /**
  * The in-game music, written as notes and played by a small synth. That keeps it tiny,
- * makes it start instantly, and lets the tempo rise without changing the pitch.
+ * makes it start instantly, and lets the speed and pitch step up between two notes.
  *
  * Melody and bass have one token per eighth note: a note, "-" to hold it, "." to rest.
  * Drums have one character per sixteenth.
@@ -72,19 +72,41 @@ const PARSED = Object.fromEntries(
 	]),
 ) as Record<SongName, Song & { bassNotes: string[]; melodyNotes: string[]; chordNotes: number[][] }>;
 
+const OPEN_HZ = 20_000;
+const MUFFLED_HZ = 1_500;
+/** A gentle low-pass. It closes slowly and opens at once. */
+export function createMuffle(context: BaseAudioContext, isMuffled = false) {
+	const node = context.createBiquadFilter();
+	node.type = "lowpass";
+	node.Q.value = 0;
+	node.frequency.value = isMuffled ? MUFFLED_HZ : OPEN_HZ;
+	let isOn = isMuffled;
+	return {
+		node,
+		set(next: boolean) {
+			if (next === isOn) return;
+			isOn = next;
+			node.frequency.cancelScheduledValues(0);
+			node.frequency.setTargetAtTime(next ? MUFFLED_HZ : OPEN_HZ, context.currentTime, next ? 0.2 : 0.03);
+		},
+	};
+}
+
 type ToneOptions = { cutoff?: number; cutoffTo?: number; frequencyTo?: number; isHeld?: boolean };
 
 export function createSongPlayer(context: AudioContext) {
 	const output = context.createGain();
 	output.gain.value = VOLUME;
-	output.connect(context.createDynamicsCompressor()).connect(context.destination);
+	const muffle = createMuffle(context);
+	output.connect(muffle.node).connect(context.createDynamicsCompressor()).connect(context.destination);
 
 	const noise = context.createBuffer(1, context.sampleRate / 2, context.sampleRate);
 	const samples = noise.getChannelData(0);
 	for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
 
 	let current: SongName | undefined;
-	let tempo = 1;
+	/** Speed and pitch. Every note is its own sound, so a step lands on the next one and nothing clicks. */
+	let rate = 1;
 	let timer: ReturnType<typeof setInterval> | undefined;
 
 	function tone(
@@ -128,6 +150,8 @@ export function createSongPlayer(context: AudioContext) {
 		source.stop(at + length);
 	}
 
+	const toPitch = (note: string) => toFrequency(note) * rate;
+
 	/** Schedules one sixteenth note. */
 	function playStep(song: (typeof PARSED)[SongName], step: number, at: number, sixteenth: number) {
 		const beat = step % 16;
@@ -140,10 +164,10 @@ export function createSongPlayer(context: AudioContext) {
 		}
 		if (song.hat[beat] === "x") hiss(at, beat % 4 === 2 ? 0.07 : 0.03, 0.15, 7500);
 		if (song.stab === "offbeat" && beat % 4 === 2) {
-			for (const frequency of chord) tone("triangle", frequency, at, 0.11, 0.17);
+			for (const frequency of chord) tone("triangle", frequency * rate, at, 0.11, 0.17);
 		}
 		if (song.stab === "arpeggio") {
-			const frequency = (chord[beat % chord.length] ?? 220) * (beat % 8 > 3 ? 2 : 1);
+			const frequency = (chord[beat % chord.length] ?? 220) * (beat % 8 > 3 ? 2 : 1) * rate;
 			tone("square", frequency, at, 0.08, 0.055, { cutoff: 3500 });
 		}
 
@@ -151,12 +175,12 @@ export function createSongPlayer(context: AudioContext) {
 		const eighth = (step / 2) % song.melodyNotes.length;
 		const bass = song.bassNotes[eighth] ?? ".";
 		if (bass !== "." && bass !== "-") {
-			tone("triangle", toFrequency(bass), at, sixteenth * 2.1, 0.62, { isHeld: true });
-			tone("sawtooth", toFrequency(bass), at, sixteenth * 1.6, 0.16, { cutoff: 700, cutoffTo: 160 });
+			tone("triangle", toPitch(bass), at, sixteenth * 2.1, 0.62, { isHeld: true });
+			tone("sawtooth", toPitch(bass), at, sixteenth * 1.6, 0.16, { cutoff: 700, cutoffTo: 160 });
 		}
 		const note = song.melodyNotes[eighth] ?? ".";
 		if (note === "." || note === "-") return;
-		const frequency = toFrequency(note);
+		const frequency = toPitch(note);
 		if (song.lead === "marimba") {
 			tone("sine", frequency, at, 0.34, 0.5);
 			tone("sine", frequency * 4, at, 0.08, 0.16);
@@ -176,8 +200,12 @@ export function createSongPlayer(context: AudioContext) {
 		output.gain.setTargetAtTime(0, context.currentTime, 0.04);
 	}
 
-	function play(name: SongName, rate = 1) {
-		tempo = rate;
+	function setStrain(next: number, isMuffled: boolean) {
+		rate = next;
+		muffle.set(isMuffled);
+	}
+
+	function play(name: SongName) {
 		if (current === name) return;
 		stop();
 		current = name;
@@ -191,7 +219,7 @@ export function createSongPlayer(context: AudioContext) {
 			// Catch up if the tab was asleep
 			if (next < context.currentTime - 0.3) next = context.currentTime + 0.05;
 			while (next < context.currentTime + LOOKAHEAD_SECONDS) {
-				const sixteenth = 60 / (song.bpm * tempo) / 4;
+				const sixteenth = 60 / (song.bpm * rate) / 4;
 				playStep(song, step, next + (step % 2 ? sixteenth * song.swing : 0), sixteenth);
 				next += sixteenth;
 				step++;
@@ -201,5 +229,5 @@ export function createSongPlayer(context: AudioContext) {
 		timer = setInterval(schedule, 45);
 	}
 
-	return { play, stop };
+	return { play, stop, setStrain };
 }

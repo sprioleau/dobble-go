@@ -17,7 +17,7 @@ import { BOSS_IDS, type HeroId } from "./heroes";
 /* The full-size cast. The map draws its own small copies with wider limbs (mapRig). */
 const BOSSES = [dizzy, flick, twins, iris, zap, king];
 
-export { BOSSES, HERO, LANDS, sym };
+export { BOSSES, HERO, LANDS, sym, uniq };
 
 /** Heroes who are not bosses. A new one is added here and to HEROES in heroes.ts. */
 const STARTERS = { slice: HERO, dot, hoot };
@@ -34,7 +34,7 @@ export const FACE = {
 	zap: "100 55 200 200",
 	king: "76 66 248 248",
 };
-const MOOD = { calm: ["idle", 0], happy: ["talk", 0.3], hurt: ["hit", 0.17] };
+const MOODS = { calm: ["idle", 0], happy: ["talk", 0.3], hurt: ["hit", 0.17] };
 /* Played by posed() in anim.ts. Anybody can be the hero, so everybody has it */
 for (const rig of Object.values(RIGS)) rig.clips.strike ??= { dur: 0.43, keys: {} };
 
@@ -61,7 +61,7 @@ const faces = new Map<string, string>();
 export function face(id: string, mood = "calm", outfit = 0) {
 	const key = `${id}/${mood}/${outfit}`;
 	if (!faces.has(key))
-		faces.set(key, still(outfit ? dress(id, outfit) : RIGS[id], ...(MOOD[mood] ?? MOOD.calm), FACE[id], 1.6));
+		faces.set(key, still(outfit ? dress(id, outfit) : RIGS[id], ...(MOODS[mood] ?? MOODS.calm), FACE[id], 1.6));
 	return `<i class="face">${uniq(faces.get(key))}</i>`;
 }
 /** Head to toe, to show an outfit. */

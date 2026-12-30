@@ -12,6 +12,8 @@ const MATCHES_PER_STAGE = 6;
 const FULL_CLOCK_SECONDS = 15;
 const MISS_SECONDS = 2;
 const NEW_STAGE_SECONDS = 3;
+/** Below this much of a full clock, it is close. */
+const LOW_CLOCK = 0.7;
 const MAX_SYMBOLS = 9;
 const FIRST_ATTACK_STAGE = 9;
 const FIRST_DOUBLE_ATTACK_STAGE = 13;
@@ -86,6 +88,7 @@ export function createUnlimitedGame(parent: HTMLElement, difficulty: Difficulty)
 	let score = 0;
 	let streak = 0;
 	let sinceLastMatch = 0;
+	let played = 0;
 	let isOver = false;
 	let isBest = false;
 	let board = createBoard();
@@ -131,6 +134,7 @@ export function createUnlimitedGame(parent: HTMLElement, difficulty: Difficulty)
 			if (isOver) return;
 			board.tick(elapsed);
 			sinceLastMatch += elapsed;
+			played += elapsed;
 			clock -= elapsed * drain * (1 + stage * 0.03);
 			if (clock > 0) return;
 			isOver = true;
@@ -151,6 +155,8 @@ export function createUnlimitedGame(parent: HTMLElement, difficulty: Difficulty)
 			isBest,
 			isOver,
 		}),
+		// Matches keep filling this clock, so the music climbs with the time played and the heartbeat follows the clock
+		getMoment: () => ({ elapsed: played, danger: Math.max(0, 1 - clock / FULL_CLOCK_SECONDS / LOW_CLOCK) }),
 		setStopped: (isStopped) => board.setStopped(isStopped || isOver),
 		destroy: () => board.destroy(),
 	};

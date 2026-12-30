@@ -1,6 +1,8 @@
 /** Recorded music, one tune at a time, through the game's own Web Audio context. Tunes cross over, loop without a gap and carry on where they were. */
 import { onContext } from "@/game/audio";
 import { preferences } from "@/game/preferences";
+import { createMuffle } from "@/game/songs";
+import { getRate, getTravel, RAMP_SECONDS } from "@/game/tension";
 import CREDITS from "./credits.json";
 import VERSIONS from "./music-versions.json";
 
@@ -28,8 +30,20 @@ let context: AudioContext | undefined;
 let wanted: Tune | undefined,
 	isHeld = false;
 let now:
-	| { tune: Tune; source: AudioBufferSourceNode; gain: GainNode; at: number; from: number; loaded: Loaded }
+	| {
+			tune: Tune;
+			source: AudioBufferSourceNode;
+			gain: GainNode;
+			muffle: ReturnType<typeof createMuffle>;
+			/** Where in the tune it was at this moment, and the rate it had then and is on its way to. */
+			at: number;
+			from: number;
+			rates: [number, number];
+			loaded: Loaded;
+	  }
 	| undefined;
+/** How tense the match is. */
+let strain = { rate: 1, isMuffled: false };
 
 /** The version is made from what is in the file, so browsers can keep it for good. */
 export const getUrl = (path: string, type: "ogg" | "mp3") =>
@@ -74,7 +88,7 @@ const where = () => {
 	if (!now || !context) return 0;
 	const { from, to } = now.loaded,
 		long = to - from;
-	return from + ((now.from - from + context.currentTime - now.at) % long);
+	return from + ((now.from - from + getTravel(context.currentTime - now.at, ...now.rates)) % long);
 };
 function quiet(seconds = FADE) {
 	if (!now || !context) return;
@@ -99,17 +113,44 @@ async function sync() {
 		return;
 	const source = target.createBufferSource(),
 		gain = target.createGain(),
+		muffle = createMuffle(target, strain.isMuffled),
 		from = places.get(tune) ?? loaded.from;
 	source.buffer = loaded.buffer;
+	source.playbackRate.value = strain.rate;
 	source.loop = true;
 	source.loopStart = loaded.from;
 	source.loopEnd = loaded.to;
 	gain.gain.setValueAtTime(0, target.currentTime);
 	gain.gain.linearRampToValueAtTime(VOLUME, target.currentTime + FADE);
-	source.connect(gain).connect(target.destination);
+	source.connect(muffle.node).connect(gain).connect(target.destination);
 	source.start(0, from);
-	now = { tune, source, gain, at: target.currentTime, from, loaded };
+	now = {
+		tune,
+		source,
+		gain,
+		muffle,
+		at: target.currentTime,
+		from,
+		rates: [strain.rate, strain.rate],
+		loaded,
+	};
 	played.push(tune);
+}
+/** Speed and pitch go up together. Muffled music leaves room for the ticks and the heartbeat. */
+export function setTuneStrain(rate: number, isMuffled: boolean) {
+	strain = { rate, isMuffled };
+	if (!now || !context) return;
+	now.muffle.set(isMuffled);
+	if (now.rates[1] === rate) return;
+	const at = context.currentTime,
+		current = getRate(at - now.at, ...now.rates),
+		{ playbackRate } = now.source;
+	now.from = where();
+	now.at = at;
+	now.rates = [current, rate];
+	playbackRate.cancelScheduledValues(at);
+	playbackRate.setValueAtTime(current, at);
+	playbackRate.linearRampToValueAtTime(rate, at + RAMP_SECONDS);
 }
 /** A tune that comes back later starts from the top. One that was only held goes on from the same place. */
 export function setTune(tune: Tune) {
@@ -189,6 +230,12 @@ export const music = {
 	},
 	get place() {
 		return where();
+	},
+	get rate() {
+		return now && context ? getRate(context.currentTime - now.at, ...now.rates) : strain.rate;
+	},
+	get isMuffled() {
+		return strain.isMuffled;
 	},
 	get kept() {
 		return [...kept.keys()];

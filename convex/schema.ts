@@ -24,6 +24,8 @@ export const characterValidator = v.object({
 		v.literal("frog"),
 	),
 	look: v.union(v.literal("classic"), v.literal("battle"), v.literal("cool")),
+	/** Somebody from story mode. Players without them, or with an older game, see the animal. */
+	cast: v.optional(v.string()),
 });
 
 const attackKindValidator = v.union(

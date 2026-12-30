@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { ANIMALS } from "../src/game/characters";
+import { ANIMALS, isCastName, isSamePerson } from "../src/game/characters";
 import { findMatch, TOTAL_SYMBOLS } from "../src/game/deal";
 import {
 	applyLeave,
@@ -120,17 +120,23 @@ async function see(ctx: MutationCtx, game: Game, token: string, now: number) {
 	else await ctx.db.insert("presences", { gameId: game._id, token, lastSeenAt: now });
 }
 
+/** Leaves out a name that can't be anybody's. What a player looks like changes nothing in the game. */
+const cleanCharacter = ({ animal, look, cast }: Player["character"]): Player["character"] =>
+	isCastName(cast) ? { animal, look, cast } : { animal, look };
+
 const createPlayer = (token: string, name: string, character: Player["character"], others: Player[]): Player => {
 	const onTeam = (team: number) => others.filter((player) => !player.hasLeft && player.team === team).length;
 	// Everyone starts out as a different animal. They can still switch to the same one
-	const isTaken = (animal: Player["character"]["animal"]) =>
-		others.some((player) => !player.hasLeft && player.character.animal === animal);
+	const isTaken = (character: Player["character"]) =>
+		others.some((player) => !player.hasLeft && isSamePerson(player.character, character));
+	const wanted = cleanCharacter(character),
+		{ look } = wanted;
 	return {
 		token,
 		name: cleanName(name, `Player ${others.length + 1}`),
-		character: isTaken(character.animal)
-			? { ...character, animal: ANIMALS.find((animal) => !isTaken(animal)) ?? character.animal }
-			: character,
+		character: isTaken(wanted)
+			? { animal: ANIMALS.find((animal) => !isTaken({ animal, look })) ?? wanted.animal, look }
+			: wanted,
 		team: onTeam(0) <= onTeam(1) ? 0 : 1,
 		isReady: false,
 		isAway: false,
@@ -181,7 +187,9 @@ export const join = mutation({
 				players: game.players.map((each, index) => ({
 					...each,
 					...(isBack(each) ? { isAway: false, hasLeft: false } : {}),
-					...(index === player ? { name: cleanName(name, `Player ${player + 1}`), character } : {}),
+					...(index === player
+						? { name: cleanName(name, `Player ${player + 1}`), character: cleanCharacter(character) }
+						: {}),
 				})),
 			});
 		} else {
@@ -269,7 +277,9 @@ export const choose = mutation({
 	handler: async (ctx, { character, team, ...args }) => {
 		const { game, player } = await findPlayer(ctx, args);
 		if (isBattling(game)) return;
-		const players = character ? updatePlayer(game.players, player, { character }) : game.players;
+		const players = character
+			? updatePlayer(game.players, player, { character: cleanCharacter(character) })
+			: game.players;
 		await ctx.db.patch(game._id, {
 			// Changing sides changes the battle for everyone, so everyone gets ready again
 			players: team === 0 || team === 1 ? clearReady(updatePlayer(players, player, { team })) : players,
