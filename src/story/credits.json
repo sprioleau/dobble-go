@@ -1,0 +1,82 @@
+{
+	"map": {
+		"title": "Squad Stroll (World Map)",
+		"artist": "Dobble Go",
+		"licence": "Original",
+		"source": "",
+		"changes": "",
+		"seconds": 73.8
+	},
+	"rink": {
+		"title": "Donut Dash (Roller Disco)",
+		"artist": "Dobble Go",
+		"licence": "Original",
+		"source": "",
+		"changes": "",
+		"seconds": 65.1
+	},
+	"orchard": {
+		"title": "Cherry Pair (Orchard Duet)",
+		"artist": "Dobble Go",
+		"licence": "Original",
+		"source": "",
+		"changes": "",
+		"seconds": 60
+	},
+	"light": {
+		"title": "Eye Tower (Lighthouse at Night)",
+		"artist": "Dobble Go",
+		"licence": "Original",
+		"source": "",
+		"changes": "",
+		"seconds": 83.5
+	},
+	"power": {
+		"title": "Power Plant (Electro Swing)",
+		"artist": "Dobble Go",
+		"licence": "Original",
+		"source": "",
+		"changes": "",
+		"seconds": 60
+	},
+	"castle": {
+		"title": "Crown Castle (March to Boss Battle)",
+		"artist": "Dobble Go",
+		"licence": "Original",
+		"source": "",
+		"changes": "",
+		"seconds": 66.2
+	},
+	"camp": {
+		"title": "Strawberry Jam",
+		"artist": "Jan125",
+		"licence": "CC BY 4.0",
+		"source": "https://opengameart.org/content/strawberry-jam",
+		"changes": "trimmed to a loop, 80 ms crossfade at the seam, level matched",
+		"seconds": 54
+	},
+	"rink-boss": {
+		"title": "Funky Disco Beats to Boogie/Woogie to",
+		"artist": "Fupi",
+		"licence": "CC0",
+		"source": "https://opengameart.org/content/funky-disco-beats-to-boogiewoogie-to",
+		"changes": "trimmed to a loop, 80 ms crossfade at the seam, level matched",
+		"seconds": 66.5
+	},
+	"castle-arrive": {
+		"title": "Children's March Theme",
+		"artist": "CleytonKauffman",
+		"licence": "CC0",
+		"source": "https://opengameart.org/content/childrens-march-theme",
+		"changes": "trimmed to a loop, 80 ms crossfade at the seam, level matched",
+		"seconds": 32
+	},
+	"ending": {
+		"title": "Circus Dilemma",
+		"artist": "Matthew Pablo",
+		"licence": "CC BY 3.0",
+		"source": "https://opengameart.org/content/circus-dilemma",
+		"changes": "trimmed to a loop, 80 ms crossfade at the seam, level matched",
+		"seconds": 64
+	}
+}

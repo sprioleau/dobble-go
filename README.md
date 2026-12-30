@@ -21,6 +21,7 @@ Every mode has four difficulty levels: easy, medium, hard and extreme.
 - **Battle**: two to four players, solo or in teams. Three fast matches launch an attack, and longer combos launch stronger ones. Play against the computer, or share a link and meet in the waiting room.
 - **Battle on the same screen**: two players at opposite ends of one phone or tablet, each with a disk facing them. The first to tap the match on their own disk gets the point. At a computer they sit side by side and use the keyboard.
 - **Team up on the same screen**: the same two people as teammates, against one or two computers, or against friends online whose screens can hold one or two people as well. Both find the match on their own disk before new disks come.
+- **Story**: sixteen short levels across six worlds, each with a boss. Bosses who are beaten join your squad. Progress is saved on the device.
 
 ## 💿 Installation
 
@@ -75,6 +76,21 @@ On Vercel, add a production deploy key as `CONVEX_DEPLOY_KEY`. Each production b
 | `pnpm test:e2e`  | End-to-end tests with Playwright (desktop and mobile) |
 
 The test for online battles is skipped unless `NEXT_PUBLIC_CONVEX_URL` is set. The e2e suite builds the app and runs it against a seeded local SQLite database (`e2e.db`), so it needs no remote database. Install the browser once with `pnpm exec playwright install chromium`.
+
+### Story mode artwork and music
+
+`src/story/drawings` is copied from the workspace where the cast, films and maps are drawn. Don't edit it by hand. Copy it again with `node scripts/copy-story-art.mjs <workspace>`, and add `--music` for the recordings in `public/music`.
+
+## 🎵 Music credits
+
+Story mode uses these recordings. Each was trimmed to a loop with an 80 ms crossfade at the seam, and its level was matched.
+
+- [Strawberry Jam](https://opengameart.org/content/strawberry-jam) by Jan125, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- [Circus Dilemma](https://opengameart.org/content/circus-dilemma) by Matthew Pablo, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- [Funky Disco Beats to Boogie/Woogie to](https://opengameart.org/content/funky-disco-beats-to-boogiewoogie-to) by Fupi, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- [Children's March Theme](https://opengameart.org/content/childrens-march-theme) by CleytonKauffman, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+The other story tunes were made for this game.
 
 ## 🛠 Built With
 

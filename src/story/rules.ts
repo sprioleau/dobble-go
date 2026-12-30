@@ -1,6 +1,5 @@
 /** Story mode rules: plain data and no screen, so robots can play thousands of rounds. Times are in seconds. */
 import type { AttackKind } from "@/game/attacks";
-import type { WorldSong } from "@/game/songs";
 export type Power = AttackKind | "clear";
 export type Goal =
 	| { type: "race"; to: number }
@@ -24,19 +23,10 @@ export type Level = {
 	always?: { kind: AttackKind; level: number }[];
 	slots?: number;
 };
-export type World = {
-	key: string;
-	song: WorldSong;
-	name: string;
-	boss: string;
-	bossName: string;
-	power: AttackKind;
-	teaches: string;
-};
+export type World = { key: string; name: string; boss: string; bossName: string; power: AttackKind; teaches: string };
 export const WORLDS: World[] = [
 	{
 		key: "donut",
-		song: "disco",
 		name: "Donut dash",
 		boss: "donut",
 		bossName: "Dizzy",
@@ -45,7 +35,6 @@ export const WORLDS: World[] = [
 	},
 	{
 		key: "flame",
-		song: "campfire",
 		name: "Flame camp",
 		boss: "flame",
 		bossName: "Flick",
@@ -54,7 +43,6 @@ export const WORLDS: World[] = [
 	},
 	{
 		key: "cherry",
-		song: "duet",
 		name: "Cherry pair",
 		boss: "cherries",
 		bossName: "The twins",
@@ -63,7 +51,6 @@ export const WORLDS: World[] = [
 	},
 	{
 		key: "eye",
-		song: "sneak",
 		name: "Eye tower",
 		boss: "eyeball",
 		bossName: "Iris",
@@ -72,14 +59,13 @@ export const WORLDS: World[] = [
 	},
 	{
 		key: "plant",
-		song: "shock",
 		name: "Power plant",
 		boss: "bolt",
 		bossName: "Zap",
 		power: "jitter",
 		teaches: "Zap shakes a rival's disks.",
 	},
-	{ key: "king", song: "march", name: "Crown castle", boss: "king", bossName: "The King", power: "crowd", teaches: "" },
+	{ key: "king", name: "Crown castle", boss: "king", bossName: "The King", power: "crowd", teaches: "" },
 ];
 const boss = (kind: AttackKind, level: number, lead: number): Goal => ({
 	type: "boss",
@@ -245,13 +231,20 @@ const POWER_SECONDS = 7,
 	FREEZE_SECONDS = 4,
 	CHARGE = 3,
 	ATTACK_SECONDS = 7,
-	WARN_SECONDS = 1.5,
 	BOSS_SECONDS = 90;
+/** The boss winds up for this long before an attack. A match (or a teammate's power) in that time blocks it. */
+export const WARN_SECONDS = 1.2;
+/** Seconds from one attack to the next warning-and-attack, and the same after a block. */
+/** A new phase opens with a short tantrum, then an attack. */
+const PHASE_GAP = 2.8;
+const ATTACK_GAP = 5,
+	BLOCK_GAP = 3.5;
 export type Event =
 	| { type: "rival" }
 	| { type: "attack"; kinds: AttackKind[] }
 	| { type: "attackEnds" }
 	| { type: "warn"; kinds: AttackKind[] }
+	| { type: "blocked"; kinds: AttackKind[] }
 	| { type: "phase"; phase: number }
 	| { type: "end" };
 export type Round = ReturnType<typeof createRound>;
@@ -292,6 +285,7 @@ export function createRound(
 		attackLeft: 0,
 		nextAttack: 6,
 		isWarned: false,
+		blocked: 0,
 		won: null as null | boolean,
 	};
 	const nextPace = () => pace * (0.65 + random() * 0.7);
@@ -329,11 +323,20 @@ export function createRound(
 			);
 			if (phase > state.phase) {
 				state.phase = phase;
-				state.nextAttack = Math.min(state.nextAttack, 2);
+				if (!state.isWarned) state.nextAttack = Math.min(state.nextAttack, PHASE_GAP);
 				return [{ type: "phase", phase }];
 			}
 		}
 		return [];
+	}
+	/** Interrupts the boss's wind-up, so the attack never comes. */
+	function block(): Event[] {
+		const now = phases[state.phase];
+		if (!now || !state.isWarned || state.attack.length) return [];
+		state.isWarned = false;
+		state.nextAttack = BLOCK_GAP;
+		state.blocked += 1;
+		return [{ type: "blocked", kinds: now.kinds }];
 	}
 	/** Matches count double while a boss's attack is on you, so fighting through it pays. */
 	const getValue = () => (goal.type === "boss" && state.attack.length ? 2 : 1);
@@ -346,7 +349,8 @@ export function createRound(
 		getValue,
 		match(): Event[] {
 			if (state.won !== null) return [];
-			const value = getValue();
+			const value = getValue(),
+				blocked = block();
 			state.row += 1;
 			state.best = Math.max(state.best, state.row);
 			if (goal.type === "spark") state.holder = "me";
@@ -354,7 +358,7 @@ export function createRound(
 			if (goal.type === "boss") state.push += value;
 			// Everybody who isn't busy gets some charge
 			for (const power of state.powers) if (power.left <= 0) power.charge = Math.min(perCharge, power.charge + 1);
-			return check();
+			return [...blocked, ...check()];
 		},
 		miss(): Event[] {
 			if (state.won !== null) return [];
@@ -375,7 +379,10 @@ export function createRound(
 			} else if (hasClock) {
 				state.freeze = FREEZE_SECONDS;
 				power.left = FREEZE_SECONDS;
-			} else power.left = POWER_SECONDS;
+			} else {
+				power.left = POWER_SECONDS;
+				return [...block(), ...check()];
+			}
 			return check();
 		},
 		tick(seconds: number): Event[] {
@@ -401,7 +408,7 @@ export function createRound(
 					state.attackLeft -= seconds;
 					if (state.attackLeft <= 0) {
 						state.attack = [];
-						state.nextAttack = 5;
+						state.nextAttack = ATTACK_GAP;
 						state.isWarned = false;
 						events.push({ type: "attackEnds" });
 					}
