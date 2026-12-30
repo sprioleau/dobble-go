@@ -57,6 +57,11 @@
 	}
 }
 
+/* The widest numbers are "100" at 2.3em, and "00" at 1.86em */
+.steady {
+	text-align: center;
+}
+
 .word {
 	font-size: 1.25rem;
 }

@@ -81,6 +81,57 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
+describe("fighters from story mode", () => {
+	const slice = { animal: "panda", look: "cool", cast: "slice" } as const;
+
+	it("shows a friend who was chosen, even somebody that friend has not beaten", async () => {
+		const server = convexTest(schema, modules);
+		const { code } = await server.mutation(api.games.create, {
+			token: getToken(0),
+			name: "Ada",
+			character: slice,
+			difficulty: "easy",
+		});
+		await joinRoom(server, code, 1);
+		const { players } = await getRoom(server, code, 1);
+		expect(players[0]?.character).toEqual(slice);
+		// Nobody is shown as the panda yet, so the friend can be it
+		expect(players[1]?.character).toEqual(character);
+
+		await server.mutation(api.games.choose, {
+			code,
+			token: getToken(1),
+			character: { animal: "fox", look: "classic", cast: "king" },
+		});
+		expect((await getRoom(server, code)).players[1]?.character.cast).toBe("king");
+		await server.mutation(api.games.choose, { code, token: getToken(1), character });
+		expect((await getRoom(server, code)).players[1]?.character).toEqual(character);
+	});
+
+	it("starts the second Slice as an animal, and drops names that can't be anybody's", async () => {
+		const server = convexTest(schema, modules);
+		const { code } = await server.mutation(api.games.create, {
+			token: getToken(0),
+			name: "Ada",
+			character: slice,
+			difficulty: "easy",
+		});
+		const join = (player: number, cast: string) =>
+			server.mutation(api.games.join, {
+				code,
+				token: getToken(player),
+				name: "Femi",
+				character: { ...slice, cast },
+			});
+		await join(1, "slice");
+		await join(2, "<b>not a name</b>");
+		const { players } = await getRoom(server, code);
+		expect(players[1]?.character.cast).toBeUndefined();
+		expect(players[2]?.character.cast).toBeUndefined();
+		expect(players[1]?.character.animal).not.toBe(players[2]?.character.animal);
+	});
+});
+
 describe("the waiting room", () => {
 	it("starts only when everyone who joined is ready", async () => {
 		const server = convexTest(schema, modules);

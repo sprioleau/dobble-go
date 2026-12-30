@@ -40,9 +40,12 @@ test("progress from the first story mode carries over, and the map can be change
 	await page.goto("/story");
 	await expect(page.getByText("Level 1: First to 5")).toBeVisible();
 	await page.getByRole("button", { name: /^More/ }).click();
+	await expect(page.getByRole("button", { name: /Open every level|Lock levels/ })).toHaveCount(0);
 	await page.getByRole("button", { name: "Change map" }).click();
 	await expect(page.getByRole("button", { name: /The Long Way Up/ })).toHaveAttribute("aria-pressed", "true");
 	await page.getByRole("button", { name: /Skyway Islands/ }).click();
+	// The other map is downloaded first
+	await expect(page.locator('[data-map="skyway"] .m5-taps')).toBeAttached();
 	await expect(page.getByText("Level 1: First to 5")).toBeVisible();
 	await page.reload();
 	await expect(page.getByText("Level 1: First to 5")).toBeVisible();
@@ -185,4 +188,57 @@ test("a double tap presses one button, and a quick tap elsewhere still counts", 
 	await page.waitForTimeout(500);
 	await expect(page).toHaveURL(/\/story$/);
 	await expect(hero).toBeVisible();
+});
+
+test("the clock is a ring that follows the time, and the number never moves the line beside it", async ({ page }) => {
+	test.setTimeout(60_000);
+	await page.addInitScript(() =>
+		localStorage.setItem("dobble-go-story:2", JSON.stringify({ stars: [3], stop: 1, met: [], speed: "medium" })),
+	);
+	await page.goto("/story");
+	await page.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(page.getByText("Find 7 matches before time runs out.")).toBeVisible();
+	await expect(page.locator(".wipe")).toHaveCount(0);
+	await page.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(page.locator(".countdown")).toHaveCount(0);
+
+	const read = () =>
+		page.locator(".clock").evaluate((clock) => ({
+			x: clock.getBoundingClientRect().x,
+			share: Number(getComputedStyle(clock).getPropertyValue("--time")),
+			seconds: Number(clock.querySelector(".time")?.textContent),
+			fill: getComputedStyle(clock.querySelector(".ring") as Element).backgroundImage,
+		}));
+	const LIMIT = 38;
+	const seen = [await read()];
+	for (const seconds of [35, 31]) {
+		await expect.poll(async () => (await read()).seconds, { timeout: 20_000 }).toBeLessThanOrEqual(seconds);
+		seen.push(await read());
+	}
+	for (const [index, { x, share, seconds, fill }] of seen.entries()) {
+		expect(x).toBe(seen[0]?.x);
+		expect(Math.ceil(share * LIMIT - 0.01)).toBe(seconds);
+		expect(fill).toContain("conic-gradient");
+		if (index) {
+			expect(share).toBeLessThan(seen[index - 1]?.share ?? 0);
+			expect(fill).not.toBe(seen[index - 1]?.fill);
+		}
+	}
+
+	// It waits while the game does
+	await page.getByRole("button", { name: "Pause" }).click();
+	const held = await read();
+	await page.waitForTimeout(1200);
+	expect(await read()).toEqual(held);
+	// Every number there can be, from the widest to the narrowest
+	const places = await page.locator(".clock").evaluate((clock) => {
+		const time = clock.querySelector(".time") as HTMLElement;
+		return Array.from({ length: 101 }, (_, number) => {
+			time.textContent = String(number);
+			return clock.getBoundingClientRect().x;
+		});
+	});
+	expect(new Set(places)).toEqual(new Set([held.x]));
+	await page.getByRole("button", { name: "Keep going" }).click();
+	await expect.poll(async () => (await read()).share, { timeout: 10_000 }).toBeLessThan(held.share);
 });

@@ -6,9 +6,14 @@ export const LOOKS = ["classic", "battle", "cool"] as const;
 export type Look = (typeof LOOKS)[number];
 
 export type Mood = "calm" | "hurt" | "happy";
-export type Character = { animal: Animal; look: Look };
+/** With a `cast` it is somebody from story mode, and `animal` is who players with an older version of the game see. */
+export type Character = { animal: Animal; look: Look; cast?: string };
 
 export const isAnimal = (value: unknown): value is Animal => ANIMALS.includes(value as Animal);
+/** A name that could be somebody in the cast, now or in a newer version. */
+export const isCastName = (value: unknown): value is string => typeof value === "string" && /^[a-z]{1,16}$/.test(value);
+/** Whether two people look alike, apart from their clothes. */
+export const isSamePerson = (a: Character, b: Character) => (a.cast ?? a.animal) === (b.cast ?? b.animal);
 export const isLook = (value: unknown): value is Look => LOOKS.includes(value as Look);
 
 const INK = "#081732";

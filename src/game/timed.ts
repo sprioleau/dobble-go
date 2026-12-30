@@ -56,6 +56,7 @@ export function createTimedGame(stage: HTMLElement, difficulty: Difficulty): Gam
 			playEffect("incorrect");
 		},
 		getView: () => ({ seconds: Math.ceil(timeLeft), remaining, score, hasWon: remaining === 0, isOver }),
+		getMoment: () => ({ elapsed: seconds - timeLeft, clock: { left: timeLeft, limit: seconds } }),
 		setStopped: (isStopped) => board.setStopped(isStopped || isOver),
 		destroy: () => board.destroy(),
 	};

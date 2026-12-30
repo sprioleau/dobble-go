@@ -33,7 +33,6 @@ describe("story save", () => {
 			squad: ["clear", "spin"],
 			losses: { 4: 2 },
 			met: [],
-			open: false,
 			stop: 2,
 			map: "roadtrip",
 			hero: "slice",
@@ -47,12 +46,14 @@ describe("story save", () => {
 		expect(read({ stars: [3, 3, 1], hero: "dizzy", outfits })).toMatchObject({ hero: "dizzy" });
 		expect(read({ stars: [3, 3, 1], hero: "dizzy", outfits }).outfits).toEqual({ slice: 1, dizzy: 2 });
 		expect(read({ stars: [3, 3], hero: "dizzy" }).hero).toBe("slice");
-		expect(read({ open: true, hero: "king" }).hero).toBe("king");
+		// "Open every level" is gone, and with it whatever it opened
+		expect(read({ open: true, hero: "king" }).hero).toBe("slice");
+		expect(read({ open: true })).not.toHaveProperty("open");
 		expect(read({ stars: [3, 3, 3], hero: "fox" }).hero).toBe("slice");
 	});
 
 	it("reads back what it wrote", () => {
-		const save = { ...parseSave(null, TOTAL), stars: [3, 1], met: [0], stop: 2, map: "skyway" as const, open: true };
+		const save = { ...parseSave(null, TOTAL), stars: [3, 1], met: [0], stop: 2, map: "skyway" as const };
 		expect(parseSave(JSON.stringify(save), TOTAL)).toEqual(save);
 	});
 });

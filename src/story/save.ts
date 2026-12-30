@@ -10,8 +10,6 @@ export type Save = {
 	losses: Record<number, number>;
 	/** Worlds whose boss has stepped out of the shadows. */
 	met: number[];
-	/** Every level can be played, for looking around. */
-	open: boolean;
 	/** Where Slice stood on the map last time. */
 	stop: number;
 	map: MapName;
@@ -31,6 +29,10 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const isCount = (value: unknown, most: number): value is number =>
 	Number.isInteger(value) && Number(value) >= 0 && Number(value) <= most;
 
+/** Whether the boss of a world has been beaten. */
+export const isBossBeaten = (stars: Save["stars"], world: number) =>
+	LEVELS.every((level, index) => level.world !== world || !isBoss(level) || Boolean(stars[index]));
+
 /** Takes what makes sense from saved text and leaves out the rest, so no old or broken save can stop the game. */
 export function parseSave(text: string | null, levels: number): Save {
 	let data: Record<string, unknown> = {};
@@ -46,11 +48,9 @@ export function parseSave(text: string | null, levels: number): Save {
 	const losses = isObject(data.losses) ? Object.entries(data.losses) : [];
 	const saved = Array.from({ length: count }, (_, index) => (isCount(stars[index], 3) ? (stars[index] as number) : 0));
 	const next = saved.findIndex((stars) => !stars);
-	const isBeaten = (world: number) =>
-		LEVELS.every((level, index) => level.world !== world || !isBoss(level) || Boolean(saved[index]));
-	const open = data.open === true;
 	// Somebody who can't be chosen on this device yet is not the hero either
-	const hero = HEROES.find(({ id }) => id === data.hero && (open || canPlay(id, isBeaten)))?.id ?? "slice";
+	const hero =
+		HEROES.find(({ id }) => id === data.hero && canPlay(id, (world) => isBossBeaten(saved, world)))?.id ?? "slice";
 	const outfits = isObject(data.outfits) ? data.outfits : {};
 	return {
 		stars: saved,
@@ -60,7 +60,6 @@ export function parseSave(text: string | null, levels: number): Save {
 			losses.filter(([level, lost]) => Number(level) < levels && isCount(lost, 1e6)),
 		) as Record<number, number>,
 		met: Array.isArray(data.met) ? data.met.filter((world) => isCount(world, 5)) : [],
-		open,
 		// An older save has no place on the map, so Slice starts where the player left off
 		stop: isCount(data.stop, levels) ? data.stop : next < 0 ? count : next,
 		map: data.map === "skyway" ? "skyway" : "roadtrip",

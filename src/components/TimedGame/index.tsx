@@ -97,9 +97,10 @@ function Round({ difficulty, onRestart }: Props & { onRestart: () => void }) {
 						label: "Seconds left",
 						icon: "clock",
 						value: seconds,
+						digits: String(getInitialTimedView(difficulty).seconds).length,
 						isUrgent: isPlaying && seconds <= FINAL_SECONDS,
 					},
-					{ id: "remaining-cards", label: "Disks left", icon: "cards", value: remaining },
+					{ id: "remaining-cards", label: "Disks left", icon: "cards", value: remaining, digits: 2 },
 					{ id: "score", label: "Score", icon: "star", value: score },
 				]}
 			/>

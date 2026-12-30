@@ -1,11 +1,11 @@
 {
 	"map": {
-		"title": "Squad Stroll (World Map)",
-		"artist": "Dobble Go",
-		"licence": "Original",
-		"source": "",
-		"changes": "",
-		"seconds": 73.8
+		"title": "Flowerbed Fields",
+		"artist": "Zane Little Music",
+		"licence": "CC0",
+		"source": "https://opengameart.org/content/flowerbed-fields-loop",
+		"changes": "8 ms fade at the seam, level matched",
+		"seconds": 105.93
 	},
 	"rink": {
 		"title": "Donut Dash (Roller Disco)",

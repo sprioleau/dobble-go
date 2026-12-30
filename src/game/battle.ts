@@ -24,13 +24,14 @@ import {
 	type IncomingAttack,
 	isCleared,
 	isLastStand,
+	ROUND_MS,
 	settle,
 } from "./rules";
 import { BATTLE, type Difficulty, type Rival } from "./settings";
+import type { Moment } from "./tension";
 
 const COUNTS = 3;
 const COMPUTER_COUNTDOWN_MS = 1_800;
-const DOUBLE_POINTS_TEMPO = 1.15;
 /** A rival's combo is worth a warning from its second match. */
 const COMBO_TO_HEAR = 2;
 
@@ -106,6 +107,17 @@ export function getBeamShares(battle: Battle, me: number): BeamShare[] {
 	const shares = getShares(battle).map(({ team, share }) => ({ color: team, share }));
 	return [...shares.filter(({ color }) => color === mine), ...shares.filter(({ color }) => color !== mine)];
 }
+
+/** The last step comes with double points. The heartbeat is for a player whose team is about to lose. */
+export const getBattleMoment = (battle: Battle, now: number, player?: number): Moment => {
+	const left = battle.endsAt - now;
+	return {
+		elapsed: Math.max(0, now - battle.startsAt) / 1000,
+		clock: { left: left / 1000, limit: ROUND_MS / 1000 },
+		isFinal: left <= DOUBLE_POINTS_MS,
+		danger: player !== undefined && isLastStand(battle, player) ? 0.75 : 0,
+	};
+};
 
 type TableOptions = {
 	/** Where each player's disks go, in the same order as the battle's sides. */
@@ -270,7 +282,6 @@ function createTable(options: TableOptions) {
 				hasWon: battle.winner === myTeam,
 				winner: battle.winner,
 				isOver,
-				tempo: isDouble ? DOUBLE_POINTS_TEMPO : 1,
 			};
 		},
 		setStopped(value: boolean) {
@@ -345,6 +356,7 @@ export function createComputerBattle(
 			table.tick(battle, now, seconds);
 		},
 		getView: () => table.getView(battle, now),
+		getMoment: () => getBattleMoment(battle, now, ME),
 		setStopped: table.setStopped,
 		destroy: table.destroy,
 	};
@@ -431,6 +443,7 @@ export function createOnlineBattle(
 			// Landed attacks score here right away. Only the server says who has won
 			return table.getView({ ...settle(battle, now), winner: battle.winner }, now, pendingPoints);
 		},
+		getMoment: () => getBattleMoment(battle, moves.getNow(), me),
 		setStopped: table.setStopped,
 		destroy: table.destroy,
 		setBattle(next) {

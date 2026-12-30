@@ -1,4 +1,4 @@
-import type { Character } from "./characters";
+import { type Character, isSamePerson } from "./characters";
 
 export const DIFFICULTIES = ["easy", "medium", "hard", "extreme"] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
@@ -71,7 +71,7 @@ const FIGHTERS: Record<Difficulty, [Fighter, Fighter, Fighter, Fighter]> = {
 export const getComputerPlayers = (difficulty: Difficulty, count: number, people: Character[]): Rival[] => {
 	const { pace, miss } = BATTLE[difficulty];
 	return FIGHTERS[difficulty]
-		.filter(({ character }) => people.every(({ animal }) => animal !== character.animal))
+		.filter(({ character }) => people.every((person) => !isSamePerson(person, character)))
 		.slice(0, count)
 		.map((fighter, index) => ({ ...fighter, pace: pace * (1 + index * 0.08), miss }));
 };

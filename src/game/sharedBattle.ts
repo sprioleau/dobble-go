@@ -1,6 +1,6 @@
 import { getBadgeSvg } from "./attacks";
 import { playEffect, playIncoming } from "./audio";
-import { cheerMatch, getBeamShares, type OnlineMoves, type ShownAttack, toShown } from "./battle";
+import { cheerMatch, getBattleMoment, getBeamShares, type OnlineMoves, type ShownAttack, toShown } from "./battle";
 import type { BeamShare } from "./beam";
 import { Board } from "./board";
 import { createComputer } from "./computer";
@@ -38,7 +38,6 @@ const TOGETHER_REVEAL_MS = 300;
 /** Once one teammate has found the match, the other gets a nudge, and later new disks. Nobody can freeze the team. */
 const NUDGE_MS = 3_500;
 const MOVE_ON_MS = 8_000;
-const DOUBLE_POINTS_TEMPO = 1.15;
 /** In a race only one player scores each time, so a run of matches is broken by a wrong tap and never by time. */
 const RACE_COMBO_MS = ROUND_MS * 10;
 /** Two people are rarely equally quick. Without this, the first to pull ahead mostly stays there. */
@@ -245,6 +244,8 @@ function createPair(options: PairOptions) {
 	addEventListener("keydown", handleKeyDown);
 
 	return {
+		/** Two rivals at one screen share the music, so only a team hears its own heartbeat. */
+		getMoment: (battle: Battle, time: number) => getBattleMoment(battle, time, isTogether ? seats[0] : undefined),
 		/** The disks a seat searches next. */
 		getDisks: (seat: number) => (hasFound[seat] ? nextPair : pair).disks,
 		tick(battle: Battle, time: number, seconds: number) {
@@ -317,7 +318,6 @@ function getView(battle: Battle, now: number, { seats, countdownMs, pendingPoint
 		shares: getBeamShares(battle, seats[0]),
 		winner,
 		isOver,
-		tempo: isDouble ? DOUBLE_POINTS_TEMPO : 1,
 	};
 }
 
@@ -382,6 +382,7 @@ export function createSharedBattle(
 			pair.tick(battle, now, seconds);
 		},
 		getView: () => pair.getView(battle, now),
+		getMoment: () => pair.getMoment(battle, now),
 		setStopped: pair.setStopped,
 		destroy: pair.destroy,
 	};
@@ -456,6 +457,7 @@ export function createSharedOnlineBattle(
 			// Landed attacks score here right away. Only the server says who has won
 			return pair.getView({ ...settle(battle, now), winner: battle.winner }, now, pendingPoints);
 		},
+		getMoment: () => pair.getMoment(battle, getNow()),
 		setStopped: pair.setStopped,
 		destroy: pair.destroy,
 		setBattle(next) {

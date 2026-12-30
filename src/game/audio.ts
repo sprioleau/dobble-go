@@ -38,9 +38,11 @@ let isOpenedByTap = false;
 const STARTUP_MS = 1000;
 
 /** What should be playing now, so it can carry on in a new context. */
-type Music = { type: "song"; name: SongName; rate: number } | { type: "loop"; name: LoopName };
+type Music = { type: "song"; name: SongName } | { type: "loop"; name: LoopName };
 let music: Music | undefined;
 let songs: ReturnType<typeof createSongPlayer> | undefined;
+/** How tense the match is. A new context picks the song up the same way. */
+let strain = { rate: 1, isMuffled: false };
 let loop: AudioBufferSourceNode | undefined;
 
 /** MP3s start with a sliver of silence. Skipping it makes every effect land on the tap. */
@@ -88,6 +90,7 @@ function closeContext() {
 	songs?.stop();
 	songs = undefined;
 	loop = undefined;
+	pulse = undefined;
 	context?.close().catch(() => {
 		// Already closed
 	});
@@ -191,6 +194,47 @@ export function playIncoming(level: number) {
 	playSweep({ type: "sawtooth", from, to: from * toRate(7 + level * 5), seconds: 1.1, volume: 0.07 });
 }
 
+/** Ticks and heartbeats share one way out, so that both can stop in the middle of a sound. */
+let pulse: GainNode | undefined;
+type Thump = { type: OscillatorType; from: number; to: number; seconds: number; volume: number; after?: number };
+function playThump({ type, from, to, seconds, volume, after = 0 }: Thump) {
+	if (!context || !preferences.isSoundOn()) return;
+	if (!pulse) {
+		pulse = context.createGain();
+		pulse.connect(context.destination);
+	}
+	const at = context.currentTime + after;
+	const oscillator = context.createOscillator();
+	const gain = context.createGain();
+	oscillator.type = type;
+	oscillator.frequency.setValueAtTime(from, at);
+	oscillator.frequency.exponentialRampToValueAtTime(to, at + seconds);
+	gain.gain.setValueAtTime(0.0001, at);
+	gain.gain.linearRampToValueAtTime(volume, at + 0.006);
+	gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+	oscillator.connect(gain).connect(pulse);
+	oscillator.start(at);
+	oscillator.stop(at + seconds + 0.02);
+}
+/** A soft wooden tick, a little higher when time is nearly up. */
+export function playTick(isFast: boolean) {
+	const from = isFast ? 1175 : 880;
+	playThump({ type: "sine", from, to: from * 0.8, seconds: 0.06, volume: 0.12 });
+}
+/** Lub-dub. High enough for a phone's speaker. */
+export function playHeartbeat(strength: number) {
+	const volume = 0.08 + 0.14 * strength;
+	playThump({ type: "triangle", from: 150, to: 75, seconds: 0.14, volume });
+	playThump({ type: "triangle", from: 120, to: 62, seconds: 0.16, volume: volume * 0.7, after: 0.2 });
+}
+export function stopPulse() {
+	if (!pulse || !context) return;
+	const old = pulse;
+	pulse = undefined;
+	old.gain.setTargetAtTime(0, context.currentTime, 0.008);
+	setTimeout(() => old.disconnect(), 100);
+}
+
 function loadLoop(name: LoopName) {
 	const loading = loops.get(name) ?? download(LOOPS[name].url, LOOP_SAMPLE_RATE);
 	loops.set(name, loading);
@@ -219,7 +263,8 @@ function playMusic() {
 		return;
 	}
 	songs ??= createSongPlayer(context);
-	songs.play(music.name, music.rate);
+	songs.setStrain(strain.rate, strain.isMuffled);
+	songs.play(music.name);
 }
 
 function setMusic(next: Music) {
@@ -232,9 +277,14 @@ function setMusic(next: Music) {
 	}
 }
 
-export function playSong(name: SongName, rate = 1) {
+export function playSong(name: SongName) {
 	stopLoop();
-	setMusic({ type: "song", name, rate });
+	setMusic({ type: "song", name });
+}
+/** Speed and pitch go up together. Muffled music leaves room for the ticks and the heartbeat. */
+export function setSongStrain(rate: number, isMuffled: boolean) {
+	strain = { rate, isMuffled };
+	songs?.setStrain(rate, isMuffled);
 }
 export function stopSong() {
 	if (music?.type === "song") music = undefined;
