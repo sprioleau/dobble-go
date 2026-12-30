@@ -2,20 +2,29 @@
 // @ts-nocheck the drawings are plain JavaScript
 
 import { still, uniq } from "./anim";
-import { WORLDS as LANDS, mapRig, sym } from "./drawings/cast/maps/_lib.mjs";
+import { mapRig, sym } from "./drawings/cast/maps/_lib.mjs";
+import ace from "./drawings/cast/rigs/ace.mjs";
 import dizzy from "./drawings/cast/rigs/dizzy.mjs";
 import dot from "./drawings/cast/rigs/dot.mjs";
 import flick from "./drawings/cast/rigs/flick.mjs";
 import hoot from "./drawings/cast/rigs/hoot.mjs";
 import iris from "./drawings/cast/rigs/iris.mjs";
 import king from "./drawings/cast/rigs/king.mjs";
+import noodle from "./drawings/cast/rigs/noodle.mjs";
+import patty from "./drawings/cast/rigs/patty.mjs";
 import HERO from "./drawings/cast/rigs/slice.mjs";
+import snap from "./drawings/cast/rigs/snap.mjs";
 import twins from "./drawings/cast/rigs/twins.mjs";
 import zap from "./drawings/cast/rigs/zap.mjs";
+import { V2 } from "./drawings/maps/lib.mjs";
 import { BOSS_IDS, type HeroId } from "./heroes";
+import { WORLDS } from "./rules";
 
 /* The full-size cast. The map draws its own small copies with wider limbs (mapRig). */
-const BOSSES = [dizzy, flick, twins, iris, zap, king];
+const ALL = { dizzy, flick, twirl: { ...noodle, id: "twirl" }, twins, snap, iris, patty, ace, zap, king };
+const BOSSES = BOSS_IDS.map((id) => ALL[id]);
+/** The name, colours and symbol of each world. */
+const LANDS = V2.worlds.map((land, world) => ({ ...land, name: WORLDS[world].name }));
 
 export { BOSSES, HERO, LANDS, sym, uniq };
 
@@ -29,6 +38,10 @@ export const FACE = {
 	hoot: "90 60 220 220",
 	dizzy: "105 78 180 180",
 	flick: "105 130 190 190",
+	twirl: "85 95 230 230",
+	snap: "85 85 230 230",
+	patty: "85 85 230 230",
+	ace: "85 85 230 230",
 	twins: "36 150 170 170",
 	iris: "85 95 230 230",
 	zap: "100 55 200 200",

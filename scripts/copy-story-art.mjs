@@ -24,13 +24,17 @@ const START = [
 	"v2/fx/hit.mjs",
 	"v2/fx/stagefx.mjs",
 	"v2/maps/backdrops.mjs",
+	...["noodle-studio", "burger-trick"].flatMap((pair) => [`v2/maps/backdrops-${pair}.mjs`, `v2/fx/${pair}.mjs`]),
 	...["dizzy-joins", "king-looms", "king-plays"].map((name) => `v2/scenes/${name}.mjs`),
-	...["spin", "blink", "swap", "spotlight", "jitter"].map((name) => `v2/scenes/power-${name}.mjs`),
+	...["spin", "blink", "wiggle", "swap", "decoy", "spotlight", "crowd", "shuffle", "jitter"].map(
+		(name) => `v2/scenes/power-${name}.mjs`,
+	),
 	"v2/rigs/dot.mjs",
 	"v2/rigs/hoot.mjs",
+	...["noodle", "snap", "patty", "ace"].map((name) => `v2/rigs/${name}.mjs`),
 	"maps5/engine.mjs",
-	"maps5/maps/roadtrip.mjs",
-	"maps5/maps/skyway.mjs",
+	"maps5/maps/roadtrip10.mjs",
+	"maps5/maps/skyway10.mjs",
 ];
 /** Files the drawings import that this project has its own version of. */
 const OWN = [
@@ -67,27 +71,61 @@ const CHANGES = {
 	],
 };
 
-/** The story's map shows the hero the player chose, and Slice in a lair whose boss is that hero. */
+/**
+ * The story's map shows the hero the player chose, and Slice in a lair whose boss is that hero. `isWon` is for levels
+ * that are newer than the player's progress: the road goes past them, but they are still to be played.
+ */
 CHANGES["maps5/engine.mjs"] = [
 	[
-		"onPlay = () => {}, stars = 0 }",
-		"onPlay = () => {}, stars = 0, heroRig = HERO, heroFlip = 1, bossRig = (w) => BOSSES[w], bossFlip = () => 1 }",
+		"bosses: rigs = {} } = {}) {",
+		"bosses: rigs = {}, heroRig = HERO, heroFlip = 1, bossFlip = () => 1, isWon = () => true } = {}) {",
 	],
+	[
+		"{ worlds: WORLDS, first: FIRST, total: TOTAL, stateOf, beaten } = cfg, LAST = WORLDS.length - 1;",
+		'{ worlds: WORLDS, first: FIRST, total: TOTAL, beaten } = cfg, LAST = WORLDS.length - 1, stateOf = (i, won) => { const state = cfg.stateOf(i, won); return i === post ? "current" : state === "done" && !isWon(i) ? "open" : state; };',
+	],
+	['state === "open" ? "not reached yet"', 'state === "open" ? (i < won ? "not won yet" : "not reached yet")'],
+	["wanted = (w) => w < out && (", "wanted = (w) => w < out && (w === opening || isWon(FIRST[w + 1] - 1)) && ("],
 	[
 		"new Actor(HERO, { x: 0, y: 0, h: R.size.hero, flip: facing })",
 		"new Actor(heroRig, { x: 0, y: 0, h: R.size.hero, flip: facing * heroFlip })",
 	],
 	["h: R.size.hero, flip: dir });", "h: R.size.hero, flip: dir * heroFlip });"],
+	["new Actor(rig, { x: 0, y: 0, h, flip })", "new Actor(rig, { x: 0, y: 0, h, flip: flip * bossFlip(w) })"],
+	// The hero can stand at a level that was passed over (`post`), while the progress stays what it is
 	[
-		"new Actor(BOSSES[w], { x: 0, y: 0, h, flip })",
-		"new Actor(bossRig(w), { x: 0, y: 0, h, flip: flip * bossFlip(w) })",
+		"selected = Math.min(won, TOTAL - 1), following = true,",
+		"selected = Math.min(won, TOTAL - 1), post = null, following = true,",
+	],
+	[
+		"const at = standSpot(won); placeHero(at.x, at.y); if (won >= TOTAL && !noMotion())",
+		"const at = standSpot(post ?? won); placeHero(at.x, at.y); if (won >= TOTAL && post === null && !noMotion())",
+	],
+	["walk.from = R.stops[won].len;", "walk.from = R.stops[walk.start ?? won].len;"],
+	["walk.a = at;", "walk.a = walk.start === undefined ? at : standSpot(walk.start);"],
+	[
+		"won = done.to; selected = Math.min(won, TOTAL - 1); drawState(); const at = standSpot(won);",
+		"if (done.start === undefined) won = done.to; selected = Math.min(done.to, TOTAL - 1); drawState(); const at = standSpot(done.to);",
+	],
+	['hero.play("cheer", { stay: won >= TOTAL });', 'hero.play("cheer", { stay: done.to >= TOTAL });'],
+	["setWon(next) { opening = -1;", `setWon(next) { post = null; opening = -1;`],
+	[
+		"		/** Jump to a state with no walk. */",
+		`		/** Puts the hero at a level that was passed over. With \`from\` he walks there from that stop, once the view has got there. */
+		visit(i, from) {
+			post = i; selected = i; opening = -1; walk = null; drawState();
+			const isWalk = from !== undefined && from < i && !noMotion() && !flat, a = standSpot(isWalk ? from : i); placeHero(a.x, a.y);
+			if (!isWalk) { following = true; if (noMotion() || flat) scroller.scrollTop = restScroll(a.y); else snapHome(); if (tiled) frame(0); return Promise.resolve(); }
+			following = false;
+			return travel(restScroll(a.y)).then(() => new Promise((resolve) => {
+				if (gone || post !== i) return resolve();
+				cam = scroller.scrollTop; following = true; const len = R.stops[i].len;
+				walk = { t: 0, start: from, from: R.stops[from].len, len, to: i, a: standSpot(from), dur: Math.max(0.8, Math.min(4.5, (len - R.stops[from].len) / 190)), s0: cam, s1: restScroll(standSpot(i).y), resolve };
+			}));
+		},
+		/** Jump to a state with no walk. */`,
 	],
 ];
-
-/** Slips in the workspace that stop a drawing from running. Skipped once they are put right there. */
-const REPAIRS = {
-	"maps5/maps/skyway.mjs": [['phone = ctx.bp === "phone"; side = ', 'phone = ctx.bp === "phone", side = ']],
-};
 
 const queue = [...START];
 const seen = new Set(queue);
@@ -98,7 +136,6 @@ for (const path of queue) {
 		if (!art.includes(before)) throw new Error(`${path} has changed, so update CHANGES: ${before}`);
 		art = art.replace(before, () => after);
 	}
-	for (const [before, after] of REPAIRS[path] ?? []) art = art.replace(before, () => after);
 	const code = art
 		.replace(SPECIFIER, (all, before, name) => {
 			if (name.includes("node_modules/gsap/")) return `${before}"gsap"`;

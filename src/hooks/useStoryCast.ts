@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { CAST } from "@/game/cast";
-import { LEVELS } from "@/story/rules";
-import { isBossBeaten, readSave } from "@/story/save";
+import { isBeaten, readSave } from "@/story/save";
 
 const subscribe = (onChange: () => void) => {
 	addEventListener("storage", onChange);
@@ -9,8 +8,8 @@ const subscribe = (onChange: () => void) => {
 };
 /** The ids, joined, so that React can compare them. */
 function getUnlocked() {
-	const { stars } = readSave(LEVELS.length);
-	return CAST.filter(({ world }) => world === undefined || isBossBeaten(stars, world))
+	const save = readSave();
+	return CAST.filter(({ world }) => world === undefined || isBeaten(save, world))
 		.map(({ id }) => id)
 		.join();
 }

@@ -141,7 +141,15 @@ export function layoutSymbols(symbols: readonly number[], random: Random = Math.
 	return items.map(({ x, y, r, rotation }) => ({ x, y, r, rotation }));
 }
 
-type TableOptions = { symbolsPerDisk: number; realDisks?: number; decoys?: number };
+type TableOptions = {
+	symbolsPerDisk: number;
+	realDisks?: number;
+	decoys?: number;
+	/** The match has to be this symbol. */
+	match?: number;
+	/** This symbol stays off the disks, unless it is the match. */
+	without?: number;
+};
 
 export function createDisk(
 	{ have = [], symbolsPerDisk, isReal }: { have?: number[]; symbolsPerDisk: number; isReal: boolean },
@@ -154,9 +162,12 @@ export function createDisk(
 }
 
 /** Deals a full table: one symbol is on every real disk, and everything else appears once. */
-export function dealTable({ symbolsPerDisk, realDisks = 2, decoys = 0 }: TableOptions, previousMatch?: number) {
-	const draw = createDrawer(previousMatch === undefined ? [] : [previousMatch]);
-	const match = draw();
+export function dealTable(
+	{ symbolsPerDisk, realDisks = 2, decoys = 0, match: wanted, without }: TableOptions,
+	previousMatch?: number,
+) {
+	const draw = createDrawer([previousMatch, wanted, without].filter((symbol) => symbol !== undefined));
+	const match = wanted ?? draw();
 	const roles = shuffled([...Array(realDisks).fill(true), ...Array(decoys).fill(false)] as boolean[]);
 	const disks = roles.map((isReal) => createDisk({ have: isReal ? [match] : [], symbolsPerDisk, isReal }, draw));
 	return { match, disks };

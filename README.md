@@ -85,13 +85,17 @@ The cast can also be chosen in battles, as small still faces in `public/images/c
 
 ## 🎵 Music credits
 
-Story mode uses these recordings. Each was trimmed to a loop with an 80 ms crossfade at the seam, and its level was matched.
+Story mode uses these recordings. Each was trimmed to a loop with an 80 ms crossfade at the seam, and its level was matched. Shufflin' was a loop already, so it is whole and only has its level matched and an 8 ms fade at the seam.
 
 - [Flowerbed Fields](https://opengameart.org/content/flowerbed-fields-loop) by Zane Little Music, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
 - [Strawberry Jam](https://opengameart.org/content/strawberry-jam) by Jan125, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - [Circus Dilemma](https://opengameart.org/content/circus-dilemma) by Matthew Pablo, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - [Funky Disco Beats to Boogie/Woogie to](https://opengameart.org/content/funky-disco-beats-to-boogiewoogie-to) by Fupi, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
 - [Children's March Theme](https://opengameart.org/content/childrens-march-theme) by CleytonKauffman, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- [Happy Ukelele Island Surfing Theme](https://opengameart.org/content/happy-ukelele-island-surfing-theme) by Tarush Singhal, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- [Funkorama](https://opengameart.org/content/funkorama) by Kevin MacLeod, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- [Shufflin'](https://opengameart.org/content/shufflin-looping) by Eric Matyas, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- [Old Mo](https://opengameart.org/content/old-mo) by Yubatake, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 The other story tunes were made for this game.
 
