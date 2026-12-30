@@ -3,6 +3,7 @@
    Loose part: the cable and its plug (cord sways, up lifts it: perky when charged, limp when flat). */
 import { INK, OUT, IN, C, n, shape, line, joint } from "../ink.mjs";
 import * as K from "../parts.mjs";
+import { wear, worn } from "./_wear.mjs";
 import { clip, endPose, pin, flashes } from "../anim.mjs";
 
 const Y = C.yellow, Y_D = "#eebb12", Y_L = "#fff3a8", LID = "#f0c21c", SHOE = C.red, SHOE_D = "#d2501f", FLAT = "#efe8c4", PRONG = C.sky;
@@ -19,6 +20,7 @@ export const rest = {
 	cord: 0, up: 0.35, grab: 0,
 	flat: 0, glow: 0, batt: 0, battL: 1, shot: 0, shotL: 10,
 	dizzy: 0, spin: 0, stars: 0, starP: 0, zzz: 0, zt: 0, zap: 0, sparks: 0, sparkP: 0, sparkR: 150, q: 0,
+	outfit: 0,                              // 0 himself, 1 builder, 2 rock star
 };
 
 /** A limb with a sharp elbow: two straight bones of len / 2. side picks the elbow side. Same look as K.limb otherwise. */
@@ -30,9 +32,12 @@ function zlimb(ax, ay, fx, fy, { len = 80, side = 1, width = 11, color = Y, min 
 	return { svg: `<g><path d="${d}" stroke="${INK}" stroke-width="${n(width + OUT)}" ${at}/><path d="${d}" stroke="${color}" stroke-width="${n(width - OUT)}" ${at}/></g>`, angle: Math.atan2(by - ey, bx - ex) * 180 / Math.PI, elbow: [ex, ey] };
 }
 
-const BOLT = "M146 66Q204 57 262 54Q254 108 238 160Q265 153 292 152Q238 228 170 292Q181 247 200 206Q156 214 112 216Q124 140 146 66Z";
+const JKT = "#6a45c9", JKT_D = "#5333a8", BOLT = "M146 66Q204 57 262 54Q254 108 238 160Q265 153 292 152Q238 228 170 292Q181 247 200 206Q156 214 112 216Q124 140 146 66Z";
+
+const FEET = [{}, { color: C.brown, dark: "#8c4500", sole: C.cream }, { color: C.pink, dark: "#ff8fc4" }];
 
 function draw(q) {
+	const [own, w1, w2] = worn(q.outfit), fit = w1 ? 1 : w2 ? 2 : 0;
 	const p = Math.abs(q.tw) < 0.08 ? { ...q, tw: q.tw < 0 ? -0.08 : 0.08 } : q;
 	const warp = (x, y) => { const t = (270 - y) / 210; return [200 + (x + p.bend * t * Math.abs(t) + p.zig * Math.sin((y - 60) / 232 * 2 * Math.PI) - 200) * p.tw, y]; };
 	const W = (d) => K.tp(warp, d), tk = Math.max(0.05, Math.abs(p.tw)), frontOp = K.clamp(p.tw * 7), hx = (x) => 200 + (x - 200) * p.tw;
@@ -49,12 +54,12 @@ function draw(q) {
 		+ `<path d="${PT("M16 -6L29 -6M16 6L29 6")}" fill="none" stroke="${INK}" stroke-width="${n(5 + OUT)}" stroke-linecap="round"/><path d="${PT("M16 -6L29 -6M16 6L29 6")}" fill="none" stroke="${PRONG}" stroke-width="${n(5 - OUT)}" stroke-linecap="round"/>`
 		+ shape(PT("M-4 -7L4 -12L14 -12C19 -12 19 -8 19 -6L19 6C19 8 19 12 14 12L4 12L-4 7Z"), K.WHITE, { inside: `<path d="${PT("M-6 2L22 2L22 14L-6 14Z")}" fill="#dfe3ee"/>` });
 	/* legs and shoes */
-	const feet = [[p.fLx, p.fLy, { r: p.fLr, flip: -1, s: 1.03, color: SHOE, dark: SHOE_D }, mixv(vE, vF, 0.42, 6), p.kL], [p.fRx, p.fRy, { r: p.fRr, flip: 1, s: 0.97, color: SHOE, dark: SHOE_D }, mixv(vE, vD, 0.31, -6), p.kR]];
+	const feet = [[p.fLx, p.fLy, { r: p.fLr, flip: -1, s: 1.03, color: SHOE, dark: SHOE_D, ...FEET[fit] }, mixv(vE, vF, 0.42, 6), p.kL], [p.fRx, p.fRy, { r: p.fRr, flip: 1, s: 0.97, color: SHOE, dark: SHOE_D, ...FEET[fit] }, mixv(vE, vD, 0.31, -6), p.kR]];
 	let legs = "", shoes = "";
 	for (const [fx, fy, o, hip, side] of feet) { const a = K.shoeAnkle(fx, fy, o), hp = toRoot(...hip); legs += zlimb(hp[0], hp[1], a[0], a[1], { len: 92, side, color: limbC, end: K.intoShoe(o) }).svg; shoes += K.shoe(fx, fy, o); }
 	/* arms: from the two outer corners of the zigzag */
 	const aLx = hx(p.aLx), aRx = hx(p.aRx), shL = warp(124, 208), shR = warp(270, 162);
-	const armL = zlimb(shL[0], shL[1], aLx, p.aLy, { len: 96, side: p.aLs, color: limbC }), armR = zlimb(shR[0], shR[1], aRx, p.aRy, { len: 96, side: p.aRs, color: limbC });
+	const armL = zlimb(shL[0], shL[1], aLx, p.aLy, { len: 96, side: p.aLs, color: w2 ? JKT : limbC }), armR = zlimb(shR[0], shR[1], aRx, p.aRy, { len: 96, side: p.aRs, color: w2 ? JKT : limbC });
 	const gL = K.glove(aLx, p.aLy, { r: armL.angle + p.hLr, flip: -1, hand: p.hL }), gR = K.glove(aRx, p.aRy, { r: armR.angle + p.hRr, flip: 1, hand: p.hR });
 	/* body */
 	const boltD = W(BOLT);
@@ -65,17 +70,32 @@ function draw(q) {
 	const lidC = mixc([240, 194, 28], p.glow > 0 ? [255, 240, 170] : [222, 212, 160], Math.max(p.flat * 0.88, p.glow * 0.7));
 	const fc = (x, y) => { const v = warp(x + p.faceX, y); return [v[0], v[1] + p.faceY]; };
 	const eL = fc(165 + p.eLx, 124 + p.eLy), eR = fc(208 + p.eRx, 120 + p.eRy), mo = fc(184 + p.mx, 176 + p.my);
+	const browY = (y) => (own ? y : Math.max(y, 87));   // brows stay under the hat
+	const blush = (y) => (own ? p.blush : p.blush * K.clamp((204 - y) / 6)), ck = own ? 0 : 5;   // cheeks never tint the clothes
 	const eyeO = { bare: 1, skin: lidC, low: p.low, py: p.py, pr: p.pr, dizzy: p.dizzy };
-	const face = `<g opacity="${n(frontOp)}">` + K.cheek(eL[0] - 22 * p.tw, eL[1] + 36, { op: p.blush, rx: 8 * tk, ry: 5.5, color: C.red }) + K.cheek(eR[0] + 20 * p.tw, eR[1] + 36, { op: p.blush, rx: 9 * tk, ry: 6, color: C.red })
+	const face = `<g opacity="${n(frontOp)}">` + K.cheek(eL[0] - (22 - ck) * p.tw, eL[1] + 36, { op: blush(eL[1] + 36), rx: 8 * tk, ry: 5.5, color: C.red }) + K.cheek(eR[0] + (20 - ck * 1.6) * p.tw, eR[1] + 36, { op: blush(eR[1] + 36), rx: 9 * tk, ry: 6, color: C.red })
 		+ K.eye(eL[0], eL[1], { ...eyeO, rx: 20.5 * tk, ry: 27.5, r: -5, lid: p.lidL, px: p.px + p.cross, spin: p.spin })
 		+ K.eye(eR[0], eR[1], { ...eyeO, rx: 19 * tk, ry: 26, r: -1, lid: p.lidR, px: p.px - p.cross, spin: p.spin + 140 })
-		+ K.brow(eL[0] - 1, eL[1] - 35 + p.bLy, { w: 28 * tk, r: p.bLr, arch: 1.5, thick: 6.5 }) + K.brow(eR[0] + 2, eR[1] - 34 + p.bRy, { w: 27 * tk, r: p.bRr, arch: 1.5, thick: 6.5 })
+		+ K.brow(eL[0] - 1, browY(eL[1] - 35 + p.bLy), { w: 28 * tk, r: p.bLr, arch: 1.5, thick: 6.5 }) + K.brow(eR[0] + 2, browY(eR[1] - 34 + p.bRy), { w: 27 * tk, r: p.bRr, arch: 1.5, thick: 6.5 })
 		+ K.mouth(mo[0], mo[1], { w: p.mw * tk, open: p.mo, curve: p.mc, skew: p.ms, teeth: p.teeth, r: -5, drop: 26 }) + `</g>`;
 	const back = `<g opacity="${n(K.clamp(-p.tw * 7))}">` + shape(boltD, Y_D, { inside: `<path d="${W("M150 82Q138 130 130 176")}" fill="none" stroke="${Y}" stroke-width="7" stroke-linecap="round"/>` }) + `</g>`;
 	const zap = `<g opacity="${n(p.zap)}"><path d="${boltD}" fill="${INK}"/><path d="${W("M204 76L186 150L226 176L184 272M160 96L246 84M152 124L240 112M148 152L228 140M206 206L236 190M196 232L222 218")}" fill="none" stroke="${C.cream}" stroke-width="${OUT}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
 	const sa = rad(armL.angle + p.hLr), sf = K.place({ x: aLx + 52 * Math.cos(sa), y: p.aLy + 52 * Math.sin(sa), r: armL.angle + p.hLr }), SL = Math.max(1, p.shotL), sx_ = (k) => n(k * SL);
 	const shot = `<path d="${K.tp(sf, `M0 -7L${sx_(0.42)} -22L${sx_(0.36)} -6L${sx_(0.76)} -18L${sx_(0.7)} -3L${sx_(1)} 4L${sx_(0.58)} 15L${sx_(0.64)} 3L${sx_(0.26)} 18L${sx_(0.32)} 4L0 8Z`)}" fill="${Y_L}" stroke="${INK}" stroke-width="${IN}" stroke-linejoin="round" opacity="${n(p.shot)}"/>`;
-	const bodyG = joint(...PIV, body, layer(armL.svg, 1 - p.aLf) + layer(armR.svg, 1 - p.aRf) + bolt + back + zap + face + layer(armL.svg, p.aLf) + layer(armR.svg, p.aRf) + shot + gL + gR);
+	/* builder: hard hat, vest, tool belt. Rock star: hair with a streak, jacket (the sleeves are his arms), wristbands */
+	const hatD = "M140 72C136 36 160 8 198 6C240 2 266 26 266 60Z";
+	const hat = shape(W(hatD), C.red, { inside: `<path d="${W("M226 0L290 0L290 80L236 80C250 50 246 22 226 6Z")}" fill="${SHOE_D}"/><path d="${W("M156 48C160 36 167 28 177 23")}" fill="none" stroke="#ffb08a" stroke-width="7" stroke-linecap="round"/>` })
+		+ shape(W("M184 66C182 40 184 18 188 2C196 -3 210 -4 218 0C222 18 224 40 222 62Z"), C.red, { inside: `<path d="${W("M207 -10L240 -10L240 70L210 70Z")}" fill="${SHOE_D}"/>` })
+		+ shape(W("M122 76C120 67 128 64 138 64C176 56 228 50 268 51C280 50 286 54 285 61C284 67 278 68 268 67C228 66 178 71 138 80C130 82 124 82 122 76Z"), C.red, { inside: `<path d="${W("M232 40L300 40L300 90L238 90Z")}" fill="${SHOE_D}"/>` });
+	const torso = "M90 130L134 136C136 182 160 206 190 209C218 206 238 188 244 140L310 130L310 232L90 232Z", edge = "M134 136C136 182 160 206 190 209C218 206 238 188 244 140";
+	const vest = shape(boltD, "none", { inside: `<path d="${W(torso)}" fill="${C.red}" stroke="${INK}" stroke-width="${IN}"/><path d="${W("M121 128C122 190 150 222 190 223C230 220 254 196 260 130")}" fill="none" stroke="${C.cream}" stroke-width="7"/><path d="${W("M160 230C190 238 214 238 250 230L250 246C214 254 190 254 160 246Z")}" fill="${C.brown}" stroke="${INK}" stroke-width="${IN}"/>` });
+	const tools = `<g opacity="${n(frontOp)}">` + shape(W("M213 226L219 225L222 248L216 249Z"), C.cream, { line: IN }) + shape(W("M205 218L226 214L228 223L207 227Z"), C.sky, { line: IN }) + shape(W("M203 238L230 236L228 258C222 264 210 264 205 260Z"), "#cf7a1c") + `</g>`;
+	const HW = (d) => K.tp((x, y) => warp(x + Math.max(0, 66 - y) * 0.42 - 6, y), d);   // swept back
+	const hair = shape(HW("M138 82C134 60 124 46 108 38C126 34 140 38 148 44C146 26 142 10 132 -4C152 0 168 14 176 28C182 10 190 -6 204 -18C208 -2 212 12 212 26C222 12 238 0 258 -4C250 10 246 24 248 38C260 32 274 32 288 38C274 46 268 56 266 72C252 62 240 62 232 70C222 60 210 62 202 72C190 64 178 66 170 76C158 70 146 72 138 82Z"), "#ff5fa8", { inside: `<path d="${HW("M246 -20L300 -20L300 90L238 90C248 60 240 30 246 -20Z")}" fill="#e23f8c"/><path d="${HW("M176 28C182 10 190 -6 204 -18C208 -2 212 12 212 26C208 44 206 58 202 72C192 64 184 66 178 70C180 56 180 42 176 28Z")}" fill="${C.cream}" stroke="${INK}" stroke-width="${IN}"/>` });
+	const jacket = shape(boltD, "none", { inside: `<path d="${W(torso)}" fill="${JKT}" stroke="${INK}" stroke-width="${IN}"/><path d="${W("M226 190C240 176 246 160 248 140L310 130L310 232L212 232Z")}" fill="${JKT_D}"/>` + line(W(edge)) + line(W("M192 210L188 232"), IN * 1.6, C.yellow) + `<path d="${W(K.ell(124, 172, 4, 4) + K.ell(132, 190, 4, 4) + K.ell(146, 205, 4, 4) + K.ell(259, 166, 4, 4) + K.ell(251, 184, 4, 4) + K.ell(236, 200, 4, 4))}" fill="${C.yellow}"/>` });
+	const wrist = (arm, x, y) => shape(K.tp(K.place({ x, y, r: arm.angle }), "M-24 -9C-20 -10.5 -14 -10.5 -10 -9L-10 9C-14 10.5 -20 10.5 -24 9Z"), "#ff5fa8");
+	const wrists = wrist(armL, aLx, p.aLy) + wrist(armR, aRx, p.aRy);
+	const bodyG = joint(...PIV, body, layer(armL.svg, 1 - p.aLf) + layer(armR.svg, 1 - p.aRf) + bolt + back + zap + wear(vest + tools + hat, w1) + wear(jacket + hair, w2) + face + layer(armL.svg, p.aLf) + layer(armR.svg, p.aRf) + shot + wear(wrists, w2) + gL + gR);
 	const top = toRoot(...warp(204, 58)), cx = 200 + p.x, cy = 360 + p.y;
 	const bf = K.place({ x: top[0] + p.x + 66, y: top[1] + p.y - 37, s: 1.35, r: 8 }), BT = (d) => K.tp(bf, d), bw = Math.max(0.5, 26 * K.clamp(p.battL));
 	const batt = `<g opacity="${n(p.batt)}">` + shape(BT("M36 -5L41 -5L41 5L36 5Z"), K.WHITE) + shape(BT("M-2 -11L34 -11C37 -11 37 -11 37 -8L37 8C37 11 37 11 34 11L-2 11C-5 11 -5 11 -5 8L-5 -8C-5 -11 -5 -11 -2 -11Z"), K.WHITE)

@@ -9,7 +9,7 @@ import { type Actor, cost, forgetFrames, isStill, learnMoves, onFrame, uniq, war
 import { BOSSES, dress, FACE, face, figure, LANDS, onMap, RIGS, sym, towards } from "./cast";
 import CREDITS from "./credits.json";
 import * as StageFx from "./drawings/cast/fx/stagefx.mjs";
-import { BOSS_IDS, canPlay, getHero, getRivalId, HEROES, type HeroId } from "./heroes";
+import { BOSS_IDS, canPlay, getFirstPower, getHero, getRivalId, HEROES, type HeroId } from "./heroes";
 import { BURST, ICONS, star } from "./icons";
 import { mountMap } from "./map";
 import { loadMap, MAPS } from "./maps";
@@ -114,11 +114,14 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	}
 
 	const getPowers = (): Power[] => [
-		"clear",
+		getFirstPower(save.hero),
 		...WORLDS.slice(0, 5).flatMap(({ power }, world) => (isBeaten(world) || save.open ? [power] : [])),
 	];
 	const WHO = {
 		clear: "slice",
+		clue: "dot",
+		night: "hoot",
+		decree: "king",
 		spin: "dizzy",
 		blink: "flick",
 		swap: "twins",
@@ -166,6 +169,9 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	const MYSTERY = '<i class="badge mystery" role="img" aria-label="a surprise">?</i>';
 	const NAMES = {
 		clear: "Slice",
+		clue: "Dot",
+		night: "Hoot",
+		decree: "The King",
 		spin: "Dizzy",
 		blink: "Flick",
 		swap: "The twins",
@@ -174,11 +180,21 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	} as Record<Power, string>;
 	const DOES = {
 		clear: "Clears some wrong symbols",
+		clue: "Circles the match on one disk",
+		night: "Everybody else sleeps for 3 seconds",
+		decree: "Borrows a surprise power",
 		spin: "Spins a rival",
 		blink: "Makes a rival blink",
 		swap: "Muddles a rival",
 		spotlight: "Dims a rival's lights",
 		jitter: "Shakes a rival",
+	} as Record<Power, string>;
+
+	const TIPS = {
+		clear: "Some wrong symbols go away.",
+		clue: "The magnifier circles the match on one disk.",
+		night: "Everybody else falls asleep for 3 seconds.",
+		decree: "The King borrows a surprise power.",
 	} as Record<Power, string>;
 
 	const badge = (kind: Power, level = 1) => `<i class="badge">${getBadgeSvg(kind as AttackKind, level)}</i>`;
@@ -222,7 +238,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	/** Whatever is moving on this screen. */
 	let stop: (() => void) | undefined;
 	let shown = "",
-		shownAt = 0;
+		lastTap = { at: 0, x: 0, y: 0, screen: "" };
 	/** How many screens there have been, so that something that took a while never replaces a newer one. */
 	let screens = 0;
 	/** Goes on once what a screen needs has been downloaded, which is at once when it is here. */
@@ -255,10 +271,15 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	app.addEventListener(
 		"click",
 		(event) => {
-			if (event.detail > 0 && !round && performance.now() - shownAt < 250) {
+			// Only a second tap on the same spot counts: a quick tap somewhere else is meant
+			const isRepeat =
+				event.timeStamp - lastTap.at < 350 && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 30;
+			if (event.detail > 0 && !round && isRepeat && lastTap.screen !== shown) {
 				event.stopPropagation();
 				event.preventDefault();
+				return;
 			}
+			lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY, screen: shown };
 		},
 		{ capture: true, signal },
 	);
@@ -271,11 +292,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		clearEffects();
 		app.innerHTML = html;
 		const name = app.firstElementChild!.className;
-		if (name !== shown) {
-			// Nothing can have been tapped before the first screen
-			if (shown) shownAt = performance.now();
-			shown = name;
-		}
+		shown = name;
 		fitWindow();
 	}
 	/** Puts a world behind this screen, with actors standing right under `.big`. */
@@ -476,7 +493,9 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			`<div class="screen credits">${header(word("Credits", "title"))}<section class="card"><h2>Music by others</h2><ul>${borrowed.map(({ title, artist, licence, source, changes }) => `<li><b>${title}</b> by ${artist}<p>${link(source, "Source")} ${link(LICENCES[licence]!, licence)}</p>${changes ? `<small>Changed: ${changes}.</small>` : ""}</li>`).join("")}</ul><h2>Made for this game</h2><p>${list
 				.filter((each) => !borrowed.includes(each))
 				.map(({ title }) => title)
-				.join(", ")}, and the sounds that start a level.</p></section></div>`,
+				.join(
+					", ",
+				)}, and the sounds that start a level.</p><h2>Art by others</h2><ul><li><b>Cute raccoon (Seymore)</b> by null-painter-error<p>${link("https://opengameart.org/content/cute-raccoon-2d-game-sprite-and-animations", "Source")} ${link(LICENCES["CC BY 4.0"]!, "CC BY 4.0")}</p><small>Changed: recoloured, outlined and rigged, to become Dot.</small></li></ul></section></div>`,
 		);
 	}
 
@@ -514,7 +533,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 						: `<button data-locked="${each.world}" aria-label="Locked. Beat them to play">${face(`${each.id}-shadow`)}</button>`,
 			).join(
 				"",
-			)}</div><p class="hint" aria-live="polite">${HEROES.every((each) => isFree(each.id)) ? "Your hero brings their power along" : "Beat them to play"}</p><button class="go" data-do="ready">${word("Let's go")}</button></section></div>`,
+			)}</div><p class="hint" aria-live="polite">${DOES[getHero(id).power!]}</p><button class="go" data-do="ready">${word("Let's go")}</button></section></div>`,
 		);
 		$('header [data-do="map"]').dataset.do = "back";
 		const leave = () => {
@@ -525,7 +544,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		$('[data-do="back"]').setAttribute("aria-label", "Back");
 		$('[data-do="ready"]').onclick = leave;
 		const stage = setStage(world, (each) => {
-			placeHero(each, { x: 195, k: 0.94 });
+			placeHero(each, { x: 195, k: 0.76 });
 		});
 		if (isMoving) stage.actors[0]!.play("cheer", { force: true });
 		const change = (next: HeroId, outfit: number, focus: string) => {
@@ -576,7 +595,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 					: (level.always ?? []);
 			show(`<div class="screen ready">${header("", heroChip())}<div class="big"><span class="against">${against.map((each) => badge(each.kind, each.level)).join("")}</span></div>
 		<section class="card"><h2>${getName(level)}</h2><p class="goal">${getText(level)}</p>
-		${powers.length > 1 ? `<h3>${powers.length > slots ? `Pick ${slots} to come along` : "Your squad"}</h3><div class="squad">${powers.map((each) => `<button data-power="${each}" aria-pressed="${squad.includes(each)}" ${powers.length > slots ? "" : "disabled"}>${teamFace(each, squad.includes(each) ? "happy" : "calm")}${chip(each)}<span>${NAMES[each]}</span></button>`).join("")}</div>` : `<div class="tip">${teamFace("clear", "happy")}<p>Three matches charge Slice up. Then tap Slice to clear away some wrong symbols.</p></div>`}
+		${powers.length > 1 ? `<h3>${powers.length > slots ? `Pick ${slots} to come along` : "Your squad"}</h3><div class="squad">${powers.map((each) => `<button data-power="${each}" aria-pressed="${squad.includes(each)}" ${powers.length > slots ? "" : "disabled"}>${teamFace(each, squad.includes(each) ? "happy" : "calm")}${chip(each)}<span>${NAMES[each]}</span></button>`).join("")}</div>` : `<div class="tip">${teamFace(powers[0]!, "happy")}<p>Three matches charge ${NAMES[powers[0]!]} up. Then tap ${NAMES[powers[0]!]}. ${TIPS[powers[0]!]}</p></div>`}
 		<button class="go" data-do="start">${word("Play")}</button></section></div>`);
 			setStage(level.world, (stage) => {
 				placeHero(stage, king ? { x: 58, k: 0.5, edge: "left" } : { x: 78, k: 0.56, edge: "left" });
@@ -609,6 +628,16 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 	}
 
 	/* Playing */
+	/** Three small Zs rise from whoever Hoot put to sleep. */
+	const sleepFx = (time: number, { x, y, h }: { x: number; y: number; h: number }) =>
+		[0, 1, 2]
+			.map((n) => {
+				const part = (time / 1.5 + n / 3) % 1,
+					k = 0.6 + part,
+					fade = Math.min(1, part * 5, (1 - part) * 4, (3 - time) * 4);
+				return `<path d="M-6 -7H6L-6 7H6" transform="translate(${(x + h * 0.2 + part * 26).toFixed(1)} ${(y - h * 0.8 - part * 34).toFixed(1)}) scale(${k.toFixed(2)})" fill="none" stroke="#081732" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity="${fade.toFixed(2)}"/><path d="M-6 -7H6L-6 7H6" transform="translate(${(x + h * 0.2 + part * 26).toFixed(1)} ${(y - h * 0.8 - part * 34).toFixed(1)}) scale(${k.toFixed(2)})" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="${fade.toFixed(2)}"/>`;
+			})
+			.join("");
 	/** One picture, two fighters: where they stand, in the backdrop's own units. */
 	const SLICE_X = 56,
 		HIT_STOP = 0.06;
@@ -674,11 +703,14 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			const bottom = scene.fit(size.w, size.h, top + tall, size.col);
 			const { scale } = scene;
 			spots.boss = {
-				x: isBattle ? 206 : isTwins ? 292 : 298,
+				x: isBattle ? (isTwins ? 236 : 206) : isTwins ? 292 : 298,
 				y: 306,
-				h: (tall * (isTwins ? (isBattle ? 1 : 0.72) : 0.98) * (TALL[id] ?? 1)) / scale,
+				h: (tall * (isTwins ? (isBattle ? 0.86 : 0.72) : 0.98) * (TALL[id] ?? 1)) / scale,
 			};
-			const small = ((isBattle ? tall * 0.62 : Math.min(88, tall - 78)) * (save.hero === "twins" ? 1.15 : 1)) / scale;
+			const small =
+				((isBattle ? tall * 0.62 : Math.min(88, tall - 78)) *
+					(save.hero === "twins" ? 1.15 : save.hero === "king" ? 0.88 : 1)) /
+				scale;
 			spots.slice = { x: edgeX(scene, small, "left", heroWide), y: 306, h: small };
 			if (size.play > size.col * 1.2) {
 				// A wide window has room for a wide fight
@@ -693,7 +725,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			table.style.top = `${bottom}px`;
 		};
 		refit();
-		const mine = squad.flatMap((kind) => CLIP[kind] ?? []),
+		const mine = squad.flatMap((kind) => (kind === "night" ? "hitBlink" : (CLIP[kind] ?? []))),
 			theirs = game.phases.flatMap(({ kinds }) => kinds.map((kind) => CLIP[kind] ?? "hitJitter"));
 		const lit = isBattle && isMystery ? ({ rig: rivalRig, line: boss.line } as unknown as Actor) : boss;
 		// Winning a battle for the first time brings a cutaway and a power-up, so they are fetched while it is fought
@@ -763,7 +795,8 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		function startCut(kind: Power, done: () => void) {
 			const layer = document.createElement("div");
 			layer.className = "cut";
-			const film = cutIn(kind);
+			const id = WHO[kind] as HeroId,
+				film = cutIn(kind, onMap(id === save.hero ? getHeroRig() : dress(id)), towards(id, 1));
 			film.element.setAttribute("preserveAspectRatio", isWide() ? "xMidYMid meet" : "xMidYMid slice");
 			if (isWide()) {
 				film.half = size.w / 2 / (size.h / 844);
@@ -969,18 +1002,27 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			playEffect("select");
 			draw();
 			startCut(kind, () => {
-				say(
-					kind === "clear"
-						? "Wrong symbols cleared"
-						: level.seconds
-							? "The clock stops for 4 seconds"
-							: `${bossName} ${isPair ? "slow" : "slows"} down`,
-				);
-				if (kind === "clear") slice.play("attack", { force: true });
-				else {
+				const borrowed = state.powers[slot]!.as;
+				if (kind === "clear" || kind === "clue") {
+					say(kind === "clear" ? "Wrong symbols cleared" : "Find the one in the circle on the other disk");
+					slice.play("attack", { force: true });
+				} else if (kind === "night") {
+					say(level.pace ? `Shh. ${bossName} ${isPair ? "are" : "is"} asleep` : "Shh. The clock is asleep");
+					slice.play("attack", { force: true });
+					boss.play("hitBlink", { force: events.some(({ type }) => type === "blocked") });
+					if (!isStill()) scene.effect((time) => sleepFx(time, spots.boss), 3);
+				} else {
+					say(
+						kind === "decree"
+							? `The King borrows ${ATTACKS[borrowed as AttackKind].name}`
+							: level.seconds
+								? "The clock stops for 4 seconds"
+								: `${bossName} ${isPair ? "slow" : "slows"} down`,
+					);
+					if (WHO[kind] === save.hero) slice.play("attack", { force: true });
 					// It lands even in the middle of a wind-up, which it blocks
-					boss.play(CLIP[kind]!, { force: events.some(({ type }) => type === "blocked") });
-					scene.hit(kind, spots.boss);
+					boss.play(CLIP[borrowed]!, { force: events.some(({ type }) => type === "blocked") });
+					scene.hit(borrowed, spots.boss);
 					scene.bump();
 				}
 				handle(events);
@@ -1003,7 +1045,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				meter = `<div class="two"><b>Powers</b>${dots(used, goal.to)}<b>${short}</b>${dots(theirs, goal.rivalTo, "red")}</div>`;
 			if (goal.type === "spark")
 				meter = `<div class="hold" data-holder="${holder}"><b>You</b><span><i style="width:${(mine / goal.to) * 100}%"></i></span><b>${short}</b><span class="red"><i style="width:${(theirs / goal.to) * 100}%"></i></span></div>`;
-			const key = `${meter}${Math.ceil(time)}${push}${state.freeze > 0}${state.powers.map(({ charge, left }) => `${charge}${left > 0}`)}`;
+			const key = `${meter}${Math.ceil(time)}${push}${state.freeze > 0 || state.night > 0}${state.powers.map(({ charge, left }) => `${charge}${left > 0}`)}`;
 			if (key === drawn) return;
 			drawn = key;
 			if (elements.meter) elements.meter.innerHTML = meter;
@@ -1014,7 +1056,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			}
 			if (elements.time && elements.clock) {
 				elements.time.textContent = String(Math.ceil(time));
-				elements.clock.dataset.state = state.freeze > 0 ? "frozen" : time <= 8 ? "urgent" : "";
+				elements.clock.dataset.state = state.freeze > 0 || state.night > 0 ? "frozen" : time <= 8 ? "urgent" : "";
 			}
 			state.powers.forEach(({ charge, left }, slot) => {
 				const button = app.querySelector<HTMLElement>(`[data-use="${slot}"]`);
@@ -1123,6 +1165,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 				return;
 			}
 			board.setSize(state.clear > 0 ? Math.max(3, level.symbols - (level.symbols > 5 ? 2 : 1)) : level.symbols);
+			board.setClue(state.clue > 0);
 			board.setAttacks([...(level.always ?? []), ...state.attack]);
 			board.tick(seconds);
 			table.dataset.frozen = String(slips > 1 && board.isLocked);
@@ -1483,7 +1526,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 		const rig = (RIGS as Record<string, { clips: Record<string, { dur: number; hold?: boolean }> }>)[id]!;
 		const world = Math.max(0, CAST.indexOf(id));
 		show(
-			`<div class="screen gallery">${header(word(isSecret ? "Who is it?" : CAST_NAMES[id]!, "title"))}<div class="big"></div><section class="card"><div class="people">${["slice", ...CAST].map((each) => (isLocked(each) ? `<button disabled aria-label="Somebody you have not met yet">${face(`${each}-shadow`)}</button>` : `<button data-who="${each}" aria-label="${CAST_NAMES[each]}" aria-pressed="${each === id}">${face(each)}</button>`)).join("")}</div><div class="clips">${Object.keys(
+			`<div class="screen gallery">${header(word(isSecret ? "Who is it?" : CAST_NAMES[id]!, "title"))}<div class="big"></div><section class="card"><div class="people">${["slice", "dot", "hoot", ...CAST].map((each) => (isLocked(each) ? `<button disabled aria-label="Somebody you have not met yet">${face(`${each}-shadow`)}</button>` : `<button data-who="${each}" aria-label="${CAST_NAMES[each]}" aria-pressed="${each === id}">${face(each)}</button>`)).join("")}</div><div class="clips">${Object.keys(
 				rig.clips,
 			)
 				.map((each) => `<button data-clip="${each}">${CLIP_NAMES[each] ?? each}</button>`)
@@ -1505,7 +1548,7 @@ export function startStory(app: HTMLElement, onHome: () => void) {
 			const spot = { x: 195, y: 306, h: Number.parseFloat(actor!.element.style.width) * 0.75 };
 			const kind = Object.keys(CLIP).find((each) => CLIP[each] === name);
 			if (kind || name === "hit") stage.hit(kind ?? "match", spot);
-			if (name.startsWith("windup") && world >= 0 && id !== "slice")
+			if (name.startsWith("windup") && CAST.includes(id))
 				endWarn = stage.warn(
 					name === "windupTwo" ? ["spin", "jitter"] : [id === "king" ? "spin" : WORLDS[world]!.power],
 					spot,

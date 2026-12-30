@@ -92,6 +92,10 @@ Story mode uses these recordings. Each was trimmed to a loop with an 80 ms cross
 
 The other story tunes were made for this game.
 
+## 🎨 Art credits
+
+Dot, a story hero, is adapted from [Cute raccoon (Seymore)](https://opengameart.org/content/cute-raccoon-2d-game-sprite-and-animations) by null-painter-error, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: recoloured, outlined and rigged.
+
 ## 🛠 Built With
 
 | Technology            | Used For                      |

@@ -26,6 +26,8 @@ const START = [
 	"v2/maps/backdrops.mjs",
 	...["dizzy-joins", "king-looms", "king-plays"].map((name) => `v2/scenes/${name}.mjs`),
 	...["spin", "blink", "swap", "spotlight", "jitter"].map((name) => `v2/scenes/power-${name}.mjs`),
+	"v2/rigs/dot.mjs",
+	"v2/rigs/hoot.mjs",
 	"maps5/engine.mjs",
 	"maps5/maps/roadtrip.mjs",
 	"maps5/maps/skyway.mjs",
@@ -82,6 +84,11 @@ CHANGES["maps5/engine.mjs"] = [
 	],
 ];
 
+/** Slips in the workspace that stop a drawing from running. Skipped once they are put right there. */
+const REPAIRS = {
+	"maps5/maps/skyway.mjs": [['phone = ctx.bp === "phone"; side = ', 'phone = ctx.bp === "phone", side = ']],
+};
+
 const queue = [...START];
 const seen = new Set(queue);
 for (const path of queue) {
@@ -91,6 +98,7 @@ for (const path of queue) {
 		if (!art.includes(before)) throw new Error(`${path} has changed, so update CHANGES: ${before}`);
 		art = art.replace(before, () => after);
 	}
+	for (const [before, after] of REPAIRS[path] ?? []) art = art.replace(before, () => after);
 	const code = art
 		.replace(SPECIFIER, (all, before, name) => {
 			if (name.includes("node_modules/gsap/")) return `${before}"gsap"`;

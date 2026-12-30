@@ -14,7 +14,8 @@ test("the first level can be won, and the map remembers it", async ({ page }) =>
 	// The ring between two screens has opened
 	await expect(page.locator(".wipe")).toHaveCount(0);
 	await page.getByRole("button", { name: "Play", exact: true }).click();
-	await expect(page.getByText("Go", { exact: true })).toBeVisible();
+	// "Go" itself is on screen for half a second, which a busy machine can miss
+	await expect(page.getByTestId("card").first()).toBeVisible();
 	await expect(page.locator(".countdown")).toHaveCount(0);
 
 	for (let turn = 0; turn < 3; turn++) {
@@ -59,8 +60,9 @@ test("the home screen downloads nothing for story mode, and credits name the mus
 	await page.goto("/story");
 	await page.getByRole("button", { name: /^More/ }).click();
 	await page.getByRole("button", { name: "Credits", exact: true }).click();
-	for (const artist of ["Jan125", "Matthew Pablo"]) await expect(page.getByText(`by ${artist}`)).toBeVisible();
-	await expect(page.getByRole("link", { name: "CC BY 4.0" })).toBeVisible();
+	for (const artist of ["Jan125", "Matthew Pablo", "null-painter-error"])
+		await expect(page.getByText(`by ${artist}`)).toBeVisible();
+	await expect(page.getByRole("link", { name: "CC BY 4.0" }).first()).toBeVisible();
 });
 
 /** Wins the first boss battle, with one match left to make. Everything after it is the same for every player. */
@@ -127,4 +129,60 @@ test("a beaten boss can be the hero, in an outfit, and the choice is kept", asyn
 	await page.reload();
 	await expect(page.getByRole("button", { name: /^Your hero: Dizzy/ })).toBeVisible();
 	expect(await readSave(page)).toMatchObject({ hero: "dizzy", outfits: { dizzy: 1 } });
+});
+
+test("Dot can be the hero from the start, and Dot's clue circles the match", async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem("dobble-go:rotation", "off"));
+	await page.goto("/story");
+	await page.getByRole("button", { name: /^Your hero: Slice/ }).click();
+	await page.getByRole("button", { name: "Dot", exact: true }).click();
+	await expect(page.getByText("Circles the match on one disk")).toBeVisible();
+	await page.getByRole("button", { name: "Let's go" }).click();
+	await expect(page.getByRole("button", { name: "Home" })).toBeVisible();
+	// The second half of a double tap is ignored on a new screen
+	await page.waitForTimeout(300);
+	await page.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(page.getByText("Find 3 matches before your rival does.")).toBeVisible();
+	await expect(page.locator(".wipe")).toHaveCount(0);
+	await page.getByRole("button", { name: /^Back/ }).click();
+	await expect(page.getByRole("button", { name: "Home" })).toBeVisible();
+	await expect(page.getByRole("button", { name: /^Your hero: Dot/ })).toBeVisible();
+	// The second level needs seven matches, so there is time for a power
+	await page.evaluate(() => {
+		const save = JSON.parse(localStorage.getItem("dobble-go-story:2") ?? "{}");
+		localStorage.setItem("dobble-go-story:2", JSON.stringify({ ...save, stars: [3], stop: 1 }));
+	});
+	await page.reload();
+	await page.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(page.getByText("Find 7 matches before time runs out.")).toBeVisible();
+	await expect(page.locator(".wipe")).toHaveCount(0);
+	await page.getByRole("button", { name: "Play", exact: true }).click();
+	await expect(page.locator(".countdown")).toHaveCount(0);
+	for (let turn = 0; turn < 3; turn++) await clickSymbol(page, (await getMatch(page)).match);
+	await page.locator('[data-use="0"][data-state="ready"]').dispatchEvent("click");
+	await expect(page.locator("[data-clue]")).toHaveCount(1);
+	expect(Number(await page.locator("[data-clue]").getAttribute("data-symbol"))).toBe((await getMatch(page)).match);
+});
+
+test("a double tap presses one button, and a quick tap elsewhere still counts", async ({ page }) => {
+	await page.goto("/story");
+	const hero = page.getByRole("button", { name: /^Your hero: Slice/ });
+	await hero.waitFor();
+	const tap = (selector: string) =>
+		page.evaluate((target) => {
+			const element = document.querySelector<HTMLElement>(target)!;
+			const box = element.getBoundingClientRect();
+			const at = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+			element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, ...at }));
+		}, selector);
+	await hero.click();
+	await tap("[data-locked]");
+	await expect(page.getByText("Beat the Donut Dash boss to play as them")).toBeVisible();
+	const back = page.locator('[data-do="back"]');
+	const box = (await back.boundingBox())!;
+	await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+	// The map has its own button there, which would leave story mode
+	await page.waitForTimeout(500);
+	await expect(page).toHaveURL(/\/story$/);
+	await expect(hero).toBeVisible();
 });

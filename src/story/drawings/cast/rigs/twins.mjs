@@ -60,11 +60,12 @@ function twin(p, S, G) {
 	const inside = `<path d="M${cx + 4} ${cy + 70}C${cx + 44} ${cy + 46} ${cx + 52} ${cy + 6} ${cx + 40} ${cy - 44}L${cx + 90} ${cy - 44}L${cx + 90} ${cy + 70}Z" fill="${o.dark}"/>`
 		+ `<path d="M${cx - 46} ${cy - 16}C${cx - 43} ${cy - 28} ${cx - 37} ${cy - 37} ${cx - 28} ${cy - 43}" fill="none" stroke="${o.light}" stroke-width="5.5" stroke-linecap="round"/><path d="M${cx - 47} ${cy - 3}L${cx - 46.8} ${cy - 1}" fill="none" stroke="${o.light}" stroke-width="5.5" stroke-linecap="round"/>`;
 	const eq = [lon(-17.5), lon(17.5)], ey = cy - 9 + g("faceY"), mq = lon(0, 46), cq = [lon(-38), lon(38)];
+	const browY = (y) => (own ? y : Math.max(y, cy - 36));   // brows stay under the hat
 	const eyeO = { bare: 0, skin: o.lid, low: g("low"), py: g("py"), pr: g("pr"), dizzy: g("dizzy"), ry: o.ey };
 	const face = K.cheek(cq[0].x, cy + 19, { op: g("blush") * cq[0].op, rx: 8 * cq[0].k, ry: 5.5, color: o.blush }) + K.cheek(cq[1].x, cy + 19, { op: g("blush") * cq[1].op, rx: 8 * cq[1].k, ry: 5.5, color: o.blush })
 		+ K.eye(eq[0].x, ey, { ...eyeO, rx: o.ex * eq[0].k, lid: g("lidL"), px: g("px") + g("cross"), spin: g("spin"), op: eq[0].op })
 		+ K.eye(eq[1].x, ey, { ...eyeO, rx: o.ex * eq[1].k, lid: g("lidR"), px: g("px") - g("cross"), spin: g("spin") + 140, op: eq[1].op })
-		+ K.brow(eq[0].x, ey - o.ey - 8 + g("bLy"), { w: 21 * eq[0].k, r: g("bLr"), arch: 3, thick: 4.6, op: eq[0].op }) + K.brow(eq[1].x, ey - o.ey - 8 + g("bRy"), { w: 21 * eq[1].k, r: g("bRr"), arch: 3, thick: 4.6, op: eq[1].op })
+		+ K.brow(eq[0].x, browY(ey - o.ey - 8 + g("bLy")), { w: 21 * eq[0].k, r: g("bLr"), arch: 3, thick: 4.6, op: eq[0].op }) + K.brow(eq[1].x, browY(ey - o.ey - 8 + g("bRy")), { w: 21 * eq[1].k, r: g("bRr"), arch: 3, thick: 4.6, op: eq[1].op })
 		+ K.mouth(mq.x, cy + 29 + g("faceY"), { w: g("mw") * mq.k, open: g("mo"), curve: g("mc"), skew: g("ms"), teeth: g("teeth"), drop: 19, op: mq.op });
 	const zap = `<g opacity="${n(g("zap"))}"><path d="${d}" fill="${INK}"/><path d="${K.ell(cx, cy + 4, 21, 25)}" fill="none" stroke="${C.cream}" stroke-width="${OUT}"/><path d="M${cx} ${cy - 21}L${cx} ${cy + 29}" fill="none" stroke="${C.cream}" stroke-width="${IN}" stroke-linecap="round"/></g>`;
 	const bk = K.clamp(-Math.cos(rad(g("turn"))) * 6), fr = K.clamp(Math.cos(rad(g("turn"))) * 6 + 2);
@@ -72,18 +73,19 @@ function twin(p, S, G) {
 	const backV = `<g opacity="${n(bk)}"><path d="M${cx} ${cy - 43}C${cx + 3} ${cy - 36} ${cx + 3} ${cy - 28} ${cx} ${cy - 20}" fill="none" stroke="${o.dark}" stroke-width="${OUT}" stroke-linecap="round"/><path d="${K.ell(cx - 24, cy - 14, 9, 14, 24)}" fill="${o.light}" opacity="0.8"/><path d="${K.ell(cx - 30, cy + 10, 3.5, 4.5, 20)}" fill="${o.light}" opacity="0.8"/></g>`;
 	const aLsvg = armL.to(armL.angle * (1 - AB) + g("hLr")), aRsvg = armR.to(armR.angle * (1 - AB) + g("hRr")), fL = g("hab") > 0 ? 1 : 0, fR = g("hab") === 1 || g("hab") === 2 ? 1 : 0;   // hab 1, 2: both arms in front of the body; 3: only the left one
 	/* hats sit over the dimple, so the stem comes out from behind them */
-	const at = (x, y) => [cx + x, cy + y], T = (d) => K.tp(at, d), em = lon(0, 26), ex = em.x - cx, fo = K.clamp(em.c * 6), sg = S === "A" ? -1 : 1, Tm = (d) => K.tp((x, y) => [cx + x * sg, cy + y], d);
-	const sailor = shape(T("M-31 -52C-40 -84 40 -84 31 -52Z"), K.WHITE, { inside: `<path d="${T("M12 -90L50 -90L50 -40L18 -40C26 -56 24 -70 12 -80Z")}" fill="#d3daee"/>` })
-		+ shape(T("M-42 -43C-44 -52 -43 -60 -39 -66C-14 -57 14 -57 39 -66C43 -60 44 -52 42 -43C16 -37 -16 -37 -42 -43Z"), K.WHITE, { inside: `<path d="${T("M24 -80L60 -80L60 -30L26 -30Z")}" fill="#d3daee"/>` + line(T("M-50 -54C-16 -44 16 -44 50 -54"), OUT * 1.4, C.blue) });
-	const kerchief = shape(d, "none", { inside: `<path d="${T("M-70 30C-34 52 34 52 70 30L70 80L-70 80Z")}" fill="${C.blue}" stroke="${INK}" stroke-width="${IN}"/>` + line(T("M-70 38C-34 59 34 59 70 38"), IN, K.WHITE) })
-		+ `<g opacity="${n(fo)}">` + shape(K.tp((x, y) => [cx + ex + x, cy + y], "M0 52C-8 42 -20 42 -20 52C-20 62 -8 62 0 54C8 62 20 62 20 52C20 42 8 42 0 52Z"), K.WHITE, { line: IN }) + `</g>`;
-	const wizard = shape(Tm("M-35 -48C-28 -66 -14 -84 -4 -98C4 -110 22 -116 38 -106C30 -104 26 -100 26 -94C28 -78 32 -62 35 -48Z"), "#8a5cf0", { inside: `<path d="${T("M10 -130L60 -130L60 -40L14 -40C22 -60 20 -84 10 -100Z")}" fill="#6d3fd6"/><path d="${T("M-50 -62C-16 -52 16 -52 50 -62L50 -40L-50 -40Z")}" fill="${C.yellow}"/>` + line(T("M-50 -62C-16 -52 16 -52 50 -62")) })
-		+ `<g opacity="${n(fo)}">` + K.star(cx + ex * 0.6 + sg * 5, cy - 74, 9.5) + `</g>`
-		+ shape(T("M-58 -44C-56 -54 -40 -54 -30 -51C-10 -46 10 -46 30 -51C40 -54 56 -54 58 -44C58 -37 44 -38 32 -39C10 -41 -10 -41 -32 -39C-44 -38 -58 -37 -58 -44Z"), "#8a5cf0", { inside: `<path d="${T("M24 -60L70 -60L70 -30L28 -30Z")}" fill="#6d3fd6"/>` });
+	const at = (x, y) => [cx + x, cy + y], T = (d) => K.tp(at, d), em = lon(0, 26), ex = em.x - cx, fo = K.clamp(em.c * 6), sg = S === "A" ? -1 : 1, Tm = (d) => K.tp((x, y) => [cx + x * sg, cy + y - (S === "B" ? 9 : 6)], d);
+	const Ts = (d) => K.tp((x, y) => [cx + x * 0.9, cy + y - 5], d), Tw = (d) => K.tp((x, y) => [cx + x, cy + y - (S === "B" ? 9 : 6)], d);
+	const sailor = shape(Ts("M-31 -52C-40 -84 40 -84 31 -52Z"), K.WHITE, { inside: `<path d="${Ts("M12 -90L50 -90L50 -40L18 -40C26 -56 24 -70 12 -80Z")}" fill="#d3daee"/>` })
+		+ shape(Ts("M-42 -43C-44 -52 -43 -60 -39 -66C-14 -57 14 -57 39 -66C43 -60 44 -52 42 -43C16 -37 -16 -37 -42 -43Z"), K.WHITE, { inside: `<path d="${Ts("M24 -80L60 -80L60 -30L26 -30Z")}" fill="#d3daee"/>` + line(Ts("M-50 -54C-16 -44 16 -44 50 -54"), OUT * 1.4, C.blue) });
+	const kerchief = shape(d, "none", { inside: `<path d="${T("M-70 -8C-44 28 -20 39 0 39C20 39 44 28 70 -8L70 80L-70 80Z")}" fill="${C.blue}" stroke="${INK}" stroke-width="${IN}"/>` + line(T("M-70 2C-44 37 -20 46 0 46C20 46 44 37 70 2"), IN, K.WHITE) })
+		+ `<g opacity="${n(fo)}">` + shape(K.tp((x, y) => [cx + ex + x, cy + y], "M0 47C-8 37 -20 37 -20 47C-20 57 -8 57 0 49C8 57 20 57 20 47C20 37 8 37 0 47Z"), K.WHITE, { line: IN }) + `</g>`;
+	const wizard = shape(Tm("M-35 -48C-28 -66 -14 -84 -4 -98C4 -110 22 -116 38 -106C30 -104 26 -100 26 -94C28 -78 32 -62 35 -48Z"), "#8a5cf0", { inside: `<path d="${Tw("M10 -130L60 -130L60 -40L14 -40C22 -60 20 -84 10 -100Z")}" fill="#6d3fd6"/><path d="${Tw("M-50 -62C-16 -52 16 -52 50 -62L50 -40L-50 -40Z")}" fill="${C.yellow}"/>` + line(Tw("M-50 -62C-16 -52 16 -52 50 -62")) })
+		+ `<g opacity="${n(fo)}">` + K.star(cx + ex * 0.6 + sg * 5, cy - 80, 9.5) + `</g>`
+		+ shape(Tw("M-58 -44C-56 -54 -40 -54 -30 -51C-10 -46 10 -46 30 -51C40 -54 56 -54 58 -44C58 -37 44 -38 32 -39C10 -41 -10 -41 -32 -39C-44 -38 -58 -37 -58 -44Z"), "#8a5cf0", { inside: `<path d="${Tw("M24 -60L70 -60L70 -30L28 -30Z")}" fill="#6d3fd6"/>` });
 	const cloakD = K.tp((x, y) => { const q = at(x, y), wy = toWorld(...toRoot(...q))[1]; return y > 0 && wy > 359 ? [q[0], q[1] - (wy - 359) / g("sy")] : q; }, "M0 -34L-40 -22C-62 6 -72 46 -68 80C-54 90 -36 88 -24 80C-10 88 10 88 24 80C36 88 54 90 68 80C72 46 62 6 40 -22Z");
 	const cloak = shape(cloakD, "#8a5cf0", { inside: `<path d="${T("M30 -40L90 -40L90 100L44 100C56 50 50 10 30 -40Z")}" fill="#6d3fd6"/>` });
 	const cloakB = `<g opacity="${n(bk)}">` + shape(cloakD, "#6d3fd6", { inside: `<path d="${T("M-24 -10C-30 30 -34 60 -34 84M24 -10C30 30 34 60 34 84")}" fill="none" stroke="#5a2fc0" stroke-width="${IN}"/>` }) + `</g>`;
-	const bodyG = joint(cx, GROUND, body, `<g opacity="${1 - fL}">${aLsvg}</g><g opacity="${1 - fR}">${aRsvg}</g>` + shape(d, o.col, { inside }) + dimple + backV + zap + wear(kerchief + sailor, w1) + wear(cloakB + wizard, w2) + face + `<g opacity="${fL}">${aLsvg}</g><g opacity="${fR}">${aRsvg}</g>` + gL + gR);
+	const bodyG = joint(cx, GROUND, body, `<g opacity="${1 - fL}">${aLsvg}</g><g opacity="${1 - fR}">${aRsvg}</g>` + shape(d, o.col, { inside }) + wear(dimple, own && S === "B" ? 1 : 0) + backV + zap + wear(kerchief + sailor, w1) + wear(cloakB + wizard, w2) + face + `<g opacity="${fL}">${aLsvg}</g><g opacity="${fR}">${aRsvg}</g>` + gL + gR);
 	const top = toWorld(...toRoot(cx, cy - 43)), head = toWorld(...toRoot(cx, cy - 56));
 	const fx = K.orbit(head[0], head[1] - 6, { op: g("stars"), phase: g("starP"), rx: 48, ry: 11 }) + K.zzz(head[0] + (S === "A" ? -46 : 46), head[1] + 2, { op: g("zzz"), t: g("zt"), dir: S === "A" ? -1 : 1 })
 		+ K.qmark(head[0] + (S === "A" ? -50 : 50), head[1] + 4, { op: g("q"), s: 1.5, r: S === "A" ? -14 : 14 });

@@ -2,8 +2,9 @@
 // @ts-nocheck the drawings are plain JavaScript
 
 import { Drawing, isStill } from "./anim";
+import { POWER } from "./drawings/cast/fx/_fx.mjs";
 import * as Cutin from "./drawings/cast/fx/cutin.mjs";
-import { resetIds } from "./drawings/cast/maps/_lib.mjs";
+import { resetIds, WORLDS } from "./drawings/cast/maps/_lib.mjs";
 import { startFrame } from "./drawings/cast/stage.mjs";
 import { wideCut, wideFilm } from "./wide";
 
@@ -85,9 +86,24 @@ export class Film {
 		this.show();
 	}
 }
+/** Heroes who have a power that no boss has. */
+const OWN = {
+	clue: { ...POWER.clear, kind: "clue", badge: "clue", name: "Clue", world: WORLDS[2] },
+	night: { ...POWER.clear, kind: "night", badge: "night", name: "Night watch", world: WORLDS[3] },
+	decree: {
+		...POWER.clear,
+		kind: "decree",
+		badge: "decree",
+		name: "Royal decree",
+		world: WORLDS[5],
+		cut: { dy: -20, h: 240 },
+	},
+};
 /** A teammate's power crossing the screen. */
-export const cutIn = (kind: string) =>
-	new Film(
+export function cutIn(kind: string, rig, flip: number) {
+	// Whoever's power it is, dressed as they are in the battle
+	POWER[kind] = { ...(POWER[kind] ?? OWN[kind]), rig, flip };
+	return new Film(
 		{
 			id: "cutin",
 			name: "",
@@ -96,3 +112,4 @@ export const cutIn = (kind: string) =>
 		},
 		kind,
 	);
+}

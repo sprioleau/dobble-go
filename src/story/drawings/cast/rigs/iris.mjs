@@ -3,6 +3,7 @@
    Loose parts: the cape and the lashes. The torch is in her front hand (aL) and always drawn; `tor` is its direction on screen (deg), `beam` its light. */
 import { INK, OUT, IN, C, n, shape, line, joint } from "../ink.mjs";
 import * as K from "../parts.mjs";
+import { wear, worn } from "./_wear.mjs";
 import { clip, endPose, pin, flashes } from "../anim.mjs";
 
 const SK = C.lilac, SK_D = "#ac88f2", SK_L = "#e2d3ff", LIDC = "#9672ea", IR = C.blue, IR_D = "#1f5fe0", IR_L = "#69a0ff";
@@ -21,24 +22,31 @@ export const rest = {
 	inM: 0, inMo: 0.6, cE: 0, cEx: 0, cEy: 0,
 	cape: 0, capeF: 0,
 	dizzy: 0, spin: 0, stars: 0, starP: 0, zzz: 0, zt: 0, zap: 0, sparks: 0, sparkP: 0, q: 0, glare: 0, spots: 0,
+	outfit: 0,                              // 0 night watch, 1 sea captain, 2 stargazer
 };
 
 /* lashes on the top contour: [x, y, direction (deg), length] */
 const LASH = [[150, 109, -118, 27], [181, 96, -100, 35], [214, 94, -82, 40], [247, 102, -64, 40], [276, 119, -47, 34]];
 
+const CAPES = [[CAPE, CAPE_D, CAPE_L], [C.cream, "#d3d6e4", K.WHITE], ["#262c78", "#1b2060", "#4a54b8"]], TORCH = [[TOR, TOR_D], ["#3a4a78", "#2b3860"], [C.pink, SHOE_D]];
+const FEET = [{}, { color: "#3a4a78", dark: "#2b3860", sole: C.yellow }, { color: C.yellow, dark: "#e0b400" }];
+
 function draw(q) {
+	const [own, w1, w2] = worn(q.outfit), fit = w1 ? 1 : w2 ? 2 : 0, [CAPE, CAPE_D, CAPE_L] = CAPES[fit], [TOR, TOR_D] = TORCH[fit];
 	const p = Math.abs(q.tw) < 0.08 ? { ...q, tw: q.tw < 0 ? -0.08 : 0.08 } : q;
 	const warp = (x, y) => { const t = (250 - y) / 190; return [200 + (x + p.bend * t * Math.abs(t) - 200) * p.tw, y]; };
 	const W = (d) => K.tp(warp, d), tk = Math.max(0.05, Math.abs(p.tw)), frontOp = K.clamp(p.tw * 7), hx = (x) => 200 + (x - 200) * p.tw;
 	const body = { x: p.bx, y: p.by, r: p.br, sx: p.sx, sy: p.sy }, toRoot = K.through(...PIV, body), layer = (s, op) => `<g opacity="${n(op)}">${s}</g>`;
 	/* cape: hangs in the root space from two points of the body, so it lags by itself; cape sways the hem, capeF flares it */
-	const cA = toRoot(...warp(136, 226)), cB = toRoot(...warp(288, 204)), hemY = Math.max(cA[1], cB[1]) + 80 - p.capeF * 0.5, sw = p.cape, fl = p.capeF;
+	const cA = toRoot(...warp(136, 226)), cB = toRoot(...warp(288, 204)), hemY = Math.max(cA[1], cB[1]) + 80 - p.capeF * 0.5, sw = p.cape, fl = p.capeF + (w2 ? 26 : 0);
 	const h = [[cA[0] - 2 * tk - fl * 0.5 + sw * 0.8, hemY - 8], [cA[0] + 34 * tk + sw, hemY + 5 - fl * 0.2], [(cA[0] + cB[0]) / 2 + 14 + sw * 1.1, hemY - 2], [cB[0] - 8 * tk + sw * 1.15, hemY + 9 - fl * 0.2], [cB[0] + 38 * tk + fl * 0.6 + sw * 1.25, hemY + 2 - fl * 0.5]];
 	const capeD = `M${P(...cA)}C${P(cA[0] - 8 * tk, cA[1] + 30)} ${P(h[0][0] - 2, h[0][1] - 30)} ${P(...h[0])}Q${P((h[0][0] + h[1][0]) / 2, h[0][1] + 13)} ${P(...h[1])}Q${P((h[1][0] + h[2][0]) / 2 + 2, h[1][1] + 12)} ${P(...h[2])}Q${P((h[2][0] + h[3][0]) / 2 + 2, h[3][1] + 12)} ${P(...h[3])}Q${P((h[3][0] + h[4][0]) / 2 + 4, h[3][1] + 12)} ${P(...h[4])}C${P(h[4][0] - 4, h[4][1] - 44)} ${P(cB[0] + 22 * tk, cB[1] + 44)} ${P(...cB)}Z`;
 	const fold = (a, b, k) => `M${P(a[0] + (b[0] - a[0]) * 0.12, a[1] + 26)}Q${P(a[0] + (b[0] - a[0]) * 0.5 + k, (a[1] + b[1]) / 2 + 20)} ${P(b[0], b[1] - 9)}`;
 	const cape = shape(capeD, CAPE, { inside: `<path d="M${P(...h[3])}L${P(cB[0] - 26 * tk, cB[1])}L${P(cB[0] + 80, cB[1])}L${P(h[4][0] + 60, h[4][1] + 30)}L${P(h[3][0], h[3][1] + 30)}Z" fill="${CAPE_D}"/><path d="${fold(cA, h[1], -6)}" fill="none" stroke="${CAPE_L}" stroke-width="6" stroke-linecap="round"/>` + line(fold([(cA[0] + cB[0]) / 2, cA[1]], h[2], 4), IN, CAPE_D) });
+	const onCape = (a, b) => { const l = h[0], r = h[4], t = [cA[0] + (cB[0] - cA[0]) * a, cA[1] + (cB[1] - cA[1]) * a], u = [l[0] + (r[0] - l[0]) * a, l[1] + (r[1] - l[1]) * a]; return [t[0] + (u[0] - t[0]) * b, t[1] + (u[1] - t[1]) * b]; };
+	const night = [[0.08, 0.72, 12], [0.4, 0.66, 9], [0.62, 0.86, 12], [0.9, 0.5, 12], [0.95, 0.86, 8]].map(([a, b, r], i) => K.star(...onCape(a, b), r, { rot: i * 17 })).join("");
 	/* legs and shoes */
-	const feet = [[p.fLx, p.fLy, { r: p.fLr, flip: -1, s: 1.02, color: SHOE, dark: SHOE_D }, [184, 246], p.kL], [p.fRx, p.fRy, { r: p.fRr, flip: 1, s: 0.98, color: SHOE, dark: SHOE_D }, [216, 244], p.kR]];
+	const feet = [[p.fLx, p.fLy, { r: p.fLr, flip: -1, s: 1.02, color: SHOE, dark: SHOE_D, ...FEET[fit] }, [184, 246], p.kL], [p.fRx, p.fRy, { r: p.fRr, flip: 1, s: 0.98, color: SHOE, dark: SHOE_D, ...FEET[fit] }, [216, 244], p.kR]];
 	let legs = "", shoes = "";
 	for (const [fx, fy, o, hip, side] of feet) { const a = K.shoeAnkle(fx, fy, o), hp = toRoot(...warp(...hip)); legs += K.limb(hp[0], hp[1], a[0], a[1], { len: 92, side, width: 11, color: SK, end: K.intoShoe(o) }).svg; shoes += K.shoe(fx, fy, o); }
 	/* arms, torch, beam */
@@ -49,12 +57,15 @@ function draw(q) {
 	const torch = `<g opacity="${n(p.torOp)}">` + shape(T("M-27 -7.5L24 -7.5L24 7.5L-27 7.5C-33 7.5 -33 -7.5 -27 -7.5Z"), TOR, { inside: `<path d="${T("M-34 1.5L26 1.5L26 10L-34 10Z")}" fill="${TOR_D}"/><path d="${T("M-20 -10L-20 10M-15 -10L-15 10")}" fill="none" stroke="${INK}" stroke-width="${IN}"/>` })
 		+ shape(T("M22 -9L34 -15.5L43 -15.5L43 15.5L34 15.5L22 9Z"), C.yellow, { inside: `<path d="${T("M20 2.5L46 5L46 20L20 20Z")}" fill="#e0b400"/><path d="${T("M35.5 -20L35.5 20")}" fill="none" stroke="${INK}" stroke-width="${IN}"/>` })
 		+ `<path d="${T(K.ell(43.5, 0, 4, 14))}" fill="${C.cream}" stroke="${INK}" stroke-width="${IN}"/><path d="${T(K.ell(43.5, 0, 4, 14))}" fill="${LENS}" opacity="${n(p.lit)}"/></g>`;
+	const scope = `<g opacity="${n(p.torOp)}">` + shape(T("M-32 -5L-10 -5L-10 5L-32 5C-36 5 -36 -5 -32 -5Z"), "#c07f12") + shape(T("M-14 -8L18 -8L18 8L-14 8Z"), C.orange, { inside: `<path d="${T("M-20 2L24 2L24 12L-20 12Z")}" fill="#d48a00"/>` })
+		+ shape(T("M14 -12L43 -14.5L43 14.5L14 12Z"), C.yellow, { inside: `<path d="${T("M10 3L48 4L48 20L10 20Z")}" fill="#e0b400"/><path d="${T("M36 -20L36 20")}" fill="none" stroke="${INK}" stroke-width="${IN}"/>` })
+		+ `<path d="${T(K.ell(43.5, 0, 4, 14))}" fill="${C.sky}" stroke="${INK}" stroke-width="${IN}"/><path d="${T(K.ell(43.5, 0, 4, 14))}" fill="${LENS}" opacity="${n(p.lit)}"/></g>`;
 	const bl = Math.max(1, p.beamL), bw = 13 + bl * p.beamW;
 	const beamAt = (op) => `<path d="${T(`M44 -13L${44 + bl} ${-bw}Q${44 + bl + bw * 0.5} 0 ${44 + bl} ${bw}L44 13Z`)}" fill="${BEAM}" opacity="${n(K.clamp(p.beam * 1.3) * op)}"/>`, beam = beamAt(0.96), beamIn = beamAt(p.beamF * 0.6);
 	/* lashes: tapered ink spikes behind the top of the body. lash sweeps them (deg), lashF fans, lashL length, lashZ frazzles */
 	let lashes = "";
 	LASH.forEach(([lx, ly, a, len], i) => {
-		const an = rad(-90 + (a + 90) * p.lashF + p.lash), l = len * p.lashL, dx = Math.cos(an), dy = Math.sin(an), nx = -dy, ny = dx, z = p.lashZ * (i % 2 ? 9 : -9), curl = 8 + i * 0.8;
+		const an = rad(-90 + (a + 90) * p.lashF + p.lash), l = len * p.lashL * (w2 ? 0.05 : 1), dx = Math.cos(an), dy = Math.sin(an), nx = -dy, ny = dx, z = p.lashZ * (i % 2 ? 9 : -9), curl = 8 + i * 0.8;
 		const b = [lx - dx * 10, ly - dy * 10], m = [lx + dx * l * 0.55 + nx * (z - curl * 0.4), ly + dy * l * 0.55 + ny * (z - curl * 0.4)], t = [lx + dx * l + nx * curl * 0.5 - nx * z * 0.6, ly + dy * l + ny * curl * 0.5 - ny * z * 0.6];
 		lashes += `M${P(...warp(b[0] - nx * 3.6, b[1] - ny * 3.6))}Q${P(...warp(m[0] - nx * 2.8, m[1] - ny * 2.8))} ${P(...warp(...t))}Q${P(...warp(m[0] + nx * 2.8, m[1] + ny * 2.8))} ${P(...warp(b[0] + nx * 3.6, b[1] + ny * 3.6))}Z`;
 	});
@@ -79,17 +90,25 @@ function draw(q) {
 	const inner = K.mouth(hx(202), 150, { w: 88 * tk, open: p.inMo, curve: 0.5, teeth: 1, drop: 52, op: p.inM });
 	const eyeS = shape(openD, K.WHITE, { inside: `<path d="${W("M250 100L320 100L320 240L190 240C240 226 272 196 280 150Z")}" fill="#e6e9f5"/>` + iris + swirl + spots + inner + lids + glare + beamIn });
 	const mo = warp(182 + p.mx, 240 + p.my), cEp = warp(186 + p.cEx, 238 + p.cEy);
-	const face = `<g opacity="${n(frontOp)}">` + eyeS + K.cheek(hx(128), 217, { op: p.blush, rx: 9 * tk, ry: 5.5, color: "#ff7fb8", r: 30 }) + K.cheek(hx(262), 222, { op: p.blush, rx: 10 * tk, ry: 6, color: "#ff7fb8", r: -35 })
+	const face = `<g opacity="${n(frontOp)}">` + eyeS + K.cheek(hx(128), 217, { op: p.blush * (1 - w1), rx: 9 * tk, ry: 5.5, color: "#ff7fb8", r: 30 }) + K.cheek(hx(262), 222, { op: p.blush * (1 - w1), rx: 10 * tk, ry: 6, color: "#ff7fb8", r: -35 })
 		+ K.mouth(mo[0], mo[1], { w: p.mw * tk, open: p.mo, curve: p.mc, skew: p.ms, teeth: p.teeth, drop: 16, r: -3, op: p.mOp })
 		+ K.eye(cEp[0], cEp[1], { rx: Math.max(0.4, 11.5 * p.cE) * tk, ry: Math.max(0.4, 13 * p.cE), px: p.px, py: p.py, pr: 0.55, skin: LIDC, op: K.clamp(p.cE * 6) }) + `</g>`;
 	const back = `<g opacity="${n(K.clamp(-p.tw * 7))}">` + shape(skinD, SK_D, { inside: `<path d="${W("M60 196C110 170 290 160 340 176L340 300L60 300Z")}" fill="${CAPE}"/>` + line(W("M60 196C110 170 290 160 340 176")) + line(W("M196 172C200 200 198 230 200 262"), IN, CAPE_D) }) + `</g>`;
 	const zap = `<g opacity="${n(p.zap)}"><path d="${skinD}" fill="${INK}"/><path d="${openD}" fill="none" stroke="${C.cream}" stroke-width="${OUT}"/><path d="${E(ix, iy, 30)}${E(ix, iy, 9)}" fill="none" stroke="${C.cream}" stroke-width="${OUT}"/><path d="${W("M150 240C170 248 230 248 250 238M176 236L176 250M200 240L200 253M224 237L224 250")}" fill="none" stroke="${C.cream}" stroke-width="${IN}" stroke-linecap="round"/></g>`;
-	const bodyG = joint(...PIV, body, beam + layer(armL.to(gr), 1 - p.aLf) + layer(armR.to(armR.angle + p.hRr), 1 - p.aRf) + lashS + collar + skin + face + back + zap
-		+ layer(armL.to(gr), p.aLf) + layer(armR.to(armR.angle + p.hRr), p.aRf) + torch + gL + gR);
+	/* captain: peaked cap and an open coat. Stargazer: a headband of stars */
+	const cap = shape(W("M142 84C104 50 150 20 208 20C268 20 312 48 274 84Z"), K.WHITE, { inside: `<path d="${W("M250 10L330 10L330 100L258 100C282 70 276 40 250 24Z")}" fill="#d3d6e4"/>` })
+		+ shape(W("M140 80C172 64 246 62 276 78L282 102C246 86 168 88 134 106Z"), "#3a4a78", { inside: `<path d="${W("M130 100C168 80 246 78 288 96")}" fill="none" stroke="${C.yellow}" stroke-width="5"/>` })
+		+ shape(W("M124 112C156 82 256 78 292 106C294 112 286 114 278 111C240 98 176 100 138 116C130 119 121 118 124 112Z"), "#22305a", { inside: `<path d="${W("M150 104C176 96 200 94 222 94")}" fill="none" stroke="#5b70ad" stroke-width="4" stroke-linecap="round"/>` })
+		+ `<g opacity="${n(frontOp)}">` + shape(W("M208 34C218 40 230 40 234 38C236 58 226 72 208 80C190 72 180 58 182 38C186 40 198 40 208 34Z"), C.yellow, { inside: line(W("M208 46L208 68M199 52L217 52M195 60C198 69 218 69 221 60")) }) + `</g>`;
+	const coat = `<g opacity="${n(frontOp)}">` + shape(skinD, "none", { inside: `<path d="${W("M70 130C100 194 146 238 192 264L70 290Z")}" fill="${CAPE}" stroke="${INK}" stroke-width="${IN}"/><path d="${W("M340 118C304 190 262 236 212 264L340 290Z")}" fill="${CAPE_D}" stroke="${INK}" stroke-width="${IN}"/><path d="${W("M66 143C96 204 140 246 184 270M344 132C308 200 268 244 220 270")}" fill="none" stroke="${C.yellow}" stroke-width="5"/>` }) + `</g>`;
+	const tiara = shape(skinD, "none", { inside: `<path d="${W("M80 176C106 96 160 84 206 84C256 84 296 106 322 150L300 156C280 122 246 105 206 105C160 105 124 126 104 172Z")}" fill="${C.pink}" stroke="${INK}" stroke-width="${IN}"/>` })
+		+ `<g opacity="${n(frontOp)}">` + [[143, 113, 12, -22], [267, 111, 12, 20], [205, 86, 23, 0]].map(([x, y, r, a]) => K.star(...warp(x, y), r, { rot: a })).join("") + `</g>`;
+	const bodyG = joint(...PIV, body, beam + layer(armL.to(gr), 1 - p.aLf) + layer(armR.to(armR.angle + p.hRr), 1 - p.aRf) + wear(lashS, 1 - w1) + collar + skin + wear(coat, w1) + face + back + zap + wear(cap, w1) + wear(tiara, w2)
+		+ layer(armL.to(gr), p.aLf) + layer(armR.to(armR.angle + p.hRr), p.aRf) + wear(torch, 1 - w2) + wear(scope, w2) + gL + gR);
 	const top = toRoot(...warp(205, 92)), cx = 200 + p.x, cyy = 360 + p.y;
 	const fx = K.orbit(top[0] + p.x, top[1] + p.y - 38, { op: p.stars, phase: p.starP, rx: 78 }) + K.zzz(top[0] + p.x + 96, top[1] + p.y - 4, { op: p.zzz, t: p.zt, color: "#fff3d6" })
 		+ K.sparks(cx, cyy - 185, { op: p.sparks, phase: p.sparkP, r: 150, ry: 140 }) + K.qmark(top[0] + p.x + 104, top[1] + p.y + 2, { op: p.q, s: 1.7, r: 14, color: C.cream });
-	return K.shadow(200 + p.x + p.bx * 0.4, 361, { rx: 80, lift: -p.y }) + joint(...PIV, { x: p.x, y: p.y, r: p.r }, joint(200, 200, { r: p.tumble }, cape + legs + shoes + bodyG)) + fx;
+	return K.shadow(200 + p.x + p.bx * 0.4, 361, { rx: 80, lift: -p.y }) + joint(...PIV, { x: p.x, y: p.y, r: p.r }, joint(200, 200, { r: p.tumble }, cape + wear(night, w2) + legs + shoes + bodyG)) + fx;
 }
 
 /* ---------- clips ---------- */

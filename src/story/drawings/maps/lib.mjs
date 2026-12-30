@@ -27,9 +27,16 @@ export const SIZES = {
 	desktop: { stop: [28, 17.5], lair: [62, 37], path: 19, hero: 76, boss: 68, label: 13, head: 72, card: 0, margin: 40 },
 	wide: { stop: [30, 19], lair: [66, 40], path: 20, hero: 82, boss: 72, label: 14, head: 72, card: 0, margin: 48 },
 };
+/** On computers everything on the map grows with the window: 1.25 times at 1024 px, 1.5 at 1440 px, never more than 1.9. size.k is that factor; the engine scales the lairs by it too. */
+export function sizesFor(W) {
+	const b = bp(W), base = SIZES.desktop;
+	if (b === "phone" || b === "tablet") return { ...SIZES[b], k: 1 };
+	const k = Math.min(1.9, Math.max(1.25, W / 960)), by = (v, f = k) => Math.round(v * f * 10) / 10;
+	return { ...base, k, stop: base.stop.map((v) => by(v)), lair: base.lair.map((v) => by(v)), path: by(base.path), hero: by(base.hero), boss: by(base.boss), label: by(base.label, 1 + (k - 1) * 0.7), margin: by(base.margin, 1) };
+}
 /** What layout(W, H, info) gets as info. x(f) / y(f): fractions of the content column and of a height you choose. */
 export function info(W, H) {
-	const b = bp(W), size = SIZES[b], colW = Math.min(W, 1920), left = (W - colW) / 2, pad = size.margin + size.lair[0];
+	const b = bp(W), size = sizesFor(W), colW = Math.min(W, 1920), left = (W - colW) / 2, pad = size.margin + size.lair[0];
 	const side = b === "desktop" || b === "wide";
 	return { bp: b, W, H, size, cx: W / 2, col: [left, left + colW], x: (f) => Math.round(left + pad + f * (colW - pad * 2)), pick: (o) => pick(W, o),
 		/** Parts of the screen the UI covers when the map is at rest. */

@@ -4,7 +4,9 @@
 import { still, uniq } from "./anim";
 import { WORLDS as LANDS, mapRig, sym } from "./drawings/cast/maps/_lib.mjs";
 import dizzy from "./drawings/cast/rigs/dizzy.mjs";
+import dot from "./drawings/cast/rigs/dot.mjs";
 import flick from "./drawings/cast/rigs/flick.mjs";
+import hoot from "./drawings/cast/rigs/hoot.mjs";
 import iris from "./drawings/cast/rigs/iris.mjs";
 import king from "./drawings/cast/rigs/king.mjs";
 import HERO from "./drawings/cast/rigs/slice.mjs";
@@ -18,7 +20,7 @@ const BOSSES = [dizzy, flick, twins, iris, zap, king];
 export { BOSSES, HERO, LANDS, sym };
 
 /** Heroes who are not bosses. A new one is added here and to HEROES in heroes.ts. */
-const STARTERS = { slice: HERO };
+const STARTERS = { slice: HERO, dot, hoot };
 export const RIGS = { ...STARTERS, ...Object.fromEntries(BOSS_IDS.map((id, world) => [id, BOSSES[world]])) };
 /** Which part of the drawing is the face. */
 export const FACE = {

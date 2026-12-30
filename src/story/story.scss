@@ -395,6 +395,16 @@
 			height: 100%;
 		}
 	}
+	/* Dot's magnifier, over the match on one disk */
+	[data-clue]::after {
+		content: "";
+		position: absolute;
+		inset: -22% -40% -40% -22%;
+		z-index: 3;
+		pointer-events: none;
+		background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke-linecap='round'%3E%3Cpath d='M73 73l21 21' stroke='%23081732' stroke-width='13'/%3E%3Cpath d='M75 75l19 19' stroke='%23f16932' stroke-width='7'/%3E%3Ccircle cx='44' cy='44' r='38' stroke='%23081732' stroke-width='10'/%3E%3Ccircle cx='44' cy='44' r='38' stroke='%23f9d744' stroke-width='5'/%3E%3C/svg%3E")
+			center / contain no-repeat;
+	}
 	.heroes {
 		padding-bottom: max(14px, env(safe-area-inset-bottom));
 		.card {
@@ -407,11 +417,11 @@
 		.people {
 			display: grid;
 			gap: 6px;
-			grid-template-columns: repeat(4, 1fr);
+			grid-template-columns: repeat(5, 1fr);
 			width: 100%;
 		}
 		.people button {
-			min-height: 52px;
+			min-height: 58px;
 			display: grid;
 			place-items: center;
 			border: var(--line);
