@@ -19,7 +19,7 @@ export const rest = {
 	outfit: 0, x: 0, y: 0, r: 0, tumble: 0, tw: 1,                         // whole figure
 	bx: 0, by: 0, br: 0, sx: 1, sy: 1,                       // body over planted feet
 	hx: 0, hy: 0, hr: 0, hat: 0, hatX: 0, hatY: 0, ear: 0, nx: 0, ny: 0,            // head on the collar: shift, tilt; hat tilt and lift; ears
-	aLx: 171, aLy: 306, aLs: 1, aLf: 0, hL: H.fist, hLr: -6,  // wrist target (kept in reach of two fixed bones), elbow side, in front of the head (aLf 1 = glove only, 2 = whole arm; aRf 1 = arm, that glove is always in front), hand shape, turn
+	aLx: 171, aLy: 306, aLs: 1, aLf: 0, hL: H.fist, hLr: -6,  // wrist target (kept in reach of two fixed bones), elbow side, in front of the head (aLf 1 = forearm and glove, 2 = whole arm; aRf 1 = arm, that glove is always in front), hand shape, turn
 	aRx: 292, aRy: 268, aRs: 1, aRf: 0, hR: H.fist, hRr: 10,
 	mag: 1, mg: 28, fold: 0, peek: 0, fog: 0, legF: 0,                       // legF 1: sitting, legs over the coat. Magnifier: shown, tilt in the fist, 1 = folded shut, 1 = the big eye shows in it
 	fLx: 179, fLy: 360, fLr: 0, fRx: 232, fRy: 360, fRr: 0,
@@ -30,9 +30,10 @@ export const rest = {
 	gl: 0, glR: 0, fl: 0, flo: 0, bu: 0, sw: 0, swA: 0, hAbs: 0,                   // glint on the lens; the flash: how far it has flown 0..1, opacity
 };
 
+const HEAD = [[92, 198], [40, 233], [63, 246], [38, 268], [67, 270], [54, 287], [180, 301], [250, 316], [315, 298], [367, 287], [346, 270], [379, 269], [347, 246], [373, 234], [344, 204], [343, 130], [218, 88], [95, 130]]; // the head outline as a polygon, to test what crosses it
 /** Two bones of fixed length. The target is pulled into reach, so an arm never stretches and never folds flat. */
 function bones([ax, ay], tx, ty, side, L) {
-	const dx = tx - ax, dy = ty - ay, l0 = Math.hypot(dx, dy) || 1, l = K.clamp(l0, L * 1.0, L * 1.97), ux = dx / l0, uy = dy / l0, h = Math.sqrt(Math.max(0, L * L - l * l / 4)) * (side < 0 ? -1 : 1);
+	const dx = tx - ax, dy = ty - ay, l0 = Math.hypot(dx, dy) || 1, k = Math.min(1, Math.abs(side)), l1 = K.clamp(l0, L * 1.0, L * 1.97), l = l1 + (L * 1.997 - l1) * (1 - k) /* a side that blends from 1 to -1 passes through a straight arm, so the elbow never jumps */, ux = dx / l0, uy = dy / l0, h = Math.sqrt(Math.max(0, L * L - l * l / 4)) * (side < 0 ? -1 : 1);
 	const w = [ax + ux * l, ay + uy * l], e = [ax + ux * l / 2 - uy * h, ay + uy * l / 2 + ux * h];
 	return { a: [ax, ay], e, w, angle: Math.atan2(w[1] - e[1], w[0] - e[0]) * 180 / Math.PI };
 }
@@ -77,7 +78,11 @@ function skeleton(p) {
 	const head = { x: p.hx, y: p.hy, r: p.hr }, inHead = K.through(...NECK, head);
 	/* the magnifier: the handle goes through the fist, across the palm */
 	const GS = 0.88, grip = K.place({ x: armR.w[0], y: armR.w[1], r: rR })(17 * GS, 0), ma = rR - 90 + p.mg, tipP = K.place({ x: grip[0], y: grip[1], r: ma })(25, 0), la = ma + p.fold * 104, lens = K.place({ x: tipP[0], y: tipP[1], r: la })(27, 0);
-	return { inB, root, armL, armR, rL, rR, head, inHead, GS, grip, ma, tipP, la, lens, hips: [inB(...HIP_L), inB(...HIP_R)] };
+	/* the far glove is always in front: when its forearm crosses the head, the forearm comes in front too */
+	const hp = HEAD.map((q) => inB(...inHead(...S(...q)))), inside = ([x, y]) => { let c = false; for (let i = 0, j = hp.length - 1; i < hp.length; j = i++) if ((hp[i][1] > y) !== (hp[j][1] > y) && x < (hp[j][0] - hp[i][0]) * (y - hp[i][1]) / (hp[j][1] - hp[i][1]) + hp[i][0]) c = !c; return c; };
+	const cuffPts = (arm) => { const f = K.place({ x: arm.w[0], y: arm.w[1], r: arm.angle }); return [f(-17, -17), f(-17, 17), f(-17, 0), f(4, -17), f(4, 17), f(-28, -14), f(-28, 14)]; };
+	const overHead = cuffPts(armR).some(inside), overHeadL = cuffPts(armL).some(inside);
+	return { overHead, overHeadL, inB, root, armL, armR, rL, rR, head, inHead, GS, grip, ma, tipP, la, lens, hips: [inB(...HIP_L), inB(...HIP_R)] };
 }
 
 function draw(q0) {
@@ -126,7 +131,7 @@ function draw(q0) {
 	const brim = shape(T("M128 96C96 91 76 97 76 112C76 136 140 160 230 162C312 164 391 152 391 124C391 112 366 104 334 98Z"), HAT, { inside: `<path d="${T("M300 80C320 110 316 140 286 180L420 180L420 80Z")}" fill="${HAT_D}"/><path d="${T("M96 122C112 134 138 143 166 148")}" fill="none" stroke="${HAT_L}" stroke-width="5" stroke-linecap="round"/>` });
 	const crown = shape(crownD, HAT, { inside: `<path d="${T("M176 10C194 32 212 42 229 42C250 40 268 28 284 6L284 -10L176 -10Z")}" fill="${HAT_D}"/><path d="${T("M292 -10C300 40 306 90 298 140L360 140L360 -10Z")}" fill="${HAT_D}"/><path d="${T("M163 40C156 54 150 66 146 76")}" fill="none" stroke="${HAT_L}" stroke-width="5" stroke-linecap="round"/><path d="${T("M110 78L131 80C160 89 195 94 225 93C255 91 270 83 295 83C310 83 325 86 350 92L350 150L100 150Z")}" fill="${C.red}"/><path d="${T("M296 83C304 100 306 118 302 150L360 150L360 94C330 86 310 83 296 83Z")}" fill="${TIE_D}"/>` + line(T("M127 80C160 89 195 94 225 93C255 91 270 83 295 83C310 83 322 85 337 89")) }) + line(T("M186 27C200 36 214 42 229 42C246 40 262 31 275 20"));
 	const cap = `<g>` + line(T("M218 56L218 8"), OUT * 1.2) + shape(K.ell(...S(218, 2), 9.5), C.red) + shape(T("M95 172C88 98 138 50 218 50C300 50 348 98 344 174C304 154 270 150 220 150C170 150 132 156 95 172Z"), "#f2f5fb", { inside: `<path d="${T("M290 40C330 90 330 130 320 190L370 190L370 40Z")}" fill="#c3cde2"/><path d="${T("M196 40L240 40L242 160L194 160Z")}" fill="${C.red}"/>` })
-		+ shape(T("M124 130C122 102 154 88 218 87C286 87 316 100 318 130C318 146 304 150 292 147C244 138 196 138 150 148C136 151 124 146 124 130Z"), GOLD) + shape(T("M140 128C140 112 166 101 218 100C274 100 300 110 302 128C300 136 296 136 290 134C244 125 198 126 152 136C144 137 140 134 140 128Z"), "#2b78ff", { line: IN, inside: `<path d="${T("M160 126L178 104L196 104L176 130Z")}" fill="${K.WHITE}"/>` }) + `</g>`;
+		+ layer(shape(T("M124 130C122 102 154 88 218 87C286 87 316 100 318 130C318 146 304 150 292 147C244 138 196 138 150 148C136 151 124 146 124 130Z"), GOLD) + shape(T("M140 128C140 112 166 101 218 100C274 100 300 110 302 128C300 136 296 136 290 134C244 125 198 126 152 136C144 137 140 134 140 128Z"), "#2b78ff", { line: IN, inside: `<path d="${T("M160 126L178 104L196 104L176 130Z")}" fill="${K.WHITE}"/>` }), front) + `</g>`;
 	const TH = "#a32a50", TH_D = "#7b1a3b", topper = shape(T("M82 134C92 114 150 106 215 105C290 105 346 112 362 130C370 148 318 160 226 162C130 162 74 152 82 134Z"), TH, { inside: `<path d="${T("M300 90C322 120 312 145 280 175L400 175L400 90Z")}" fill="${TH_D}"/>` })
 		+ shape(T("M142 122C146 80 138 24 130 -10C160 -24 280 -26 316 -14C308 24 300 80 306 120C280 134 170 136 142 122Z"), TH, { inside: `<path d="${T("M276 -40C268 30 266 90 272 150L340 150L340 -40Z")}" fill="${TH_D}"/><path d="${T("M154 4C160 30 163 50 163 72")}" fill="none" stroke="#d2597d" stroke-width="5" stroke-linecap="round"/><path d="${T("M120 84C170 98 270 98 330 82L330 140L120 140Z")}" fill="${GOLD}"/>` + line(T("M120 84C170 98 270 98 330 82")) });
 	const hat = joint(...S(228, 130), { x: p.hatX, y: p.hatY - 7, r: p.hat }, wear(brim + crown, ws[0]) + wear(cap, ws[1]) + wear(topper, ws[2]));
@@ -137,7 +142,9 @@ function draw(q0) {
 	const B = (s) => joint(...PIV, { x: p.bx, y: p.by, r: p.br, sx: p.sx, sy: p.sy }, s);
 	const legB = layer(legs, p.legF > 0.5 ? 0 : 1), legA = layer(legs, p.legF > 0.5 ? 1 : 0);
 	const xray = ({ a, e, w }) => layer(line(`M${P(a)}L${P(e)}L${P(w)}`, 30) + line(`M${P(a)}L${P(e)}L${P(w)}`, OUT, C.cream) + `<path d="${K.ell(...a, 4)}${K.ell(...e, 4)}${K.ell(...w, 4)}" fill="${C.cream}"/>`, p.zap > 0.5 ? 1 : 0);
-	const bodyG = layer(slR, 1 - p.aRf) + xray(armR) + B(farCoat + torso + tieS + nearCoat + zap + backCoat) + legA + layer(slL, p.aLf > 1.5 ? 0 : 1) + xray(armL) + layer(B(collar), p.zap > 0.5 ? 0 : 1) + layer(handL, p.aLf > 0.5 ? 0 : 1) + B(headG) + layer(slL, p.aLf > 1.5 ? 1 : 0) + layer(handL, p.aLf > 0.5 ? 1 : 0) + layer(slR, p.aRf) + mag + handR;
+	const fore = (arm, sl, from) => { const f = K.place({ x: arm.e[0], y: arm.e[1], r: arm.angle }); return shape(K.tp(f, `M${from} -19L${from} 19L56 19L56 -19Z`), "none", { inside: sl, line: 0 }); };
+	const foreL = p.aLf < 1.5 && (p.aLf > 0.5 || k.overHeadL) ? 1 : 0, handF = foreL || p.aLf > 0.5 ? 1 : 0, foreR = k.overHead ? 1 : 0;
+	const bodyG = layer(slR, 1 - p.aRf) + xray(armR) + B(farCoat + torso + tieS + nearCoat + zap + backCoat) + legA + layer(B(tail(p)), 1 - front) + layer(slL, p.aLf > 1.5 ? 0 : 1) + xray(armL) + layer(B(collar), p.zap > 0.5 ? 0 : 1) + layer(handL, 1 - handF) + B(headG) + layer(fore(armL, slL, -20), foreL * (p.zap > 0.5 ? 0 : 1)) + layer(slL, p.aLf > 1.5 ? 1 : 0) + layer(handL, handF) + layer(fore(armR, slR, 22), foreR * (p.zap > 0.5 ? 0 : 1)) + layer(slR, p.aRf) + mag + handR;
 	const tailG = B(tail(p));
 	/* effects */
 	const top = k.root(k.inB(...k.inHead(...S(228, 0)))), L = k.root([lx, ly]);
@@ -148,7 +155,7 @@ function draw(q0) {
 	const sx0 = 200 + p.x + p.bx, streak = K.swoosh(sx0, 205 + p.y, { r: 118, ry: 24, a0: p.swA, a1: p.swA + 150, op: p.sw, width: 20 }) + K.swoosh(sx0, 292 + p.y, { r: 98, ry: 20, a0: p.swA + 170, a1: p.swA + 330, op: p.sw, width: 17 });
 	const fx = K.glint(...L, { t: p.gl, rot: p.glR, R: 40 }) + flash + streak + K.orbit(top[0], top[1] + 4, { op: p.stars, phase: p.starP, rx: 76 }) + K.zzz(top[0] + 74, top[1] + 10, { op: p.zzz, t: p.zt })
 		+ K.sparks(200 + p.x, 205 + p.y, { op: p.sparks, phase: p.sparkP, r: 148, ry: 148 }) + K.qmark(top[0] + 100, top[1] - 10, { op: p.q, s: 1.8, r: 14 });
-	return K.shadow(203 + p.x + p.bx * 0.4, 361, { rx: 74, lift: -p.y }) + joint(...PIV, { x: p.x, y: p.y, r: p.r }, joint(200, 215, { r: p.tumble, sx: p.tw }, layer(tailG, front) + legB + bodyG + layer(tailG, 1 - front))) + fx;
+	return K.shadow(203 + p.x + p.bx * 0.4, 361, { rx: 74, lift: -p.y }) + joint(...PIV, { x: p.x, y: p.y, r: p.r }, joint(200, 215, { r: p.tumble, sx: p.tw }, layer(tailG, front) + legB + bodyG)) + fx;
 }
 
 export { skeleton };
@@ -233,7 +240,7 @@ const SWAP = { eLx: 11, eLy: 37, eRx: -7, eRy: 39, nx: -32, ny: -36, mx: -20, my
 clips.hitSwap = mk(1.4, {}, [
 	[0.1, { sy: 0.93, sx: 1.05, lidL: 1, lidR: 1, mw: 16, mc: -0.2, ms: 0, hy: 3, hatY: 5 }], [0.13, { eLx: 0, eLy: 0, eRx: 0, eRy: 0, nx: 0, ny: 0, mx: 0, my: 0 }], [0.133, SWAP, "hold"],
 	[0.22, { sy: 1.04, sx: 0.97, lidL: 0, lidR: 0, pr: 0.45, px: 0, hy: -2, hatY: -10, mw: 24, mo: 0.4, mc: -0.3, bLy: -2, bRy: -5, bLr: -10, bRr: 14 }, "backOut"], [0.28, { q: 0, sy: 1, sx: 1 }], [0.36, { q: 1, hatY: 0 }, "backOut"],
-	[0.3, { px: 0, py: 0, hr: 0, bx: 0, br: 0, ny: -36 }], [0.44, { bx: 7, br: 5 }, "backOut"], [0.48, { px: 0.8, hr: 7 }, "backOut"], [0.52, { ny: -40 }], [0.57, { ny: -35, px: 0.8, hr: 7, bx: 7, br: 5 }], [0.62, { ny: -40 }], [0.7, { ny: -36, bx: -8, br: -6 }, "backOut"], [0.74, { px: -0.8, hr: -8 }, "backOut"], [0.88, { px: -0.8, hr: -8, bx: -8, br: -6 }],
+	[0.3, { px: 0, py: 0, hr: 0, bx: 0, br: 0, ny: -36 }], [0.44, { bx: 7, br: 5 }, "backOut"], [0.48, { px: 0.8, hr: 7 }, "backOut"], [0.52, { ny: -40 }], [0.57, { ny: -35, px: 0.8, hr: 7, bx: 7, br: 5 }], [0.62, { ny: -40 }], [0.7, { ny: -36 }], [0.76, { bx: -8, br: -6 }], [0.78, { px: -0.8, hr: -8 }], [0.88, { px: -0.8, hr: -8, bx: -8, br: -6 }],
 	[0.4, { aLx: 150, aLy: 300, hLr: 0 }], [0.54, { aLx: 116, aLy: 268, hL: H.splay, hLr: 0, aRx: 296, aRy: 250, bLy: -5, bRy: -8, hy: 2 }, "backOut"], [0.68, { aLx: 120, aLy: 276, aRx: 292, aRy: 260 }], [0.8, { aLx: 114, aLy: 266, aRx: 296, aRy: 250, mo: 0.45, mw: 24 }],
 	[0.88, pin("lidL", "lidR", "sy", "sx", "hy")], [0.96, { sy: 0.92, sx: 1.06, lidL: 1, lidR: 1, hr: 0, bx: 0, br: 0, q: 1, mo: 0, hy: 4, hatY: 5, ...SWAP }], [0.99, { eLx: 0, eLy: 0, eRx: 0, eRy: 0, nx: 0, ny: 0, mx: 0, my: 0, q: 0 }, "hold"],
 	[1.08, { sy: 1.04, sx: 0.97, lidL: 0, lidR: 0, hy: 0, hatY: -8, px: 0.35, pr: 0.55, mw: 25, mc: 0.3, aLx: 124, aLy: 280 }, "backOut"], [1.2, { sy: 1, sx: 1, hatY: 0, px: -0.3, lidL: 0.16, lidR: 0.05 }], [1.24, { hL: H.fist }], [1.32, { ms: 1, mc: 0.8 }],
@@ -241,18 +248,18 @@ clips.hitSwap = mk(1.4, {}, [
 
 /* Dazzled by their own trick: eyes screwed shut, glove over one eye, glass held up as a shield, hat ducked low. A peek, too bright, and a blink. */
 clips.hitSpotlight = mk(1.5, { shake: [{ p: "bx", t0: 0.3, t1: 0.78, amp: 1.1, hz: 9 }] }, [
-	[0.06, { ouch: 1, ms: 0, mc: -0.7, aLf: 1 }, "hold"], [0.08, { bx: -8, br: -5, sy: 0.95, sx: 1.04, hr: -5, mo: 0.8, mw: 28, teeth: 1, hatY: 5, aLx: 98, aLy: 258, hL: H.flat, hLr: 20, aRx: 292, aRy: 240, hRr: 0 }, "out"], [0.08, { aLs: -1 }, "hold"],
+	[0.06, { ouch: 1, ms: 0, mc: -0.7, aLf: 1 }, "hold"], [0.08, { bx: -8, br: -5, sy: 0.95, sx: 1.04, hr: -5, mo: 0.8, mw: 28, teeth: 1, hatY: 5, aLx: 98, aLy: 258, hL: H.flat, hLr: 20, aRx: 292, aRy: 240, hRr: 0 }, "out"], [0.013, { aLs: "=" }], [0.147, { aLs: -1 }, "line"],
 	[0.22, { bx: -14, br: -8, hr: -7, aLx: 152, aLy: 194, hLr: 40, aRx: 284, aRy: 206, hRr: -20, mg: 16, hatY: 9, sy: 0.98, sx: 1.01, tail: -24, gl: 0 }, "backOut"], [0.3, { gl: 1, glR: 0 }], [0.72, { gl: 0.7, glR: 90, mo: 0.6 }], [0.8, { gl: 0, bx: -14, br: -8, hr: -7, aLx: 152, aLy: 194, hatY: 9 }],
 	[0.82, { ouch: 0 }, "hold"], [0.82, { lidL: 1, lidR: 1, pr: 0.55 }], [0.94, { lidR: 0.22, low: 0.12, pr: 0.44, px: 0.8, aRx: 294, aRy: 236, hr: -2, mo: 0.2, mw: 20, teeth: 0, hatY: 3 }, "backOut"], [1.08, { lidR: 0.22, low: 0.12, lidL: 1, aLx: 142, aLy: 200, aRx: 294, aRy: 238, hLr: 36 }],
-	[1.2, { aLx: 98, aLy: 268, lidL: 0.6, lidR: 1, bx: -4, br: -2, hLr: 0 }], [1.2, { aLs: 1, aLf: 0 }, "hold"], [1.24, { hL: H.fist }], [1.28, { lidL: 1, lidR: 1, low: 0 }], [1.34, { lidL: 0.3, lidR: 0.3, mo: 0, mc: 0, hr: 0 }], [1.4, { lidL: 1, lidR: 1 }],
+	[1.2, { aLx: 98, aLy: 268, lidL: 0.6, lidR: 1, bx: -4, br: -2, hLr: 0 }], [1.133, { aLs: "=" }], [1.267, { aLs: 1 }, "line"], [1.2, { aLf: 0 }, "hold"], [1.24, { hL: H.fist }], [1.28, { lidL: 1, lidR: 1, low: 0 }], [1.34, { lidL: 0.3, lidR: 0.3, mo: 0, mc: 0, hr: 0 }], [1.4, { lidL: 1, lidR: 1 }],
 ]);
 
 /* Shocked: bones flash, the tail puffs up like a bottle brush, the hat hovers and rattles. Then a fizzle: all of it sags. */
 const jA = { aLx: 106, aLy: 226, aRx: 294, aRy: 272, br: -5, hr: 5, fLx: 168, fRx: 240 }, jB = { aLx: 110, aLy: 286, aRx: 298, aRy: 224, br: 5, hr: -5, fLx: 182, fRx: 228 };
 clips.hitJitter = mk(1.3, { shake: [{ p: "x", t0: 0.06, t1: 0.84, amp: 3, hz: 15, phase: 1.57 }] }, [
 	[0.05, { y: -8, sy: 1.07, sx: 0.95, puff: 1, tail: 10, hL: H.splay, hLr: 0, hRr: 0, lidL: 0, lidR: 0, pr: 0.28, px: 0, mo: 0.8, teeth: 1, mw: 32, mc: -0.3, ms: 0, bLy: -4, bRy: -5, sparks: 1, sparkP: 0, ear: 12, hatY: -22 }, "out"],
-	...[0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const t = 0.06 + i * 0.115, a = { ...(i % 2 ? jB : jA), hatY: i % 2 ? -26 : -16, hat: i % 2 ? 9 : -9 }; return [[+t.toFixed(3), a, "out"], [+(t + 0.07).toFixed(3), a]]; }), [0.034, { aLx: 98, aLy: 264 }, "line"], [0.034, { aLs: -1 }, "hold"], ...flashes("zap"),
-	[0.84, { y: -8, sy: 1.07, sx: 0.95, puff: 1, sparks: 1, sparkP: 260, tail: 10, ...pin("lidL", "lidR", "pr", "mo", "mw", "teeth", "mc", "bLy", "bRy", "ear", "cross", "bLr", "bRr") }, "line"], [0.88, { sparks: 0, aLx: 98, aLy: 268 }], [0.88, { aLs: 1 }, "hold"], [0.9, { sparkP: 0 }, "hold"],
+	...[0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const t = 0.06 + i * 0.115, a = { ...(i % 2 ? jB : jA), hatY: i % 2 ? -26 : -16, hat: i % 2 ? 9 : -9 }; return [[+t.toFixed(3), a, "out"], [+(t + 0.07).toFixed(3), a]]; }), [0.034, { aLx: 98, aLy: 264 }, "line"], [0.001, { aLs: "=" }], [0.101, { aLs: -1 }, "line"], ...flashes("zap"),
+	[0.84, { y: -8, sy: 1.07, sx: 0.95, puff: 1, sparks: 1, sparkP: 260, tail: 10, ...pin("lidL", "lidR", "pr", "mo", "mw", "teeth", "mc", "bLy", "bRy", "ear", "cross", "bLr", "bRr") }, "line"], [0.88, { sparks: 0, aLx: 98, aLy: 268 }], [0.813, { aLs: "=" }], [0.947, { aLs: 1 }, "line"], [0.9, { sparkP: 0 }, "hold"],
 	[0.96, { y: 0, sy: 0.91, sx: 1.07, puff: 0, br: 5, hr: 9, hy: 5, hatY: 12, hat: 8, aLx: 138, aLy: 312, aRx: 270, aRy: 306, mg: 34, hL: H.open, lidL: 0.65, lidR: 0.55, pr: 0.5, cross: 0.4, mo: 0.3, mw: 18, mc: -0.4, teeth: 0, fLx: 179, fRx: 232, tail: 30, tailC: 24, bLr: -14, bRr: 16, bLy: 1, bRy: 0, ear: -14 }, "in"],
 	[1.12, { sy: 0.92, sx: 1.06, br: 5, hr: 9, hatY: 12, hat: 8, cross: 0.4, lidL: 0.65, lidR: 0.55, tail: 30, aLx: 138, aLy: 312, aRx: 270, aRy: 306, mo: 0.2 }], [1.18, { hL: H.fist }],
 ]);
@@ -260,8 +267,8 @@ clips.hitJitter = mk(1.3, { shake: [{ p: "x", t0: 0.06, t1: 0.84, amp: 3, hz: 15
 /* Case closed: thrown up, lands sitting, and the hat comes down last, right over the eyes. One finger lifts the thought: good game (thumb up). */
 clips.defeat = mk(1.8, { hold: true }, [
 	[0.05, { ouch: 1, ms: 0 }, "hold"], [0.06, { bx: -10, br: -6, sx: 1.1, sy: 0.9, mo: 1, mc: -0.8, mw: 30, teeth: 1, hL: H.splay, hLr: 0, hRr: 0, aLx: 98, aLy: 262, aRx: 294, aRy: 250, x: 0, y: 0, by: 0, hatX: 0, hatY: 0, hat: 0 }, "out"],
-	[0.26, { y: -52, br: -12, bx: 0, sx: 0.95, sy: 1.05, aLx: 104, aLy: 232, aRx: 296, aRy: 226, fLx: 190, fLy: 354, fLr: -24, fRx: 246, fRy: 348, fRr: -34, hatY: -30, hat: -18, tail: -26 }, "out"], [0.24, { aLs: -1 }, "hold"], [0.3, { ouch: 0 }, "hold"], [0.3, { lidL: 0, lidR: 0, pr: 0.3, mo: 1, mw: 22, mc: 0, teeth: 0, dizzy: 0 }], [0.05, pin("fLx", "fLy", "fLr", "fRx", "fRy", "fRr")], [0.88, { stars: 0 }],
-	[0.5, { y: 0, x: -14, by: 6 }, "in"], [0.52, { legF: 1 }, "hold"], [0.52, { by: 32, sy: 0.93, sx: 1.06, br: -5, bx: -14, fLx: 214, fLy: 356, fLr: -62, fRx: 258, fRy: 354, fRr: -70, hy: 4, hatY: -62, hat: 14, aLx: 108, aLy: 274, aRx: 290, aRy: 266, tail: 6 }, "in"], [0.46, { aLs: 1 }, "hold"],
+	[0.26, { y: -52, br: -12, bx: 0, sx: 0.95, sy: 1.05, aLx: 104, aLy: 232, aRx: 296, aRy: 226, fLx: 190, fLy: 354, fLr: -24, fRx: 246, fRy: 348, fRr: -34, hatY: -30, hat: -18, tail: -26 }, "out"], [0.173, { aLs: "=" }], [0.307, { aLs: -1 }, "line"], [0.3, { ouch: 0 }, "hold"], [0.3, { lidL: 0, lidR: 0, pr: 0.3, mo: 1, mw: 22, mc: 0, teeth: 0, dizzy: 0 }], [0.05, pin("fLx", "fLy", "fLr", "fRx", "fRy", "fRr")], [0.88, { stars: 0 }],
+	[0.5, { y: 0, x: -14, by: 6 }, "in"], [0.52, { legF: 1 }, "hold"], [0.52, { by: 32, sy: 0.93, sx: 1.06, br: -5, bx: -14, fLx: 214, fLy: 356, fLr: -62, fRx: 258, fRy: 354, fRr: -70, hy: 4, hatY: -62, hat: 14, aLx: 108, aLy: 274, aRx: 290, aRy: 266, tail: 6 }, "in"], [0.393, { aLs: "=" }], [0.527, { aLs: 1 }, "line"],
 	[0.62, { by: 26, sy: 1.02, sx: 0.98, y: -5, hy: -2, hatY: -56 }, "out"], [0.72, { by: 32, sy: 0.96, sx: 1.03, y: 0, hy: 2 }, "in"], [0.84, { hatY: 24, hat: 9, hy: 6, sy: 0.95 }, "in"], [0.92, { hatY: 13, hat: 6, hy: 0, sy: 1, sx: 1 }, "out"], [1.02, { hatY: 20, hat: 10 }],
 	[0.84, { dizzy: 1, pr: 0.5, mo: 1, mw: 22 }], [0.96, { stars: 1, mo: 0.35, mc: 0.7, mw: 26, ms: -1, bLr: -12, bRr: 14, bLy: 2, bRy: 2 }], [0.6, { spin: 0, starP: 0 }], [1.8, { spin: -1200, starP: 520 }, "out"],
 	[1.0, { aLx: 122, aLy: 304, aRx: 280, aRy: 306, mg: 34, br: -4, hr: 0, tail: 14, tailC: -26 }], [1.16, { hr: 7, br: -1 }], [1.38, { hr: -6, br: -6, aLx: 122, aLy: 304 }], [1.44, { tail: 14, tailC: -26 }], [1.52, { hL: H.thumb }], [1.62, { aLx: 98, aLy: 250, hLr: 10, hr: 3, br: -4, tail: -34, tailC: -8 }, "backOut"], [1.8, { hr: 5, hatY: 22 }],
@@ -270,20 +277,20 @@ clips.defeat = mk(1.8, { hold: true }, [
 const low = { sy: 0.9, sx: 1.09, y: 0, br: 0, hr: 0, hy: 2, aLx: 142, aLy: 298, aLs: 1, aRx: 286, aRy: 284, hL: H.fist, hLr: 0, aLf: 0, mo: 0.5, mc: 1, teeth: 1, mw: 28, ms: 0, lidL: 0, lidR: 0, low: 0.1, bLy: -2, bRy: -4, fLx: 179, fRx: 232, fLy: 360, fRy: 360, fLr: 0, fRr: 0, tail: 14, tailC: 0, mg: 22, hRr: 6 };
 clips.cheer = mk(1.2, { loop: true }, [
 	[0, low],
-	[0.1, { sy: 1.1, sx: 0.93, y: -10, aLx: 92, aLy: 262, aRx: 304, aRy: 238, fLy: 360, fRy: 360, aLf: 1 }, "in"], [0.1, { aLs: -1 }, "hold"],
+	[0.1, { sy: 1.1, sx: 0.93, y: -10, aLx: 92, aLy: 262, aRx: 304, aRy: 238, fLy: 360, fRy: 360, aLf: 1 }, "in"], [0.033, { aLs: "=" }], [0.167, { aLs: -1 }, "line"],
 	[0.34, { y: -46, sy: 1.02, sx: 0.98, aLx: 113, aLy: 210, hL: H.splay, aRx: 296, aRy: 208, hRr: -8, mg: 30, fLx: 168, fLy: 352, fRx: 246, fRy: 348, fLr: 20, fRr: -22, low: 0.56, lidL: 1, lidR: 1, mo: 0.95, teeth: 0, hr: -5, br: -3, tail: -24, tailC: -20 }, "out"],
 	[0.56, { y: 0, sy: 1.05, sx: 0.95, fLx: 179, fRx: 232, fLy: 360, fRy: 360, fLr: 0, fRr: 0, br: 1, hr: 0 }, "in"],
 	[0.63, { sy: 0.88, sx: 1.12, aLx: 110, aLy: 226, aRx: 298, aRy: 226, hy: 3 }, "out"],
-	[0.78, { sy: 1.04, sx: 0.97, low: 0.14, lidL: 0, lidR: 0, aLx: 114, aLy: 212, aRx: 298, aRy: 212, hr: 5, br: 3, mo: 0.7, teeth: 1, tail: 20 }], [0.95, { aLx: 109, aLy: 232, aRx: 302, aRy: 236, hr: -3, br: -2, sy: 0.98, sx: 1.02, aLf: 1 }], [1.06, { aLf: 0, aLs: 1 }, "hold"], [1.06, { aLx: 98, aLy: 276 }], [1.1, { hL: H.fist }],
+	[0.78, { sy: 1.04, sx: 0.97, low: 0.14, lidL: 0, lidR: 0, aLx: 114, aLy: 212, aRx: 304, aRy: 220, hr: 3, br: 3, mo: 0.7, teeth: 1, tail: 20 }], [0.95, { aLx: 109, aLy: 232, aRx: 302, aRy: 236, hr: -3, br: -2, sy: 0.98, sx: 1.02, aLf: 1 }], [0.993, { aLs: "=" }], [1.127, { aLs: 1 }, "line"], [1.06, { aLf: 0 }, "hold"], [1.06, { aLx: 98, aLy: 276 }], [1.1, { hL: H.fist }],
 	[1.2, low],
 ]);
 
 /* Explaining the case: the glass taps out each point, an open hand for "aha", a tilt of the head to check that you follow. */
 clips.talk = mk(1.0, { loop: true }, [
-	[0, { mo: 0.15, mw: 25, mc: 0.8, hr: 0, aRx: 292, aRy: 268, mg: 28, bLy: 0, bRy: -1, aLx: 171, aLy: 306, hLr: -6, sy: 1, sx: 1, tail: 0, bx: 0, br: 0 }], [0.18, { bx: 6, br: 4 }, "out"], [0.32, { bx: 3, br: 2 }], [0.4, { bx: 6, br: 4 }, "out"], [0.52, { bx: -7, br: -5 }, "out"], [0.78, { bx: -6, br: -4 }],
+	[0, { mo: 0.15, mw: 25, mc: 0.8, hr: 0, aRx: 292, aRy: 268, mg: 28, bLy: 0, bRy: -1, aLx: 171, aLy: 306, hLr: -6, sy: 1, sx: 1, tail: 0, bx: 0, br: 0 }], [0.18, { bx: 6, br: 4 }, "out"], [0.32, { bx: 3, br: 2 }], [0.38, { bx: 5, br: 4 }], [0.62, { bx: -7, br: -5 }], [0.78, { bx: -6, br: -4 }],
 	[0.08, { mo: 0.65, mw: 23 }], [0.2, { mo: 0.1, mw: 26 }], [0.3, { mo: 0.75, mw: 22 }], [0.42, { mo: 0.12, mw: 26 }], [0.55, { mo: 0.6, mw: 24 }], [0.66, { mo: 0.15 }], [0.78, { mo: 0.5, mw: 24 }], [0.92, { mo: 0.15, mw: 25 }],
 	[0.14, { aRx: 296, aRy: 256, mg: 18, hr: -3 }, "out"], [0.24, { aRx: 295, aRy: 278, mg: 34, hr: 3, sy: 0.98, sx: 1.015 }, "backOut"], [0.36, { aRx: 296, aRy: 258, mg: 20 }], [0.46, { aRx: 295, aRy: 278, mg: 34, sy: 1, sx: 1 }, "backOut"],
-	[0.36, { aLx: 171, aLy: 306, hLr: -6, bLy: 0, bRy: -1 }], [0.42, { hL: H.splay }], [0.45, { aLx: 98, aLy: 264, hLr: 0 }], [0.45, { aLs: -1, aLf: 1 }, "hold"], [0.56, { aLx: 116, aLy: 228, hLr: 14, hr: 4, bLy: -4, bRy: -5, tail: -14 }, "backOut"], [0.66, { aLy: 234 }], [0.76, { aLx: 116, aLy: 228, hLr: 14, hr: 4, bLy: -3, bRy: -4 }], [0.86, { aLx: 98, aLy: 268, hLr: 0 }], [0.86, { hL: H.fist, aLs: 1, aLf: 0 }, "hold"],
+	[0.36, { aLx: 171, aLy: 306, hLr: -6, bLy: 0, bRy: -1 }], [0.42, { hL: H.splay }], [0.45, { aLx: 98, aLy: 264, hLr: 0 }], [0.383, { aLs: "=" }], [0.517, { aLs: -1 }, "line"], [0.45, { aLf: 1 }, "hold"], [0.56, { aLx: 116, aLy: 228, hLr: 14, bLy: -4, bRy: -5, tail: -14 }], [0.64, { hr: 4 }], [0.66, { aLy: 234 }], [0.76, { aLx: 116, aLy: 228, hLr: 14, hr: 4, bLy: -3, bRy: -4 }], [0.86, { aLx: 98, aLy: 268, hLr: 0 }], [0.793, { aLs: "=" }], [0.927, { aLs: 1 }, "line"], [0.86, { hL: H.fist, aLf: 0 }, "hold"],
 	...blink(0.66),
 ]);
 

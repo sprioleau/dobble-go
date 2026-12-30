@@ -85,7 +85,7 @@ function twin(p, S, G) {
 	const cloakD = K.tp((x, y) => { const q = at(x, y), wy = toWorld(...toRoot(...q))[1]; return y > 0 && wy > 359 ? [q[0], q[1] - (wy - 359) / g("sy")] : q; }, "M0 -34L-40 -22C-62 6 -72 46 -68 80C-54 90 -36 88 -24 80C-10 88 10 88 24 80C36 88 54 90 68 80C72 46 62 6 40 -22Z");
 	const cloak = shape(cloakD, "#8a5cf0", { inside: `<path d="${T("M30 -40L90 -40L90 100L44 100C56 50 50 10 30 -40Z")}" fill="#6d3fd6"/>` });
 	const cloakB = `<g opacity="${n(bk)}">` + shape(cloakD, "#6d3fd6", { inside: `<path d="${T("M-24 -10C-30 30 -34 60 -34 84M24 -10C30 30 34 60 34 84")}" fill="none" stroke="#5a2fc0" stroke-width="${IN}"/>` }) + `</g>`;
-	const bodyG = joint(cx, GROUND, body, `<g opacity="${1 - fL}">${aLsvg}</g><g opacity="${1 - fR}">${aRsvg}</g>` + shape(d, o.col, { inside }) + wear(dimple, own) + backV + zap + wear(kerchief + sailor, w1) + wear(cloakB + wizard, w2) + face + `<g opacity="${fL}">${aLsvg}</g><g opacity="${fR}">${aRsvg}</g>` + gL + gR);
+	const bodyG = joint(cx, GROUND, body, `<g opacity="${1 - fL}">${aLsvg}</g><g opacity="${1 - fR}">${aRsvg}</g>` + shape(d, o.col, { inside }) + wear(dimple, own && S === "B" ? 1 : 0) + backV + zap + wear(kerchief + sailor, w1) + wear(cloakB + wizard, w2) + face + `<g opacity="${fL}">${aLsvg}</g><g opacity="${fR}">${aRsvg}</g>` + gL + gR);
 	const top = toWorld(...toRoot(cx, cy - 43)), head = toWorld(...toRoot(cx, cy - 56));
 	const fx = K.orbit(head[0], head[1] - 6, { op: g("stars"), phase: g("starP"), rx: 48, ry: 11 }) + K.zzz(head[0] + (S === "A" ? -46 : 46), head[1] + 2, { op: g("zzz"), t: g("zt"), dir: S === "A" ? -1 : 1 })
 		+ K.qmark(head[0] + (S === "A" ? -50 : 50), head[1] + 4, { op: g("q"), s: 1.5, r: S === "A" ? -14 : 14 });

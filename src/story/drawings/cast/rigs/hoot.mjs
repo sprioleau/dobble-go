@@ -56,7 +56,12 @@ function pinwheel(x, y, spin, s, op) {
 }
 /** Where everything is, before the whole-figure move. Everything that draws or checks uses this. */
 function skeleton(p) {
-	const body = { x: p.bx, y: p.by, r: p.br, sx: p.sx, sy: p.sy }, T = K.through(...PIV, body), ct = cos(p.turn), k = p.wrap ? (ct < 0 ? -1 : 1) * Math.max(0.68, Math.abs(ct)) : 1, front = [sin(p.turn) > 0.42 || p.aLf ? 1 : 0, sin(p.turn) < -0.42 || p.aRf ? 1 : 0];
+	const body = { x: p.bx, y: p.by, r: p.br, sx: p.sx, sy: p.sy };
+	/* planted feet stay planted: when a leg cannot reach, the body sinks until it can (fades out as he leaves the ground) */
+	{ const T0 = K.through(...PIV, body), reach = (THIGH + SHIN) * 0.99; let drop = 0;
+		for (const [hx, x, y, r] of [[178, p.fLx, p.fLy, p.fLr], [228, p.fRx, p.fRy, p.fRr]]) { const h = T0(hx, 284), a = K.place({ x, y, r })(0, -14); drop = Math.max(drop, a[1] - h[1] - Math.sqrt(Math.max(0, reach ** 2 - (a[0] - h[0]) ** 2))); }
+		body.y += drop * K.clamp(1 + p.y / 14); }
+	const T = K.through(...PIV, body), ct = cos(p.turn), k = p.wrap ? (ct < 0 ? -1 : 1) * Math.max(0.68, Math.abs(ct)) : 1, front = [sin(p.turn) > 0.42 || p.aLf ? 1 : 0, sin(p.turn) < -0.42 || p.aRf ? 1 : 0];
 	const arm = (s, u, e, h) => {
 		const fr = front[s < 0 ? 0 : 1], sc = s * ct, ins = 0.73 - 0.4 * Math.min(0.5, Math.abs(sin(p.turn))), S = T(200 + SHX * (fr ? Math.max(-ins, Math.min(ins, sc)) : sc), SHY + (fr && !p.wrap ? 12 + 14 * p.aLf : 0)), a = u + p.br, go = (P, ang, l) => [P[0] + l * cos(ang) * k, P[1] + l * sin(ang)], E = go(S, a, UP), W = go(E, a + e, FORE);
 		const dir = Math.atan2(W[1] - E[1], W[0] - E[0]) * 180 / Math.PI, r = dir + h, H = K.place({ x: W[0], y: W[1], r });
@@ -98,7 +103,7 @@ function draw(p) {
 		const th = (gr) => feather(f, ...thB, h.t[0], h.t[1], 5.6, gr);
 		const seams = [0, 1].map((i) => { const m = (h.f[i][0] + h.f[i + 1][0]) / 2, y = i ? 4.4 : -4.4; return `M${K.tp(f, `${22} ${y}`)}L${K.tp(f, `${22 + 6 * cos(m)} ${y + 6 * sin(m)}`)}`; }).join("");
 		const band = K.tp(f, "M-9 -12.5C-6 -14 1 -14 4 -13C6 -6 6 6 4 13C1 14 -6 14 -9 12.5C-7 5 -7 -5 -9 -12.5Z");
-		const over = (p.aLf && p.aRf) || w2 ? 1 : 0; // wings over the eyes: the shoulder is a closed round shape, like a folded wing
+		const over = 1; // wings over the eyes: the shoulder is a closed round shape, like a folded wing
 		return `<path d="${K.ell(a.S[0], a.S[1], AW[0] + g)}" fill="${INK}" opacity="${front && over ? 1 : 0}"/>` + ink(taper(a.S, a.E, a.W, AW, g)) + ink(all(g / HS)) + ink(palm(g / HS))
 			+ col(taper(a.S, a.E, a.W, AW, -g)) + col(taper(a.S, a.E, a.W, AW, -g, 1), SLV_D) + col(all(-g / HS), K.WHITE) + col(palm(-g / HS), K.WHITE)
 			+ `<path d="${K.ell(a.S[0], a.S[1], over ? AW[0] - g : AW[0] + g + 0.6)}" fill="${SLV}" opacity="${front ? 1 : 0}"/>`
@@ -143,29 +148,29 @@ function draw(p) {
 	const bellyOn = c > -0.2 ? 1 : 0, SC = [C.green, "#01605a"], JK = [C.brown, "#8c4500", "#cf7a1c"];
 	const scarf = wear(shape("M80 200C130 247 270 247 320 200L320 228C270 275 130 275 80 228Z", SC[0]) + `<path d="M258 232L310 196L310 238L258 262Z" fill="${SC[1]}"/>` + line("M80 213C130 260 200 262 232 252")
 		+ layer(shape(G("M230 258L257 254L268 294L238 299Z"), SC[0]) + `<path d="${G("M235.5 281L262.5 277L265 286L237 290Z")}" fill="${C.yellow}"/>` + shape(G("M226 243C238 236 254 238 260 246C263 257 255 266 243 267C231 267 222 255 226 243Z"), SC[0]), bellyOn), w1);
-	const jacket = wear(layer(shape(G("M80 204C110 236 140 246 164 246C170 268 172 290 170 330L80 330Z"), JK[0]) + shape(G("M320 204C296 236 272 246 248 246C242 268 240 290 242 330L320 330Z"), JK[1])
-		+ shape(G("M80 196C130 243 270 243 320 196L320 224C298 246 274 255 252 257L236 279L206 255L176 279L160 257C136 255 104 246 80 224Z"), "#ffe9c2"), bellyOn)
-		+ layer(shape("M80 212C130 250 270 250 320 212L320 330L80 330Z", JK[0]) + shape("M80 196C130 243 270 243 320 196L320 224C270 270 130 270 80 224Z", "#ffe9c2"), 1 - bellyOn), w2);
+	/* the jacket and its collar go all the way round; the open front and the two collar points turn with him */
+	const jacket = wear(shape("M80 204C130 248 270 248 320 204L320 330L80 330Z", JK[0]) + `<path d="M330 212L330 320L190 320C246 306 274 272 280 236Z" fill="${JK[1]}"/>` + layer(shape(G("M160 240L254 240C244 268 240 290 242 330L170 330C172 290 170 268 160 240Z"), BELLY) + shape(G("M152 236L258 236L254 256L236 281L206 254L176 281L158 256Z"), "#ffe9c2"), c > -0.6 ? 1 : 0)
+		+ `<path d="M80 196C130 243 270 243 320 196L320 220C270 267 130 267 80 220Z" fill="#ffe9c2"/>` + line("M80 196C130 243 270 243 320 196", OUT) + line("M80 220C100 238 126 248 152 253", OUT) + line("M320 220C300 238 278 248 256 253", OUT) + layer(line("M152 253C186 258 222 258 256 253", OUT), c > 0.55 ? 0 : 1), w2);
 	const capTop = `L${V(...hL[0])}C${V(ex(128), 108)} ${V(ex(146), 100)} ${V(...hL[6])}C${V(ex(186), 70)} ${V(ex(214), 70)} ${V(...hR[0])}C${V(ex(254), 100)} ${V(ex(272), 108)} ${V(...hR[6])}`, capP = (d, o) => `<path d="${d}" fill="${JK[0]}" stroke="${INK}" stroke-width="${OUT}" stroke-linejoin="round" opacity="${o}"/>`;
-	const cap = wear(capP(`M80 208${capTop}L320 208${G("C296 210 282 194 281 168C278 140 250 128 206 128C162 128 130 140 128 168C128 194 112 210 88 208")}Z`, facing) + capP(`M80 200${capTop}L320 222C270 262 130 262 80 222Z`, 1 - facing)
+	const cap = wear(capP(`M80 208${capTop}L320 208${G("C296 210 282 194 281 168C278 140 250 128 206 128C162 128 130 140 128 168C128 194 112 210 88 208")}Z`, facing) + capP(`M80 200${capTop}L320 202C270 249 130 249 80 202Z`, 1 - facing)
 		+ `<path d="M96 142C140 98 266 98 306 142" fill="none" stroke="${INK}" stroke-width="13"/><path d="M96 142C140 98 266 98 306 142" fill="none" stroke="${JK[2]}" stroke-width="8"/>`, w2);
 	/* one frame: all the ink first, then all the gold */
 	const ringD = (x, y, rx, ry, r) => K.ell(globe(x), y, Math.max(1, rx * Math.max(0, wide(x))), ry, r), specs = ringD(174, 179 + p.eLy, 31, 34.5, -3) + ringD(236, 178 + p.eRy, 29.5, 33.5, 3) + F(`M199 ${n(161 + eyY)}Q205.5 ${n(153 + eyY)} 212 ${n(161 + eyY)}`);
 	const glasses = wear(layer(line(specs, 9.8) + line(specs, 4.6, C.yellow), facing), w1);
+	const lens = (x) => { const w = cos(p.turn + (x - 204) * 0.5) / 1, gx = globe(x, p.turn); return layer(shape(K.ell(gx, 106, Math.max(1, 27 * w), 19), C.cream) + shape(K.ell(gx, 106, Math.max(1, 20 * w), 13), C.sky) + line(`M${V(gx - 10 * w, 107)}L${V(gx - 3 * w, 99)}`, 4, "#ffffff"), w > 0.15 ? 1 : 0); };
+	const goggles = wear(lens(174) + lens(234), w2);
+	const clothes = scarf + jacket + cap + goggles + wear(`<path d="${bandD}" fill="${BAND}"/><path d="${bandShade}" fill="${BAND_D}"/>` + line("M90 156C130 126 160 121 204 121C248 121 276 126 312 156") + line("M90 140C130 109 160 104 204 104C248 104 276 111 312 140"), own);
 	const inside = `<path d="M330 90L330 320L170 320C240 306 276 262 280 204C282 170 276 140 262 112L300 40Z" fill="${FUR_D}"/>`
 		+ `<path d="${`M${V(...hp(-1, 84, 104, 0.1))}L${V(...hp(-1, 110, 72, 0.7))}M${V(...hp(1, 84, 104, 0.1))}L${V(...hp(1, 110, 72, 0.7))}`}" fill="none" stroke="${FUR_L}" stroke-width="6" stroke-linecap="round"/>`
 		+ `<path d="M113 196C110 212 111 228 115 240M121 254L124 260" fill="none" stroke="${FUR_L}" stroke-width="7" stroke-linecap="round"/>`
 		+ `<path d="${G("M206 226C240 226 262 246 262 272C262 300 240 316 206 316C172 316 150 300 150 272C150 246 172 226 206 226Z")}" fill="${BELLY}" opacity="${c > -0.6 ? 1 : 0}"/>`
 		+ `<path d="${G("M262 262C262 300 240 316 206 316C190 316 176 312 166 306C214 306 244 290 250 246C258 252 262 262 262 272Z")}" fill="${BELLY_D}" opacity="${c > -0.6 ? 1 : 0}"/>`
 		+ `<path d="${F(K.ell(172, 178 + eyY, 41, 42))}${F(K.ell(236, 178 + eyY, 39, 41))}" fill="${MASK}" opacity="${facing}"/>`
-		+ scarf + jacket + cap
-		+ wear(`<path d="${bandD}" fill="${BAND}"/><path d="${bandShade}" fill="${BAND_D}"/>` + line("M90 156C130 126 160 121 204 121C248 121 276 126 312 156") + line("M90 140C130 109 160 104 204 104C248 104 276 111 312 140"), own)
 		+ K.cheek(globe(136 + p.faceX), 219 + p.faceY, { rx: Math.max(0.1, 11 * wide(136)), ry: 7, color: C.pink, op: p.blush * (wide(136) > 0.1 ? 1 : 0) }) + K.cheek(globe(267 + p.faceX), 218 + p.faceY, { rx: Math.max(0.1, 9 * wide(267)), ry: 6.5, color: C.pink, op: p.blush * (wide(267) > 0.1 ? 1 : 0) })
+		+ clothes
 		+ eye(174, 179 + p.eLy, 31, 34, p.lidL, p.cross, 0, -3) + eye(236, 178 + p.eRy, 29, 33, p.lidR, -p.cross, 140, 3) + glasses + `<g transform="translate(0 ${n(p.beakY)})">${beak}</g>`
 		+ brow(172, 141 + p.bLy, 36, p.bLr) + brow(239, 140 + p.bRy, 33, p.bRr);
 	const ball = shape(outline, FUR, { inside });
-	const lens = (x) => { const w = cos(p.turn + (x - 204) * 0.5) / 1, gx = globe(x, p.turn); return layer(shape(K.ell(gx, 106, Math.max(1, 27 * w), 19), C.cream) + shape(K.ell(gx, 106, Math.max(1, 20 * w), 13), C.sky) + line(`M${V(gx - 10 * w, 107)}L${V(gx - 3 * w, 99)}`, 4, "#ffffff"), w > 0.15 ? 1 : 0); };
-	const goggles = wear(lens(174) + lens(234), w2);
 	const tipX = 236 - p.tuft * 1.2, tipY = 14 + p.tuftY, HT = (d) => K.tp((x, y) => [202 + (x - 202) * 1.3, 120 + (y - 120) * 1.2], d), hat = wear(shape(HT(`M158 100C170 74 182 44 196 26C208 14 224 8 ${V(tipX, tipY)}C222 26 220 36 224 48C230 68 238 84 246 100C220 112 184 112 158 100Z`), "#9557f0", { inside: `<path d="${HT("M214 0L262 0L262 120L224 120C226 80 212 60 214 0Z")}" fill="#7438cc"/><path d="${HT("M150 84C180 100 224 100 254 84L254 104C224 118 180 118 150 104Z")}" fill="${C.yellow}" stroke="${INK}" stroke-width="${IN}"/>` })
 		+ shape(HT("M134 104C150 96 160 98 170 102C190 108 214 108 234 102C246 98 256 96 270 104C262 120 232 124 202 124C172 124 142 120 134 104Z"), "#9557f0") + K.star(194, 56, 12), w1);
 	const zap = layer(`<path d="${outline}" fill="${INK}"/><path d="M200 168L200 276M172 200C186 192 214 192 228 200M170 222C186 214 214 214 230 222M176 244C188 237 212 237 224 244M180 274C192 266 208 266 220 274${K.ell(176, 160, 20, 22)}${K.ell(228, 160, 20, 22)}" fill="none" stroke="${C.cream}" stroke-width="${OUT}" stroke-linecap="round"/>`, p.zap);
@@ -179,7 +184,8 @@ function draw(p) {
 	const tails = wear(shape(tailD(48, 128, 2.2 + p.tailW, 17), BAND_D) + shape(tailD(62, 163, 0.6 + p.tailW, 18), BAND), own);
 	const knotS = wear(layer(shape(K.ell(knot[0], knot[1], 9, 10.5, -14), BAND), sn > -0.3 ? 1 : 0), own);
 	const wL = (fr) => wing(S.L, p.hL, -1, none, fr), wR = (fr) => wing(S.R, p.hR, 1, held, fr);
-	const bodyG = joint(...PIV, S.body, layer(tails, sn > 0.5 ? 0 : 1)) + legs + layer(wL(0), 1 - inFrontL) + layer(wR(0), 1 - inFrontR) + joint(...PIV, S.body, ball + hat + goggles + zap + layer(tails, sn > 0.5 ? 1 : 0) + knotS) + layer(wL(1), inFrontL) + layer(wR(1), inFrontR);
+	const zapWear = layer(shape(outline, "none", { inside: clothes }), p.zap); // clothes stay on over the X-ray
+	const bodyG = joint(...PIV, S.body, layer(tails, sn > 0.5 ? 0 : 1)) + legs + layer(wL(0), 1 - inFrontL) + layer(wR(0), 1 - inFrontR) + joint(...PIV, S.body, ball + zap + zapWear + hat + layer(tails, sn > 0.5 ? 1 : 0) + knotS) + layer(wL(1), inFrontL) + layer(wR(1), inFrontR);
 	/* the star in flight, with three speed lines behind it */
 	const fx0 = p.sX, fy0 = p.sY, tl = p.trail;
 	const flying = `<path d="M${n(fx0 - 30 - 95 * tl)} ${n(fy0 - 16)}L${n(fx0 - 30)} ${n(fy0 - 16)}M${n(fx0 - 34 - 130 * tl)} ${n(fy0 + 3)}L${n(fx0 - 34)} ${n(fy0 + 3)}M${n(fx0 - 28 - 80 * tl)} ${n(fy0 + 21)}L${n(fx0 - 28)} ${n(fy0 + 21)}" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="${n(p.free && tl > 0.05 ? 0.85 : 0)}"/>` + pinwheel(fx0, fy0, p.spin, 1, p.free);
@@ -287,7 +293,7 @@ const spotlight = (dropped) => { const [sx0, sy0, spin0] = dropped; return mk(1.
 	[0.07, { lidL: 1, lidR: 1, bx: -8, br: -5, sy: 0.95, sx: 1.05, mo: 0.5, mc: -0.8, bLr: -14, bRr: 16, bLy: 4, bRy: 2, aLu: 176, aLe: 70, hL: HAND.open, aRu: 4, aRe: -98 }, "out"],
 	[0.066, { sX: sx0, sY: sy0, spin: spin0 }, "hold"], [0.067, { star: 0, free: 1, hR: HAND.open }, "hold"], [0.27, { sY: 326 }, "in"], [0.36, { sY: 304 }, "out"], [0.45, { sY: 326 }, "in"], [0.7, { sY: 326, sX: 510, spin: spin0 + 420 }, "line"], [0.701, { free: 0, sX: 420, sY: 190, spin: 0 }, "hold"], [0.1, { aLf: 1, aRf: 1 }, "hold"],
 	[0.2, { ...COV, bx: -12, br: -8, sy: 0.98, sx: 1.02 }, "backOut"], [0.78, { ...COV, bx: -12, br: -8, mo: 0.4, lidR: 1 }],
-	[0.92, { aRu: -20, aRe: -96, hRr: -20, lidR: 0.42, low: 0.2, px: 0.9, pr: 0.36, mo: 0.15, lidL: 1 }, "backOut"], [1.06, { aRu: -20, aRe: -96, hRr: -20, lidR: 0.42, low: 0.2, bx: -10, br: -6, lidL: 1, ...pin("aLu", "aLe", "hLr") }],
+	[0.92, { aRu: -20, aRe: -80, hRr: -16, lidR: 0.34, low: 0.2, px: 0.5, pr: 0.36, mo: 0.15, lidL: 1 }, "backOut"], [1.06, { aRu: -20, aRe: -80, hRr: -16, lidR: 0.34, low: 0.2, bx: -10, br: -6, lidL: 1, ...pin("aLu", "aLe", "hLr") }],
 	[1.13, { aLu: 176, aLe: 76, aRu: 4, aRe: -98, hLr: 0, hRr: 0, low: 0, lidL: 1, lidR: 1 }], [1.14, { aLf: 0, aRf: 0 }, "hold"],
 	[1.24, { lidL: 0.3, lidR: 0.3, aLu: 148, aLe: 24, aRu: 26, aRe: -90, bx: 0, br: 3, sy: 1.02, sx: 0.99, mc: 0 }], [1.3, { lidL: 1, lidR: 1 }], [1.31, { hR: HAND.grip, star: 1, hL: HAND.fist, starS: 0.3 }, "hold"], [1.4, { lidL: 0, lidR: 0, starS: 1.1, pr: 0.6 }, "out"],
 ]); };
@@ -320,7 +326,8 @@ clips.defeat = mk(1.8, { hold: true }, [
 clips.talk = mk(1.0, { loop: true }, [
 	[0, { mo: 0.32, mw: 1, br: 3, bx: 0, aLu: 133, aLe: -36, hL: HAND.fist, hLr: -6, aRu: 32, aRe: -94, bLy: -2, bRy: -5, sy: 1, sx: 1, face: 0 }],
 	[0.08, { mo: 0.75 }], [0.18, { mo: 0.12, mw: 1.05 }], [0.28, { mo: 0.85, mw: 0.92 }], [0.4, { mo: 0.15 }], [0.52, { mo: 0.7, mw: 1.05 }], [0.64, { mo: 0.2 }], [0.76, { mo: 0.6 }], [0.9, { mo: 0.3, mw: 1 }],
-	[0.14, { hL: HAND.open }], [0.28, { aLu: 158, aLe: 40, hLr: 4, br: 6, bRy: -10, sy: 1.02, sx: 0.99, face: 8 }, "backOut"], [0.48, { aLu: 152, aLe: 50, br: 5 }], [0.62, { aLu: 160, aLe: 38, br: 0, bRy: -5, bLy: -7, aRu: 24, aRe: -100, face: -4 }], [0.8, { aLu: 146, aLe: 16, bLy: -2 }], [0.86, { hL: HAND.fist }],
+	[0.14, { hL: HAND.open }], [0.28, { aLu: 158, aLe: 40, hLr: 4, bRy: -10, sy: 1.02, sx: 0.99, face: 8 }, "backOut"], [0.48, { aLu: 152, aLe: 50 }], [0.62, { aLu: 160, aLe: 38, bRy: -5, bLy: -7, aRu: 24, aRe: -100, face: -4 }], [0.8, { aLu: 146, aLe: 16, bLy: -2 }], [0.86, { hL: HAND.fist }],
+	[0.22, { bx: 5, br: 8 }, "out"], [0.42, { bx: 4, br: 6 }], [0.56, { bx: -6, br: -4 }], [0.74, { bx: -4, br: -2 }], [0.6, { sy: 0.97, sx: 1.03 }],
 	...blink(0.56),
 ]);
 

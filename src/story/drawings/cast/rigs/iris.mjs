@@ -65,7 +65,7 @@ function draw(q) {
 	/* lashes: tapered ink spikes behind the top of the body. lash sweeps them (deg), lashF fans, lashL length, lashZ frazzles */
 	let lashes = "";
 	LASH.forEach(([lx, ly, a, len], i) => {
-		const an = rad(-90 + (a + 90) * p.lashF + p.lash), l = len * p.lashL * (w2 && i > 0 && i < 4 ? 0.05 : 1), dx = Math.cos(an), dy = Math.sin(an), nx = -dy, ny = dx, z = p.lashZ * (i % 2 ? 9 : -9), curl = 8 + i * 0.8;
+		const an = rad(-90 + (a + 90) * p.lashF + p.lash), l = len * p.lashL * (w2 ? 0.05 : 1), dx = Math.cos(an), dy = Math.sin(an), nx = -dy, ny = dx, z = p.lashZ * (i % 2 ? 9 : -9), curl = 8 + i * 0.8;
 		const b = [lx - dx * 10, ly - dy * 10], m = [lx + dx * l * 0.55 + nx * (z - curl * 0.4), ly + dy * l * 0.55 + ny * (z - curl * 0.4)], t = [lx + dx * l + nx * curl * 0.5 - nx * z * 0.6, ly + dy * l + ny * curl * 0.5 - ny * z * 0.6];
 		lashes += `M${P(...warp(b[0] - nx * 3.6, b[1] - ny * 3.6))}Q${P(...warp(m[0] - nx * 2.8, m[1] - ny * 2.8))} ${P(...warp(...t))}Q${P(...warp(m[0] + nx * 2.8, m[1] + ny * 2.8))} ${P(...warp(b[0] + nx * 3.6, b[1] + ny * 3.6))}Z`;
 	});
